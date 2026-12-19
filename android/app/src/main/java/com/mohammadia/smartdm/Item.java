@@ -35,7 +35,8 @@ public class Item {
 
     public long eta() {
         if (speed <= 0 || total <= 0) return -1;
-        return Math.max(0, (total - done) / speed);
+        long e = Math.max(0, (total - done) / speed);
+        return e > 99L * 3600 ? -1 : e;   // খুব ধীর হলে আজগুবি সময় না দেখানো
     }
 
     public String ext() {

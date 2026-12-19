@@ -359,7 +359,20 @@ public class DetailActivity extends Activity {
             case Item.QUEUED: col = Pal.amber; st = T.s("st_queued"); break;
             case Item.CONNECTING: col = Pal.accent; st = it.stateText.isEmpty() ? T.s("st_connecting") : it.stateText; break;
             case Item.SAVING: col = Pal.accent; st = T.s("st_saving"); break;
-            default: col = Pal.green; st = it.kind == Item.KIND_VIDEO && !it.stateText.isEmpty() ? it.stateText : T.s("st_receiving");
+            default:
+                col = Pal.green;
+                st = it.kind == Item.KIND_VIDEO && !it.stateText.isEmpty() ? it.stateText : T.s("st_receiving");
+                if (it.kind == Item.KIND_FILE) {
+                    boolean recv = false;
+                    String other = null;
+                    synchronized (it) {
+                        for (Seg sg : it.segs) {
+                            if (!sg.owned || sg.finished()) continue;
+                            if (T.s("st_receiving").equals(sg.state)) recv = true; else if (other == null) other = sg.state;
+                        }
+                    }
+                    if (!recv && other != null && !other.isEmpty()) { st = other; col = Pal.amber; }
+                }
         }
         statusDot.color(col);
         int active = it.isActive() ? (it.kind == Item.KIND_VIDEO ? 1 : it.active) : 0;
