@@ -73,29 +73,50 @@ shot 12-browser-light 6
 start_main --ez test_pause_all true --ei tab 0
 sleep 3
 
-# ৫. ভিডিও: Facebook, Instagram, TikTok, YouTube-এর পাবলিক লিংক
+# ৫. ভিডিও: Facebook, Instagram, TikTok, YouTube আর অন্য কিছু পাবলিক সাইট
+# (GitHub-এর সার্ভারের IP-কে অনেক সাইট আটকায়, তাই এখানে ব্যর্থ হলে ফোনে আলাদা যাচাই দরকার)
 VIDS=(
-  "https://www.tiktok.com/@leenabhushan/video/6748451240264420610"
   "https://www.facebook.com/watch/?v=10153231379946729"
-  "https://www.instagram.com/p/C1xNkWbLXJ8/"
+  "https://www.instagram.com/reel/C2ZRkfdPmuv/"
+  "https://www.tiktok.com/@leenabhushan/video/6748451240264420610"
   "https://www.youtube.com/watch?v=jNQXAC9IVRw"
+  "https://www.dailymotion.com/video/x5kesuj"
+  "https://vimeo.com/76979871"
+  "https://archive.org/details/Popeye_forPresident"
 )
 share "${VIDS[0]}"
-shot 13-add-video-light 40
+shot 13-add-video-light 45
 adb shell input keyevent 4
 start_main --es test_theme dark --ei tab 0
 sleep 2
-share "${VIDS[3]}"
-shot 14-add-video-dark 35
+share "${VIDS[4]}"
+shot 14-add-video-dark 45
 adb shell input keyevent 4
-for v in "${VIDS[@]}"; do share "$v" --ez test_autostart true; sleep 45; done
-sleep 60
+for v in "${VIDS[@]}"; do
+  share "$v" --ez test_autostart true --es test_quality 360
+  if wait_log "INFO (ok|failed) url=$v" 90; then
+    if adb logcat -d -s SmartDM:* | grep -q "INFO ok url=$v"; then
+      wait_log "(DONE|FAILED) id=[0-9]+ kind=1 .*" 5 >/dev/null
+      for i in $(seq 1 150); do
+        n=$(adb logcat -d -s SmartDM:* | grep -cE "(DONE|FAILED) id=[0-9]+ kind=1")
+        [ "$n" -gt "${LASTN:-0}" ] && break; sleep 1
+      done
+      LASTN=$(adb logcat -d -s SmartDM:* | grep -cE "(DONE|FAILED) id=[0-9]+ kind=1")
+    fi
+  else
+    log "no answer for $v"
+  fi
+  adb shell input keyevent 4
+done
 start_main --ei tab 0
 shot 15-downloads-videos-dark 4
 log "---- SmartDM log ----"
-adb logcat -d -s SmartDM:* | tee -a "$REPORT"
+adb logcat -d -s SmartDM:* | cut -c1-400 | tee -a "$REPORT"
 log "---- files in Download/SmartDM ----"
 adb shell ls -l /sdcard/Download/SmartDM/ | tee -a "$REPORT"
+start_main --ez test_open_detail true
+shot 15b-detail-video-dark 5
+adb shell input keyevent 4
 
 # ৬. ইংরেজি
 start_main --es test_lang en --ei tab 0

@@ -195,7 +195,7 @@ public class DetailActivity extends Activity {
         Ui.press(of, 10);
         of.setOnClickListener(v -> { Item x = Hub.get(id); if (x != null && x.status == Item.DONE) ItemRow.open(this, x); else openFolder(); });
         bot.addView(of);
-        bot.addView(new View(this), Ui.lpw(1));
+        bot.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1));
         bot.addView(Ui.one(this, T.s("bg_download"), 14, Pal.text, false), Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 0, 8, 0));
         Switch bg = Ui.toggle(this, Prefs.background(), (b2, v) -> Prefs.background(v));
         bot.addView(bg);

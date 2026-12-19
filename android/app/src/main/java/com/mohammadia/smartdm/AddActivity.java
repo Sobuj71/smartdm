@@ -353,6 +353,8 @@ public class AddActivity extends Activity {
         }
         addQ(qr, "audio", T.s("q_audio_m4a"), audioSize);
         quality = qKeys.contains(want) ? want : "best";
+        String tq = autostart ? getIntent().getStringExtra("test_quality") : null;
+        if (tq != null) quality = tq;
         markQ();
         result.addView(qr);
         String u = urlBox.getText().toString().trim();

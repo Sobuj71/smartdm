@@ -182,6 +182,7 @@ public class VideoJob implements Hub.Job {
     static String friendly(Throwable e) {
         String m = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
         String low = m.toLowerCase(Locale.ROOT);
+        if (low.contains("ip address is blocked") || low.contains("not a bot") || low.contains("rate-limit") || low.contains("too many requests") || low.contains("http error 429")) return T.s("err_blocked");
         if (low.contains("login") || low.contains("log in") || low.contains("private") || low.contains("cookies")) return T.s("err_private");
         if (low.contains("unsupported url")) return T.s("err_unsupported");
         if (low.contains("unable to download webpage") || low.contains("network") || low.contains("resolve")) return T.s("err_net");

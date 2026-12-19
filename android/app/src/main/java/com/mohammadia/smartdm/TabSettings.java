@@ -146,6 +146,7 @@ public class TabSettings {
     View scroll(View inner) {
         android.widget.HorizontalScrollView h = new android.widget.HorizontalScrollView(a);
         h.setHorizontalScrollBarEnabled(false);
+        inner.setPadding(0, Ui.dp(4), 0, Ui.dp(2));
         h.addView(inner);
         return h;
     }

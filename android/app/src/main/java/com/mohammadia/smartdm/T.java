@@ -62,6 +62,7 @@ public final class T {
         p("err_yt_init", "ভিডিও ইঞ্জিন চালু হয়নি", "Video engine failed to start");
         p("err_no_output", "ভিডিও ফাইল পাওয়া যায়নি", "No video file was produced");
         p("err_private", "এই ভিডিওটা পাবলিক নয় বা লগইন ছাড়া দেখা যায় না, তাই নামানো যাবে না", "This video isn't public or needs a login, so it can't be downloaded");
+        p("err_blocked", "সাইটটা এই ইন্টারনেট সংযোগ থেকে আপাতত ভিডিও দিচ্ছে না। একটু পরে, বা Wi-Fi/মোবাইল ডেটা বদলে আবার চেষ্টা করুন", "The site is refusing this connection for now. Try again later, or switch between Wi-Fi and mobile data");
         p("err_unsupported", "এই লিংক থেকে ভিডিও চেনা যায়নি", "No video found at this link");
 
         p("ch_progress", "ডাউনলোড চলছে", "Downloads in progress");

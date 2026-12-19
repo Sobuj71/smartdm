@@ -98,7 +98,7 @@ public class TabBrowser {
             }
             @Override public void onPageStarted(WebView v, String url, Bitmap f) {
                 media.clear();
-                if (url != null && !url.startsWith("data:") && !url.startsWith("about:")) addr.setText(url);
+                if (url != null && !url.startsWith("data:") && !url.startsWith("about:") && !url.startsWith("https://smartdm.local")) addr.setText(url);
                 updateGrab();
             }
             @Override public void onPageFinished(WebView v, String url) { updateGrab(); }
@@ -183,6 +183,7 @@ public class TabBrowser {
 
     void updateGrab() {
         String u = web.getUrl();
+        if (u != null && u.startsWith("https://smartdm.local")) u = null;
         boolean site = u != null && Sites.isVideoSite(u);
         int n;
         synchronized (media) { n = media.size(); }
