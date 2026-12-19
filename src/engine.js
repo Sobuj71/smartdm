@@ -62,11 +62,12 @@ function uniquePath(dir, name) {
 }
 
 class DownloadManager extends EventEmitter {
-  constructor({ dataDir, defaultDir, maxActive = 3, maxSegments = 8, ytdlpPath = 'yt-dlp', ffmpegPath = null }) {
+  constructor({ dataDir, defaultDir, maxActive = 3, maxSegments = 8, speedLimit = 0, ytdlpPath = 'yt-dlp', ffmpegPath = null }) {
     super();
     this.dataDir = dataDir;
     this.stateFile = path.join(dataDir, 'downloads.json');
-    this.settings = { defaultDir, maxActive, maxSegments, ytdlpPath, ffmpegPath };
+    this.settings = { defaultDir, maxActive, maxSegments, speedLimit, ytdlpPath, ffmpegPath };
+    this._next = 0;
     this.items = new Map();
     this.ctl = new Map(); // id -> runtime control
     fs.mkdirSync(dataDir, { recursive: true });
@@ -262,7 +263,7 @@ class DownloadManager extends EventEmitter {
             const remain = total - seg.downloaded;
             if (buf.length > remain) buf = buf.subarray(0, remain);
             res.pause();
-            c.fd.write(buf, 0, buf.length, seg.start + seg.downloaded).then(() => {
+            c.fd.write(buf, 0, buf.length, seg.start + seg.downloaded).then(() => this._throttle(buf.length)).then(() => {
               seg.downloaded += buf.length; c.bytesTick += buf.length; fails = 0;
               if (seg.downloaded >= total) { res.destroy(); resolve(); } else res.resume();
             }).catch(reject);
@@ -314,6 +315,16 @@ class DownloadManager extends EventEmitter {
         reject(new Error(msg));
       });
     });
+  }
+
+  // গ্লোবাল স্পিড লিমিট (bytes/sec, 0 = সীমাহীন)
+  _throttle(n) {
+    const lim = this.settings.speedLimit;
+    if (!lim) return null;
+    const now = Date.now();
+    this._next = Math.max(this._next, now) + (n / lim) * 1000;
+    const wait = this._next - now;
+    return wait > 5 ? new Promise((r) => setTimeout(r, wait)) : null;
   }
 
   _tickAll() {

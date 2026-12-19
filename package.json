@@ -7,15 +7,44 @@
   "scripts": {
     "start": "electron .",
     "test": "node test/engine.test.js",
-    "dist": "electron-builder --win dir"
+    "dist": "electron-builder --win nsis",
+    "dist:dir": "electron-builder --win dir"
   },
   "build": {
     "appId": "com.mohammadia.smartdm",
     "productName": "SmartDM",
-    "files": ["src/**/*", "package.json", "build/icon.png"],
-    "extraResources": [{ "from": "bin", "to": "bin", "filter": ["**/*"] }],
-    "win": { "target": "dir", "icon": "build/icon.png", "signAndEditExecutable": false },
-    "directories": { "output": "dist" }
+    "files": [
+      "src/**/*",
+      "package.json",
+      "build/icon.png"
+    ],
+    "extraResources": [
+      {
+        "from": "bin",
+        "to": "bin",
+        "filter": [
+          "**/*"
+        ]
+      }
+    ],
+    "win": {
+      "target": "nsis",
+      "icon": "build/icon.png",
+      "signAndEditExecutable": false
+    },
+    "directories": {
+      "output": "dist"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "SmartDM",
+      "artifactName": "SmartDM-Setup-${version}.exe",
+      "language": "1093"
+    }
   },
   "devDependencies": {
     "electron": "^33.0.0",

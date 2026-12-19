@@ -117,6 +117,16 @@ require('fs').writeFileSync(dir+'/My Video.mp4','x'); console.log('SDMFILE '+dir
   assert.strictEqual(dm2.items.get(it.id).percent, 100);
   console.log('PASS video (yt-dlp) flow');
 
+  // 10) স্পিড লিমিট
+  dm2.settings.speedLimit = 4 * 1024 * 1024; dm2._next = 0;
+  const t0 = Date.now();
+  it = await dm2.add({ url: base + '/file.bin', filename: 'lim.bin' });
+  await wait(() => dm2.items.get(it.id).status === 'done');
+  const dt = (Date.now() - t0) / 1000;
+  assert.ok(dt > 2.5, 'limited, took ' + dt);
+  assert.strictEqual(hash(fs.readFileSync(path.join(tmp, 'dl', 'lim.bin'))), hash(data));
+  console.log('PASS speed limit, 12MB at 4MB/s took', dt.toFixed(1) + 's');
+
   dm2.shutdown(); srv.close(); bad.close(); api.close();
   console.log('ALL TESTS PASSED'); process.exit(0);
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });
