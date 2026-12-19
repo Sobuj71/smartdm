@@ -30,7 +30,7 @@ function openPopup(id) {
   popups.set(id, w); w.on('closed', () => popups.delete(id));
 }
 
-function overlay() { return currentTheme === 'dark' ? { color: '#161b26', symbolColor: '#e3e8f2', height: 34 } : { color: '#eef2f9', symbolColor: '#1f2a3c', height: 34 }; }
+function overlay() { return currentTheme === 'dark' ? { color: '#172035', symbolColor: '#e7ecf6', height: 34 } : { color: '#dde6f6', symbolColor: '#13203a', height: 34 }; }
 function showWin() { if (!win) createWindow(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 function toMain(ch, data) { showWin(); const send = () => win && win.webContents.send(ch, data); if (win.webContents.isLoading()) win.webContents.once('did-finish-load', send); else send(); }
 
