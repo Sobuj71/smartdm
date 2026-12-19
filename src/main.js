@@ -7,6 +7,7 @@ const { execFile, spawn } = require('child_process');
 const cfgExt = require('./config');
 
 let win = null, tray = null, manager = null, quitting = false;
+const startHidden = process.argv.includes('--hidden');
 const lock = app.requestSingleInstanceLock();
 if (!lock) { app.quit(); }
 
@@ -18,7 +19,7 @@ function binPath(name) {
 function showWin() { if (!win) createWindow(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 
 function createWindow() {
-  win = new BrowserWindow({ width: 1180, height: 720, minWidth: 900, minHeight: 540, title: 'SmartDM', autoHideMenuBar: true,
+  win = new BrowserWindow({ width: 1180, height: 720, minWidth: 900, minHeight: 540, title: 'SmartDM', autoHideMenuBar: true, show: !startHidden,
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
   win.loadFile(path.join(__dirname, 'index.html'));
@@ -37,7 +38,7 @@ app.whenReady().then(async () => {
   manager = new DownloadManager({ dataDir, defaultDir, maxActive: cfg.maxActive || 3, maxSegments: cfg.maxSegments || 8, speedLimit: cfg.speedLimit || 0,
     ytdlpPath: process.env.SMARTDM_YTDLP || binPath('yt-dlp.exe') || binPath('yt-dlp') || 'yt-dlp', ffmpegPath: binPath('ffmpeg.exe') ? path.dirname(binPath('ffmpeg.exe')) : null });
   let extSeenAt = cfg.extSeenAt || 0;
-  const saveCfg = () => fs.writeFileSync(cfgFile, JSON.stringify({ defaultDir: manager.settings.defaultDir, maxActive: manager.settings.maxActive, maxSegments: manager.settings.maxSegments, speedLimit: manager.settings.speedLimit, extSeenAt }));
+  const saveCfg = () => fs.writeFileSync(cfgFile, JSON.stringify({ defaultDir: manager.settings.defaultDir, maxActive: manager.settings.maxActive, maxSegments: manager.settings.maxSegments, speedLimit: manager.settings.speedLimit, extSeenAt, autostart: cfg.autostart }));
 
   manager.on('update', (v) => win && !win.isDestroyed() && win.webContents.send('dm:update', v));
   manager.on('removed', (id) => win && !win.isDestroyed() && win.webContents.send('dm:removed', id));
@@ -78,6 +79,15 @@ app.whenReady().then(async () => {
     return { mode: 'manual', path: dest };
   });
   try { await startApi(manager, { port: 6800, onShow: () => {}, onExtension: markExt }); } catch (e) { dialog.showErrorBox('SmartDM', 'পোর্ট 6800 ব্যস্ত। ব্রাউজার এক্সটেনশন কাজ নাও করতে পারে।'); }
+
+  // Windows চালু হলে অটো-স্টার্ট (IDM-এর মতো); সেটিংসে বন্ধ করা যায়
+  const setAutostart = (on) => { if (process.platform !== 'win32' || !app.isPackaged) return;
+    if (on) execFile('reg', ['add', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', 'SmartDM', '/t', 'REG_SZ', '/d', `"${process.execPath}" --hidden`, '/f'], () => {});
+    else execFile('reg', ['delete', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', 'SmartDM', '/f'], () => {}); };
+  let autostart = cfg.autostart !== false;
+  setAutostart(autostart);
+  ipcMain.handle('dm:getAutostart', () => autostart);
+  ipcMain.handle('dm:setAutostart', (e, on) => { autostart = !!on; cfg.autostart = autostart; setAutostart(autostart); try { fs.writeFileSync(cfgFile, JSON.stringify({ ...cfg, defaultDir: manager.settings.defaultDir, maxActive: manager.settings.maxActive, maxSegments: manager.settings.maxSegments, speedLimit: manager.settings.speedLimit, extSeenAt, autostart })); } catch (err) { /* ignore */ } return autostart; });
 
   createWindow();
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'build', 'icon.png')).resize({ width: 16, height: 16 }));

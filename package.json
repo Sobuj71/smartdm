@@ -45,13 +45,17 @@
     },
     "nsis": {
       "oneClick": false,
+      "perMachine": true,
+      "allowElevation": true,
       "allowToChangeInstallationDirectory": true,
-      "perMachine": false,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "SmartDM",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "uninstallDisplayName": "SmartDM",
       "artifactName": "SmartDM-Setup.exe",
-      "language": "1093"
+      "include": "build/installer.nsh"
     }
   },
   "devDependencies": {

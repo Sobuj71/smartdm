@@ -9,6 +9,8 @@ contextBridge.exposeInMainWorld('dm', {
   extStatus: () => ipcRenderer.invoke('dm:extStatus'),
   enableBrowser: () => ipcRenderer.invoke('dm:enableBrowser'),
   freeSpace: (d) => ipcRenderer.invoke('dm:freeSpace', d),
+  getAutostart: () => ipcRenderer.invoke('dm:getAutostart'),
+  setAutostart: (on) => ipcRenderer.invoke('dm:setAutostart', on),
   pause: (id) => ipcRenderer.invoke('dm:pause', id),
   resume: (id) => ipcRenderer.invoke('dm:resume', id),
   remove: (id, del) => ipcRenderer.invoke('dm:remove', id, del),
