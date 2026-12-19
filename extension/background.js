@@ -44,7 +44,7 @@ chrome.downloads.onCreated.addListener(async (item) => {
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   (async () => {
     if (msg.type === 'status') return reply({ app: await alive(), videoSite: VIDEO_SITES.test(msg.url || '') });
-    if (msg.type === 'video') { const r = await send({ url: msg.url, video: true }); return reply(r); }
+    if (msg.type === 'video') { const r = await send({ url: msg.url, video: true, referrer: msg.referrer }); return reply(r); }
   })().catch((e) => reply({ ok: false, error: e.message }));
   return true;
 });

@@ -3,9 +3,36 @@
   "name": "SmartDM Integration",
   "version": "1.0.0",
   "description": "ব্রাউজারের ডাউনলোড ও ভিডিও SmartDM অ্যাপে পাঠায়",
-  "permissions": ["downloads", "contextMenus", "storage", "cookies", "activeTab"],
-  "host_permissions": ["<all_urls>"],
-  "background": { "service_worker": "background.js" },
-  "action": { "default_popup": "popup.html", "default_title": "SmartDM" },
-  "icons": { "128": "icon.png" }
+  "permissions": [
+    "downloads",
+    "contextMenus",
+    "storage",
+    "cookies",
+    "activeTab"
+  ],
+  "host_permissions": [
+    "<all_urls>"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "SmartDM"
+  },
+  "icons": {
+    "128": "icon.png"
+  },
+  "content_scripts": [
+    {
+      "matches": [
+        "http://*/*",
+        "https://*/*"
+      ],
+      "js": [
+        "content.js"
+      ],
+      "run_at": "document_idle"
+    }
+  ]
 }
