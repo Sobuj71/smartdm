@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
+<title>SmartDM ডাউনলোড</title>
+<link rel="stylesheet" href="popup.css">
+</head><body>
+<div id="tb"><span class="tlogo">⬇</span><span id="ttl">SmartDM — ডাউনলোড চলছে</span></div>
+<div class="wrap">
+  <div class="row"><div id="ico" class="ico">FILE</div>
+    <div class="grow"><div id="name" class="name">নাম নির্ধারণ হচ্ছে…</div><div id="url" class="sub"></div></div></div>
+  <div class="bar"><i id="fill"></i></div>
+  <div class="stats"><b id="pct">0%</b><span id="sz"></span><span id="sp"></span><span id="eta"></span></div>
+  <div id="msg" class="msg"></div>
+  <div class="btns">
+    <label class="chk"><input type="checkbox" id="auto" checked> শেষ হলে বন্ধ করুন</label>
+    <span class="grow"></span>
+    <button id="bPause" class="b">⏸ বিরতি</button>
+    <button id="bOpen" class="b green" hidden>ফাইল খুলুন</button>
+    <button id="bFolder" class="b" hidden>ফোল্ডার</button>
+    <button id="bCancel" class="b">বাতিল</button>
+    <button id="bHide" class="b">লুকান</button>
+  </div>
+</div>
+<script src="popup.js"></script>
+</body></html>

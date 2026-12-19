@@ -16,6 +16,19 @@ function binPath(name) {
   return cands.find((p) => fs.existsSync(p)) || null;
 }
 
+// IDM-এর মতো ছোট প্রোগ্রেস উইন্ডো: ব্রাউজার থেকে ডাউনলোড এলে পপআপ হয়
+const popups = new Map();
+function openPopup(id) {
+  const old = popups.get(id); if (old && !old.isDestroyed()) { old.show(); old.focus(); return; }
+  const { screen } = require('electron'); const wa = screen.getPrimaryDisplay().workArea;
+  const w = new BrowserWindow({ width: 520, height: 280, x: wa.x + wa.width - 540, y: wa.y + wa.height - 300, resizable: false, maximizable: false, minimizable: true, alwaysOnTop: true,
+    title: 'SmartDM ডাউনলোড', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: { color: '#eef2f9', symbolColor: '#1f2a3c', height: 34 },
+    icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  w.loadFile(path.join(__dirname, 'popup.html'), { query: { id } });
+  popups.set(id, w); w.on('closed', () => popups.delete(id));
+}
+
 function showWin() { if (!win) createWindow(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 
 function createWindow() {
@@ -41,8 +54,8 @@ app.whenReady().then(async () => {
   let extSeenAt = cfg.extSeenAt || 0;
   const saveCfg = () => fs.writeFileSync(cfgFile, JSON.stringify({ defaultDir: manager.settings.defaultDir, maxActive: manager.settings.maxActive, maxSegments: manager.settings.maxSegments, speedLimit: manager.settings.speedLimit, extSeenAt, autostart: cfg.autostart }));
 
-  manager.on('update', (v) => win && !win.isDestroyed() && win.webContents.send('dm:update', v));
-  manager.on('removed', (id) => win && !win.isDestroyed() && win.webContents.send('dm:removed', id));
+  manager.on('update', (v) => BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('dm:update', v)));
+  manager.on('removed', (id) => BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('dm:removed', id)));
 
   ipcMain.handle('dm:list', () => manager.list());
   ipcMain.handle('dm:add', (e, o) => manager.add(o).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
@@ -79,7 +92,7 @@ app.whenReady().then(async () => {
     if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '', 'chrome', 'chrome://extensions'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
     return { mode: 'manual', path: dest };
   });
-  try { await startApi(manager, { port: 6800, onShow: () => {}, onExtension: markExt }); } catch (e) { dialog.showErrorBox('SmartDM', 'পোর্ট 6800 ব্যস্ত। ব্রাউজার এক্সটেনশন কাজ নাও করতে পারে।'); }
+  try { await startApi(manager, { port: 6800, onShow: (item) => openPopup(item.id), onExtension: markExt }); } catch (e) { dialog.showErrorBox('SmartDM', 'পোর্ট 6800 ব্যস্ত। ব্রাউজার এক্সটেনশন কাজ নাও করতে পারে।'); }
 
   // Windows চালু হলে অটো-স্টার্ট (IDM-এর মতো); সেটিংসে বন্ধ করা যায়
   const setAutostart = (on) => { if (process.platform !== 'win32' || !app.isPackaged) return;

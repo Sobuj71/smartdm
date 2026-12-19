@@ -342,7 +342,7 @@ class DownloadManager extends EventEmitter {
     if (seg.end < 0) it.size = seg.downloaded;
   }
 
-  _runVideo(it, c) {
+  _runVideo(it, c, retry = false) {
     return new Promise((resolve, reject) => {
       const tpl = 'download:SDM %(progress._percent_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s';
       const args = ['--no-playlist', '--newline', '--no-colors', '--no-simulate', '-P', it.dir, '-o', '%(title).150B [%(id)s].%(ext)s',
@@ -353,6 +353,7 @@ class DownloadManager extends EventEmitter {
       if (!audioOnly) { args.push('-S', 'res,vcodec:h264,acodec:m4a'); if (this.settings.ffmpegPath) args.push('--merge-output-format', 'mp4'); }
       if (it.headers && it.headers.Cookie) args.push('--add-header', 'Cookie:' + it.headers.Cookie);
       if (it.headers && it.headers.Referer) args.push('--referer', it.headers.Referer);
+      if (retry) args.push('--extractor-args', 'youtube:player_client=default,android_vr');
       args.push(it.url);
       let proc;
       try { proc = spawn(this.settings.ytdlpPath, args, { windowsHide: true, env: yb.env }); } catch (e) { return reject(new Error('yt-dlp চালু করা যায়নি')); }
@@ -372,6 +373,7 @@ class DownloadManager extends EventEmitter {
       proc.on('close', (code) => {
         if (c.aborted) return resolve();
         if (code === 0) return resolve();
+        if (!retry && /youtu\.?be/.test(it.url)) return resolve(this._runVideo(it, c, true)); // অন্য ক্লায়েন্টে একবার আবার চেষ্টা
         const msg = (errTxt.split('\n').filter((l) => /ERROR/.test(l)).pop() || errTxt || 'ভিডিও ডাউনলোড ব্যর্থ').trim();
         reject(new Error(msg));
       });
@@ -426,7 +428,7 @@ function startApi(manager, { port = 6800, onShow, onExtension } = {}) {
         try {
           const d = JSON.parse(body || '{}');
           const item = await manager.add({ url: d.url, filename: d.filename, headers: {}, video: !!d.video, referrer: d.referrer, cookie: d.cookie });
-          if (onShow) onShow();
+          if (onShow) onShow(item);
           json(200, { ok: true, id: item.id });
         } catch (e) { json(400, { ok: false, error: e.message }); }
       });
