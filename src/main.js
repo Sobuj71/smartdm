@@ -1,0 +1,63 @@
+'use strict';
+const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage } = require('electron');
+const path = require('path');
+const fs = require('fs');
+const { DownloadManager, startApi } = require('./engine');
+
+let win = null, tray = null, manager = null, quitting = false;
+const lock = app.requestSingleInstanceLock();
+if (!lock) { app.quit(); }
+
+function binPath(name) {
+  const cands = [path.join(process.resourcesPath || '', 'bin', name), path.join(__dirname, '..', 'bin', name)];
+  return cands.find((p) => fs.existsSync(p)) || null;
+}
+
+function showWin() { if (!win) createWindow(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+
+function createWindow() {
+  win = new BrowserWindow({ width: 1100, height: 680, minWidth: 820, minHeight: 480, title: 'SmartDM', autoHideMenuBar: true,
+    icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  win.loadFile(path.join(__dirname, 'index.html'));
+  win.on('close', (e) => { if (!quitting) { e.preventDefault(); win.hide(); } });
+  win.on('closed', () => { win = null; });
+}
+
+app.on('second-instance', showWin);
+
+app.whenReady().then(async () => {
+  const dataDir = app.getPath('userData');
+  const cfgFile = path.join(dataDir, 'settings.json');
+  let cfg = {};
+  try { cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8')); } catch (e) { /* defaults */ }
+  const defaultDir = cfg.defaultDir || path.join(app.getPath('downloads'), 'SmartDM');
+  manager = new DownloadManager({ dataDir, defaultDir, maxActive: cfg.maxActive || 3, maxSegments: cfg.maxSegments || 8,
+    ytdlpPath: binPath('yt-dlp.exe') || binPath('yt-dlp') || 'yt-dlp', ffmpegPath: binPath('ffmpeg.exe') ? path.dirname(binPath('ffmpeg.exe')) : null });
+  const saveCfg = () => fs.writeFileSync(cfgFile, JSON.stringify({ defaultDir: manager.settings.defaultDir, maxActive: manager.settings.maxActive, maxSegments: manager.settings.maxSegments }));
+
+  manager.on('update', (v) => win && !win.isDestroyed() && win.webContents.send('dm:update', v));
+  manager.on('removed', (id) => win && !win.isDestroyed() && win.webContents.send('dm:removed', id));
+
+  ipcMain.handle('dm:list', () => manager.list());
+  ipcMain.handle('dm:add', (e, o) => manager.add(o).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
+  ipcMain.handle('dm:pause', (e, id) => manager.pause(id));
+  ipcMain.handle('dm:resume', (e, id) => manager.resume(id));
+  ipcMain.handle('dm:remove', (e, id, del) => manager.remove(id, del));
+  ipcMain.handle('dm:openFile', (e, id) => { const i = manager.items.get(id); if (i) shell.openPath(path.join(i.dir, i.filename)); });
+  ipcMain.handle('dm:openFolder', (e, id) => { const i = manager.items.get(id); if (!i) return; const f = path.join(i.dir, i.filename); fs.existsSync(f) ? shell.showItemInFolder(f) : shell.openPath(i.dir); });
+  ipcMain.handle('dm:settings', () => ({ ...manager.settings, ytdlpFound: !!binPath('yt-dlp.exe') || !!binPath('yt-dlp') }));
+  ipcMain.handle('dm:setSettings', (e, s) => { if (s.defaultDir) manager.settings.defaultDir = s.defaultDir; if (s.maxActive) manager.settings.maxActive = Math.max(1, Math.min(10, +s.maxActive)); if (s.maxSegments) manager.settings.maxSegments = Math.max(1, Math.min(16, +s.maxSegments)); saveCfg(); return true; });
+  ipcMain.handle('dm:chooseDir', async () => { const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
+
+  try { await startApi(manager, { port: 6800, onShow: () => {} }); } catch (e) { dialog.showErrorBox('SmartDM', 'পোর্ট 6800 ব্যস্ত। ব্রাউজার এক্সটেনশন কাজ নাও করতে পারে।'); }
+
+  createWindow();
+  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'build', 'icon.png')).resize({ width: 16, height: 16 }));
+  tray.setToolTip('SmartDM');
+  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'খুলুন', click: showWin }, { label: 'বন্ধ করুন', click: () => { quitting = true; app.quit(); } }]));
+  tray.on('click', showWin);
+});
+
+app.on('before-quit', () => { quitting = true; if (manager) manager.shutdown(); });
+app.on('window-all-closed', () => { /* ট্রেতে চলতে থাকবে */ });

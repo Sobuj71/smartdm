@@ -1,0 +1,5 @@
+node_modules/
+dist/
+*.zip
+SmartDM-Chrome-Extension/
+bin/yt-dlp.exe

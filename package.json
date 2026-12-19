@@ -1,0 +1,24 @@
+{
+  "name": "smartdm",
+  "version": "1.0.0",
+  "description": "SmartDM - ডাউনলোড ম্যানেজার",
+  "main": "src/main.js",
+  "author": "Sobuj",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/engine.test.js",
+    "dist": "electron-builder --win dir"
+  },
+  "build": {
+    "appId": "com.mohammadia.smartdm",
+    "productName": "SmartDM",
+    "files": ["src/**/*", "package.json", "build/icon.png"],
+    "extraResources": [{ "from": "bin", "to": "bin", "filter": ["**/*"] }],
+    "win": { "target": "dir", "icon": "build/icon.png", "signAndEditExecutable": false },
+    "directories": { "output": "dist" }
+  },
+  "devDependencies": {
+    "electron": "^33.0.0",
+    "electron-builder": "^25.1.8"
+  }
+}
