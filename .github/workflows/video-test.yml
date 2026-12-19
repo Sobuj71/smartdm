@@ -1,0 +1,39 @@
+name: Video merge test (installed app)
+on:
+  push:
+    branches: [fix-video-audio]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Release-এর ইনস্টলার নামিয়ে নতুন পিসির মতো ইনস্টল
+        shell: pwsh
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release download --repo $env:GITHUB_REPOSITORY --pattern SmartDM-Setup.exe --dir setup
+          Start-Process -Wait -FilePath setup\SmartDM-Setup.exe -ArgumentList '/S'
+          Get-ChildItem "C:\Program Files\SmartDM\resources\bin"
+      - name: আলাদা ভিডিও আর অডিওসহ পরীক্ষার DASH ভিডিও
+        shell: pwsh
+        run: |
+          $ff = "C:\Program Files\SmartDM\resources\bin\ffmpeg.exe"
+          New-Item -ItemType Directory -Force srv | Out-Null
+          & $ff -loglevel error -y -f lavfi -i testsrc=duration=6:size=640x360:rate=25 -c:v libx264 -pix_fmt yuv420p -an srv\v.mp4
+          & $ff -loglevel error -y -f lavfi -i sine=frequency=440:duration=6 -c:a aac srv\a.m4a
+          Copy-Item test\win\manifest.mpd srv\manifest.mpd
+          Start-Process -FilePath python -ArgumentList '-m','http.server','8799' -WorkingDirectory srv
+          Start-Sleep 3
+      - name: yt-dlp ffmpeg খুঁজে পায় কিনা
+        shell: pwsh
+        run: |
+          $b = "C:\Program Files\SmartDM\resources\bin"
+          & "$b\yt-dlp.exe" -v --ffmpeg-location "$b" --simulate http://127.0.0.1:8799/manifest.mpd 2>&1 | Select-String -Pattern 'exe versions|ffmpeg|merg|Requested' | ForEach-Object { $_.Line }
+      - name: SmartDM-এর ইঞ্জিন দিয়ে ডাউনলোড
+        shell: pwsh
+        run: node test\win\video-merge.js "C:\Program Files\SmartDM" "$env:USERPROFILE\Downloads\SmartDM-test"
