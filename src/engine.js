@@ -62,11 +62,11 @@ function uniquePath(dir, name) {
 }
 
 class DownloadManager extends EventEmitter {
-  constructor({ dataDir, defaultDir, maxActive = 3, maxSegments = 8, speedLimit = 0, ytdlpPath = 'yt-dlp', ffmpegPath = null }) {
+  constructor({ dataDir, defaultDir, maxActive = 3, maxSegments = 8, speedLimit = 0, ytdlpPath = 'yt-dlp', ffmpegPath = null, jsRuntime = null }) {
     super();
     this.dataDir = dataDir;
     this.stateFile = path.join(dataDir, 'downloads.json');
-    this.settings = { defaultDir, maxActive, maxSegments, speedLimit, ytdlpPath, ffmpegPath };
+    this.settings = { defaultDir, maxActive, maxSegments, speedLimit, ytdlpPath, ffmpegPath, jsRuntime };
     this._next = 0;
     this.items = new Map();
     this.ctl = new Map(); // id -> runtime control
@@ -145,11 +145,27 @@ class DownloadManager extends EventEmitter {
     this._emit(it); this._pump();
   }
 
+  // yt-dlp-র সাধারণ আর্গুমেন্ট ও এনভায়রনমেন্ট: YouTube-এর জন্য JS runtime (Electron-কেই node হিসেবে ব্যবহার) + ffmpeg
+  _ytBase() {
+    const a = [];
+    const env = { ...process.env };
+    if (this.settings.jsRuntime) { a.push('--js-runtimes', 'node:' + this.settings.jsRuntime, '--remote-components', 'ejs:github'); env.ELECTRON_RUN_AS_NODE = '1'; }
+    if (this.settings.ffmpegPath) a.push('--ffmpeg-location', this.settings.ffmpegPath);
+    return { args: a, env };
+  }
+
+  // কোয়ালিটি অনুযায়ী ফরম্যাট: ffmpeg থাকলে ভিডিও+অডিও মার্জ (mp4, সব প্লেয়ারে অডিওসহ চলে), না থাকলে অডিওসহ রেডিমেড ফরম্যাট
+  _ytFormat(height) {
+    const ff = !!this.settings.ffmpegPath;
+    if (height) return ff ? `bv*[height<=${height}]+ba/b[height<=${height}]/bv*+ba/b` : `b[height<=${height}]/b`;
+    return ff ? 'bv*+ba/b' : 'b';
+  }
+
   // yt-dlp দিয়ে ভিডিওর তথ্য ও কোয়ালিটি তালিকা
   videoInfo(url) {
     return new Promise((resolve, reject) => {
       let proc, out = '', err = '';
-      try { proc = spawn(this.settings.ytdlpPath, ['-J', '--no-playlist', '--no-warnings', url], { windowsHide: true }); } catch (e) { return reject(new Error('yt-dlp চালু করা যায়নি')); }
+      const yb = this._ytBase(); try { proc = spawn(this.settings.ytdlpPath, ['-J', '--no-playlist', '--no-warnings', ...yb.args, url], { windowsHide: true, env: yb.env }); } catch (e) { return reject(new Error('yt-dlp চালু করা যায়নি')); }
       const timer = setTimeout(() => { try { proc.kill(); } catch (e) { /* ignore */ } reject(new Error('সময় শেষ, আবার চেষ্টা করুন')); }, 60000);
       proc.on('error', () => { clearTimeout(timer); reject(new Error('yt-dlp পাওয়া যায়নি (bin ফোল্ডারে yt-dlp.exe দিন)')); });
       proc.stdout.on('data', (d) => (out += d)); proc.stderr.on('data', (d) => (err += d));
@@ -166,9 +182,9 @@ class DownloadManager extends EventEmitter {
             if (!cur || (f.ext === 'mp4' && cur.ext !== 'mp4')) byH.set(f.height, { height: f.height, ext: f.ext });
           }
           const options = [...byH.values()].sort((a, b) => b.height - a.height).map((o) => ({ label: o.height + 'p', ext: (o.ext || 'mp4').toUpperCase(),
-            format: hasFF ? `bv*[height<=${o.height}]+ba/b[height<=${o.height}]` : `b[height<=${o.height}]` }));
+            format: this._ytFormat(o.height) }));
           options.push({ label: 'অডিও', ext: 'M4A', format: 'ba[ext=m4a]/ba/b' });
-          if (options.length === 1) options.unshift({ label: 'সেরা', ext: 'MP4', format: 'b' });
+          if (options.length === 1) options.unshift({ label: 'সেরা', ext: 'MP4', format: this._ytFormat(0) });
           resolve({ title: j.title, thumbnail: j.thumbnail, duration: j.duration, uploader: j.uploader, options });
         } catch (e) { reject(new Error('ভিডিওর তথ্য পড়া যায়নি')); }
       });
@@ -331,13 +347,15 @@ class DownloadManager extends EventEmitter {
       const tpl = 'download:SDM %(progress._percent_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s';
       const args = ['--no-playlist', '--newline', '--no-colors', '--no-simulate', '-P', it.dir, '-o', '%(title).150B [%(id)s].%(ext)s',
         '--progress-template', tpl, '--print', 'after_move:SDMFILE %(filepath)s', '--print', 'pre_process:SDMTITLE %(title)s', '--continue'];
-      if (this.settings.ffmpegPath) args.push('--ffmpeg-location', this.settings.ffmpegPath);
-      if (it.format) args.push('-f', it.format);
+      const yb = this._ytBase(); args.push(...yb.args);
+      const audioOnly = it.format && /^ba\b/.test(it.format);
+      args.push('-f', it.format ? (audioOnly || /\/b$/.test(it.format) ? it.format : it.format + '/b') : this._ytFormat(0));
+      if (!audioOnly) { args.push('-S', 'res,vcodec:h264,acodec:m4a'); if (this.settings.ffmpegPath) args.push('--merge-output-format', 'mp4'); }
       if (it.headers && it.headers.Cookie) args.push('--add-header', 'Cookie:' + it.headers.Cookie);
       if (it.headers && it.headers.Referer) args.push('--referer', it.headers.Referer);
       args.push(it.url);
       let proc;
-      try { proc = spawn(this.settings.ytdlpPath, args, { windowsHide: true }); } catch (e) { return reject(new Error('yt-dlp চালু করা যায়নি')); }
+      try { proc = spawn(this.settings.ytdlpPath, args, { windowsHide: true, env: yb.env }); } catch (e) { return reject(new Error('yt-dlp চালু করা যায়নি')); }
       c.proc = proc;
       let errTxt = '', buf = '';
       proc.on('error', () => reject(new Error('yt-dlp পাওয়া যায়নি (bin ফোল্ডারে yt-dlp.exe দিন)')));

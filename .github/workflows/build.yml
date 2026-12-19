@@ -17,6 +17,12 @@ jobs:
       - name: yt-dlp ডাউনলোড
         shell: bash
         run: mkdir -p bin && curl -L -o bin/yt-dlp.exe https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe
+      - name: ffmpeg ডাউনলোড (ভিডিও+অডিও মার্জের জন্য)
+        shell: bash
+        run: |
+          curl -L -o ffmpeg.zip https://github.com/yt-dlp/FFmpeg-Builds/releases/latest/download/ffmpeg-master-latest-win64-gpl.zip
+          unzip -o -j ffmpeg.zip '*/bin/ffmpeg.exe' -d bin
+          ls -la bin
       - run: npx electron-builder --win nsis --publish never
       - uses: actions/upload-artifact@v4
         with: { name: SmartDM-Setup, path: dist/SmartDM-Setup.exe }

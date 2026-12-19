@@ -3,3 +3,4 @@ dist/
 *.zip
 SmartDM-Chrome-Extension/
 bin/yt-dlp.exe
+bin/ffmpeg.exe

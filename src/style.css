@@ -2,7 +2,9 @@
 html,body{height:100%;margin:0}
 body{font-family:"Segoe UI","Nirmala UI",system-ui,sans-serif;color:#1f2a3c;font-size:13px;
  background:linear-gradient(135deg,#7b7cf0 0%,#4f9cf5 30%,#5fd3a8 65%,#62e0e6 100%);overflow:hidden}
-#app{position:absolute;inset:18px;border-radius:20px;background:rgba(255,255,255,.55);backdrop-filter:blur(24px);
+#titlebar{position:fixed;top:0;left:0;right:0;height:37px;z-index:50;background:#eef2f9;border-bottom:3px solid transparent;border-image:linear-gradient(90deg,#7b7cf0,#4f9cf5 45%,#5fd3a8 80%,#62e0e6) 1;display:flex;align-items:center;gap:9px;padding:0 12px;font-size:13px;color:#1f2a3c;-webkit-app-region:drag;user-select:none}
+.tlogo{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;background:linear-gradient(135deg,#2f6fe4,#3cc48f);color:#fff;font-size:11px}
+#app{position:absolute;top:55px;left:18px;right:18px;bottom:18px;border-radius:20px;background:rgba(255,255,255,.55);backdrop-filter:blur(24px);
  box-shadow:0 18px 50px rgba(20,40,90,.28);display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(255,255,255,.7)}
 .topbar{display:flex;align-items:center;gap:10px;padding:14px 18px}
 .brand{font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px;margin-right:6px}
