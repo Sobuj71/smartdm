@@ -71,7 +71,7 @@
     'স্ক্যান হচ্ছে…': 'Scanning…', 'স্ক্যান হয়নি': 'Not scanned', 'স্ক্যান হয়েছে': 'Scanned', 'স্টার্টআপ': 'Startup', 'স্পিড': 'Speed',
     'স্পিড লিমিট': 'Speed limit', 'স্পিড লিমিট (KB/s)': 'Speed limit (KB/s)', 'হোস্ট/IP': 'Host/IP', 'হ্যাঁ': 'Yes',
     '“লিংক যোগ” চাপুন বা ব্রাউজার এক্সটেনশন ব্যবহার করুন।': 'Press “Add URL” or use the browser extension.',
-    'থামান': 'Stop', 'আবার চালু': 'Resume', 'সার্ভার ত্রুটি': 'Server error', 'এখনই চালু': 'Start now', 'সাধারণ': 'General', 'এই লিংক আগে থেকেই তালিকায় আছে। তবুও নামাতে পারেন।': 'This link is already in the list. You can still download it.',
+    'থামান': 'Stop', 'মোটা দাগ (সাহসী)': 'Bold lines', 'নরম কাচ (Mac ধাঁচ)': 'Soft glass (Mac style)', 'ছোট করুন': 'Minimize', 'বড় করুন': 'Maximize', 'থিম বদলান': 'Change theme', 'আবার চালু': 'Resume', 'সার্ভার ত্রুটি': 'Server error', 'এখনই চালু': 'Start now', 'সাধারণ': 'General', 'এই লিংক আগে থেকেই তালিকায় আছে। তবুও নামাতে পারেন।': 'This link is already in the list. You can still download it.',
     'বাতিল ✕': 'Cancel ✕', 'যোগ করুন ⬇': 'Add ⬇', 'বাং': 'EN', 'রবি': 'Sun', 'সোম': 'Mon', 'মঙ্গল': 'Tue', 'বুধ': 'Wed', 'বৃহঃ': 'Thu', 'শুক্র': 'Fri', 'শনি': 'Sat',
     '(নাম নির্ধারণ হচ্ছে…)': '(resolving name…)', 'রিজিউম সুবিধা': 'Resume capability', 'ট্রান্সফার রেট': 'Transfer rate',
     'ডাউনলোডেড': 'Downloaded', 'বিস্তারিত': 'Details', 'লিমিট চালু': 'Limit on', 'এখনকার অবস্থা': 'Current status',
@@ -174,4 +174,27 @@
   function start() { mo.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ATTRS }); walk(document.body); }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
   window.I18N = api;
+})();
+
+/* থিম: dark, light, brutal (মোটা দাগ), mac (নরম কাচ) */
+(function () {
+  const ALL = ['dark', 't-brutal', 't-mac'];
+  function lights() {
+    const bar = document.querySelector('#titlebar, #tb, #dragbar');
+    if (!bar || bar.querySelector('.tlights')) return;
+    const d = document.createElement('div'); d.className = 'tlights';
+    d.innerHTML = '<i class="tc" data-w="close" title="বন্ধ">×</i><i class="tm" data-w="min" title="ছোট করুন">−</i><i class="tx" data-w="max" title="বড় করুন">+</i>';
+    d.addEventListener('click', (e) => { const w = e.target.dataset && e.target.dataset.w; if (w && window.dm && dm.win) dm.win(w); });
+    bar.prepend(d);
+  }
+  window.SDMTheme = {
+    names: ['dark', 'light', 'brutal', 'mac'],
+    norm: (t) => (['dark', 'light', 'brutal', 'mac'].includes(t) ? t : 'dark'),
+    apply(t) {
+      t = this.norm(t); const b = document.body; if (!b) return t;
+      ALL.forEach((c) => b.classList.remove(c));
+      if (t === 'dark') b.classList.add('dark'); else if (t === 'brutal') b.classList.add('t-brutal'); else if (t === 'mac') b.classList.add('t-mac');
+      lights(); return t;
+    },
+  };
 })();

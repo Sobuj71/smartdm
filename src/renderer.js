@@ -226,10 +226,10 @@ refreshExt();
 
 // ===== থিম ও ভাষা =====
 let curTheme = 'dark', curLang = 'bn';
-function applyTheme(t) { curTheme = t === 'light' ? 'light' : 'dark'; document.body.classList.toggle('dark', curTheme === 'dark'); }
+function applyTheme(t) { curTheme = SDMTheme.apply(t); }
 function applyLang(l) { curLang = l === 'en' ? 'en' : 'bn'; if (window.I18N) I18N.set(curLang); $('#langTxt').textContent = curLang === 'en' ? 'বাং' : 'EN'; refreshLimit(); render(); }
 dm.settings().then((s) => { applyTheme(s.opt && s.opt.theme); applyLang(s.opt && s.opt.lang); }); dm.onTheme(applyTheme); dm.onLang(applyLang);
-$('#btnTheme').onclick = async () => { const o = await dm.setOpt({ theme: curTheme === 'dark' ? 'light' : 'dark' }); applyTheme(o.theme); };
+$('#btnTheme').onclick = async () => { const n = SDMTheme.names; const o = await dm.setOpt({ theme: n[(n.indexOf(curTheme) + 1) % n.length] }); applyTheme(o.theme); };
 $('#btnLang').onclick = async () => { const o = await dm.setOpt({ lang: curLang === 'en' ? 'bn' : 'en' }); applyLang(o.lang); };
 
 // ===== ক্লিপবোর্ড / ড্র্যাগ-ড্রপ থেকে লিংক =====

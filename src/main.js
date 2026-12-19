@@ -31,7 +31,8 @@ function openPopup(id) {
   popups.set(id, w); w.on('closed', () => popups.delete(id));
 }
 
-function overlay(h = 34) { return currentTheme === 'dark' ? { color: '#0f1620', symbolColor: '#e6edf5', height: h } : { color: '#f3f5f8', symbolColor: '#16202c', height: h }; }
+const OVERLAY = { dark: ['#0f1620', '#e6edf5'], light: ['#f3f5f8', '#16202c'], brutal: ['#d7f20f', '#111111'], mac: ['#f6f1f1', '#3a3a3c'] };
+function overlay(h = 34) { const c = OVERLAY[currentTheme] || OVERLAY.dark; return { color: c[0], symbolColor: c[1], height: h }; }
 // ব্রাউজার/ক্লিপবোর্ড থেকে লিংক এলে আলাদা ছোট জানালা (পুরো অ্যাপ খোলে না)
 function openAddWindow(data) {
   const { screen } = require('electron'); const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
@@ -87,6 +88,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('dm:popup', (e, id) => openPopup(id));
   ipcMain.handle('dm:itemLimit', (e, id, kbps) => manager.setItemLimit(id, kbps));
   ipcMain.handle('dm:openDir', () => { fs.mkdirSync(manager.settings.defaultDir, { recursive: true }); shell.openPath(manager.settings.defaultDir); });
+  ipcMain.handle('dm:win', (e, a) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w) return; if (a === 'close') w.close(); else if (a === 'min') w.minimize(); else if (a === 'max' && w.isMaximizable()) { if (w.isMaximized()) w.unmaximize(); else w.maximize(); } });
   ipcMain.handle('dm:resizeSelf', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const b = w.getBounds(); const nh = Math.max(240, Math.min(900, Math.round(+h || b.height))); w.setBounds({ x: b.x, y: b.y + Math.round((b.height - nh) / 2), width: b.width, height: nh }); });
   ipcMain.handle('dm:fitAdd', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const { screen } = require('electron'); const wa = screen.getDisplayMatching(w.getBounds()).workArea; const nh = Math.max(360, Math.min(Math.round(+h || 560), wa.height - 40)); const b = w.getBounds(); if (Math.abs(b.height - nh) > 4) w.setBounds({ x: b.x, y: Math.max(wa.y + 10, Math.round(wa.y + (wa.height - nh) / 2)), width: b.width, height: nh }); });
   ipcMain.handle('dm:probe', (e, url, h) => manager.probeUrl(url, h && typeof h === 'object' ? { ...(h.cookie ? { Cookie: String(h.cookie) } : {}), ...(h.referrer ? { Referer: String(h.referrer) } : {}) } : {}).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
@@ -103,7 +105,7 @@ app.whenReady().then(async () => {
     if (!o || typeof o !== 'object') return opt;
     for (const k of ['askFirst', 'clipboard', 'avScan', 'notify']) if (k in o) opt[k] = !!o[k];
     if (typeof o.avPath === 'string') opt.avPath = o.avPath.trim();
-    if (['light', 'dark'].includes(o.theme)) opt.theme = o.theme;
+    if (['light', 'dark', 'brutal', 'mac'].includes(o.theme)) opt.theme = o.theme;
     if (['bn', 'en'].includes(o.lang)) opt.lang = o.lang;
     if (o.proxy) opt.proxy = { enabled: !!o.proxy.enabled, host: String(o.proxy.host || '').trim(), port: Math.max(1, Math.min(65535, +o.proxy.port || 8080)), user: String(o.proxy.user || ''), pass: String(o.proxy.pass || '') };
     if (o.scheduler) { const sc = o.scheduler; const hm = (v) => (/^\d{2}:\d{2}$/.test(v || '') ? v : ''); manager.settings.scheduler = { enabled: !!sc.enabled, start: hm(sc.start) || '02:00', stop: hm(sc.stop), days: (sc.days || []).map(Number).filter((d) => d >= 0 && d <= 6), afterDone: ['none', 'exit', 'sleep', 'shutdown'].includes(sc.afterDone) ? sc.afterDone : 'none' }; }

@@ -1,0 +1,153 @@
+/* SmartDM — বাড়তি দুই থিম: "মোটা দাগ" (t-brutal) আর "নরম কাচ" (t-mac)।
+   style.css (মূল ও নতুন-ডাউনলোড জানালা) আর popup.css (ডাউনলোড চলার জানালা) — দুই জায়গাতেই কাজ করে। */
+
+.tlights{display:none}
+
+/* ───────────── মোটা দাগ ───────────── */
+body.t-brutal{--bg:#efe9da;--panel:#fbf7ec;--card:#fffdf6;--line:#111;--line2:#e6dfcb;--ink:#111;--muted:#3b3b3b;--accent:#1a3cff;--accent-2:#d7f20f;--accent-soft:rgba(215,242,15,.42);--seg:#1a3cff;--seg-bg:#fff;--danger:#ff3b1f;--warn:#b7791f;--ok:#1a3cff;--shadow:5px 5px 0 #111;--lime:#d7f20f;--indigo:#3b2fb0;--mono:Consolas,"Cascadia Mono","JetBrains Mono","Nirmala UI",monospace}
+body.t-brutal{background:var(--bg)}
+body.t-brutal #titlebar,body.t-brutal #tb,body.t-brutal #dragbar{background:var(--lime);border-bottom:3px solid #111;font-weight:800}
+body.t-brutal #tb,body.t-brutal #dragbar{text-transform:uppercase;letter-spacing:.3px}
+body.t-brutal .brand{text-transform:uppercase;letter-spacing:.5px}
+/* দাগ ও ছায়া */
+body.t-brutal .btn,body.t-brutal .b,body.t-brutal .ib,body.t-brutal .search,body.t-brutal .gstat,body.t-brutal .in,body.t-brutal .selwrap,body.t-brutal .pill,body.t-brutal .ext,body.t-brutal .chip,body.t-brutal .days label{border:2px solid #111;border-radius:3px}
+body.t-brutal .btn,body.t-brutal .b{box-shadow:3px 3px 0 #111;font-weight:700;text-transform:uppercase;letter-spacing:.2px}
+body.t-brutal .btn:active,body.t-brutal .b:active{transform:translate(2px,2px);box-shadow:1px 1px 0 #111}
+body.t-brutal .btn:hover,body.t-brutal .b:hover{border-color:#111;background:var(--lime)}
+body.t-brutal .btn.primary,body.t-brutal .btn.green,body.t-brutal .b.primary{background:#1a3cff;border-color:#111;color:#fff}
+body.t-brutal .btn.primary:hover,body.t-brutal .b.primary:hover{background:#0f2ee0;filter:none}
+body.t-brutal .btn.danger,body.t-brutal .b.danger{background:#fff;color:#111;border-color:var(--danger);box-shadow:3px 3px 0 var(--danger)}
+body.t-brutal .tablewrap,body.t-brutal .telemetry,body.t-brutal .urlbox,body.t-brutal .tbl,body.t-brutal .box,body.t-brutal .bigbar,body.t-brutal .segmap,body.t-brutal dialog.glass,body.t-brutal .ctx,body.t-brutal .banner,body.t-brutal .blist,body.t-brutal pre{border:3px solid #111;border-radius:2px;box-shadow:5px 5px 0 #111}
+body.t-brutal .tile{border:2px solid #111;border-radius:2px;background:var(--card)}
+body.t-brutal .tile span{text-transform:uppercase;font-weight:700;color:#111;font-size:11px}
+body.t-brutal .tile b,body.t-brutal .grid td,body.t-brutal .tbl td,body.t-brutal .card b,body.t-brutal .card small,body.t-brutal .gstat,body.t-brutal .url,body.t-brutal #barTxt,body.t-brutal #statusbar,body.t-brutal .psub{font-family:var(--mono)}
+body.t-brutal .grid td .fname span{font-family:var(--mono)}
+/* সাইডবার */
+body.t-brutal #side{background:var(--panel);border-right:3px solid #111}
+body.t-brutal .sec{color:#111;font-weight:800}
+body.t-brutal .nav{border:2px solid transparent;border-radius:3px}
+body.t-brutal .nav.on{background:var(--lime);border-color:#111;box-shadow:3px 3px 0 #111}
+body.t-brutal .nav.on::before{display:none}
+body.t-brutal .nav .n{border:1.5px solid #111;background:#fff;color:#111;border-radius:2px;font-family:var(--mono)}
+body.t-brutal .disk-bar{border:2px solid #111;height:10px;border-radius:0}
+body.t-brutal #statusbar{background:#111;color:var(--lime);border-top:0}
+/* টেবিল */
+body.t-brutal .grid th,body.t-brutal .tbl th{background:var(--bg);color:#111;text-transform:uppercase;font-weight:800;border-bottom:3px solid #111}
+body.t-brutal .grid td{border-bottom:1.5px solid #111}
+body.t-brutal .tbl td{border-bottom:1.5px solid var(--line2);text-transform:uppercase}
+body.t-brutal .tbl tr:nth-child(even) td{background:#fff}
+body.t-brutal .grid tr.row:hover td{background:rgba(215,242,15,.35)}
+body.t-brutal .grid tr.row.sel td{background:var(--lime)}
+body.t-brutal .cells i{border:1px solid #111;border-radius:0;background:#fff}
+body.t-brutal .cells i:nth-child(3n+1) b{background:#1a3cff}body.t-brutal .cells i:nth-child(3n+2) b{background:var(--lime)}body.t-brutal .cells i:nth-child(3n) b{background:var(--indigo)}
+body.t-brutal .pbar{border:2px solid #111;border-radius:0;height:14px;background:#fff}
+body.t-brutal .pbar i,body.t-brutal .bigbar i{border-radius:0;background:repeating-linear-gradient(-45deg,#111 0 10px,var(--lime) 10px 20px)}
+body.t-brutal .st-done .pbar i{background:#1a3cff}
+body.t-brutal .chart .lnn{stroke:#1a3cff;stroke-width:2.5}body.t-brutal .chart .area{fill:rgba(215,242,15,.55)}body.t-brutal .chart .gridl{stroke:#d8d0b8}
+body.t-brutal .live i{background:#1a3cff}
+/* ডাউনলোড চলার জানালা */
+body.t-brutal .tabs{border-bottom:3px solid #111;gap:6px}
+body.t-brutal .tab{border:2px solid #111;border-bottom:0;border-radius:4px 4px 0 0;background:var(--panel);color:#111;margin-bottom:0;padding:8px 14px;font-weight:600}
+body.t-brutal .tab.on{background:var(--lime);font-weight:800;text-transform:uppercase;box-shadow:3px 0 0 #111}
+body.t-brutal .statusline span:first-of-type{font-weight:800;text-transform:uppercase}
+body.t-brutal .statusline b{background:#1a3cff;color:#fff;padding:3px 12px;border-radius:14px;text-transform:uppercase;font-weight:700}
+body.t-brutal .dot{order:3;background:var(--lime);box-shadow:0 0 0 2px #1a3cff}
+body.t-brutal .cards{grid-template-columns:1fr 1fr;gap:0;border:3px solid #111;box-shadow:5px 5px 0 #111;background:var(--card)}
+body.t-brutal .card{flex-direction:row;align-items:center;gap:10px;border:0;border-radius:0;border-bottom:2px solid #111;border-right:2px solid #111;background:transparent;padding:8px 12px}
+body.t-brutal .card:nth-child(2n){border-right:0}
+body.t-brutal .card:nth-child(5){grid-column:1/-1;border-bottom:0;border-right:0}
+body.t-brutal .card span{width:44%;flex:none;font-weight:800;text-transform:uppercase;color:#111;font-size:11.5px}
+body.t-brutal .card b{font-size:14px;font-weight:600}
+body.t-brutal #cPct{background:var(--lime);color:#111;padding:0 5px;font-weight:700}
+body.t-brutal #spark{width:60px;height:18px}body.t-brutal #spark path{stroke:#111;stroke-width:2}
+body.t-brutal .bigbar{height:36px;background-color:#fff;background-image:linear-gradient(#e6dfcb 1px,transparent 1px),linear-gradient(90deg,#e6dfcb 1px,transparent 1px);background-size:12px 12px}
+body.t-brutal .bigbar span{inset:auto;left:10px;top:50%;transform:translateY(-50%);display:block;background:#111;color:#fff;padding:3px 10px;border-radius:3px;font-weight:700}
+body.t-brutal .dhead{border-top:0;text-transform:uppercase;font-weight:800}
+body.t-brutal .segmap{height:22px;border-radius:0;background:#fff}
+body.t-brutal .segmap i:nth-of-type(3n+1){background:#1a3cff}body.t-brutal .segmap i:nth-of-type(3n+2){background:var(--lime)}body.t-brutal .segmap i:nth-of-type(3n){background:var(--indigo)}
+body.t-brutal .segmap u{background:var(--danger);width:3px;opacity:1}
+body.t-brutal .tbl td .s{border-radius:0;background:#1a3cff}
+body.t-brutal ::-webkit-scrollbar-thumb{background:#111;border-radius:0}
+body.t-brutal dialog::backdrop{background:rgba(17,17,17,.35)}
+body.t-brutal .dhead{font-size:15px}
+body.t-brutal .ico{border:2px solid #111;border-radius:3px;box-shadow:3px 3px 0 #111}
+
+/* ───────────── নরম কাচ ───────────── */
+body.t-mac{--bg:transparent;--panel:rgba(255,255,255,.62);--card:rgba(255,255,255,.55);--line:rgba(60,60,80,.15);--line2:rgba(60,60,80,.08);--ink:#1d1d1f;--muted:#6e6e73;--accent:#0a7aff;--accent-2:#5ac8fa;--accent-soft:rgba(10,122,255,.13);--seg:#0a7aff;--seg-bg:rgba(60,60,80,.1);--danger:#ff3b30;--warn:#c27c0e;--ok:#1fa64a;--shadow:0 1px 1px rgba(0,0,0,.04),0 10px 30px rgba(40,30,80,.12);--grey:rgba(120,120,128,.14)}
+body.t-mac{font-family:-apple-system,"SF Pro Text","Segoe UI Variable","Segoe UI","Nirmala UI",system-ui,sans-serif;
+  background:linear-gradient(rgba(255,252,250,.66),rgba(255,252,250,.66)),
+    radial-gradient(120% 90% at 10% 100%,#1d5fe0 0,rgba(29,95,224,0) 55%),
+    radial-gradient(90% 80% at 100% 85%,#2f86f0 0,rgba(47,134,240,0) 55%),
+    radial-gradient(80% 70% at 85% 10%,#f6a56b 0,rgba(246,165,107,0) 60%),
+    radial-gradient(70% 70% at 15% 10%,#b58ad6 0,rgba(181,138,214,0) 60%),
+    linear-gradient(160deg,#f7c48c,#f09a7a 45%,#7aa6e8);background-attachment:fixed}
+body.t-mac #titlebar,body.t-mac #tb,body.t-mac #dragbar{background:#f6f1f1;border-bottom:1px solid var(--line)}
+body.t-mac #tb,body.t-mac #dragbar{justify-content:center;font-weight:600;font-size:13px;padding-left:80px}
+body.t-mac .tlights{display:flex;gap:8px;-webkit-app-region:no-drag;position:absolute;left:14px;top:50%;transform:translateY(-50%);z-index:9}
+body.t-mac #titlebar{position:relative}
+body.t-mac #titlebar .brand{margin-left:62px;width:190px}
+body.t-mac #tb,body.t-mac #dragbar{position:relative}
+body.t-mac #dragbar{position:fixed}
+.tlights i{width:12px;height:12px;border-radius:50%;display:grid;place-items:center;font:700 8px/1 system-ui;color:transparent;cursor:pointer;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.18)}
+.tlights:hover i{color:rgba(0,0,0,.55)}
+.tlights .tc{background:#ff5f57}.tlights .tm{background:#febc2e}.tlights .tx{background:#28c840}
+body.t-mac #side,body.t-mac #statusbar{background:rgba(255,255,255,.42);backdrop-filter:blur(26px) saturate(1.4)}
+body.t-mac .tablewrap,body.t-mac .telemetry{background:rgba(255,255,255,.58);backdrop-filter:blur(26px) saturate(1.4);border-radius:14px}
+body.t-mac .btn,body.t-mac .b{border-radius:18px;background:rgba(255,255,255,.72);border:1px solid rgba(0,0,0,.08);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+body.t-mac .btn.icon{border-radius:50%}
+body.t-mac .btn:hover,body.t-mac .b:hover{border-color:rgba(10,122,255,.45)}
+body.t-mac .btn.primary,body.t-mac .btn.green,body.t-mac .b.primary{background:linear-gradient(#2b8cff,#0a72f5);border-color:#0a6fe8;color:#fff}
+body.t-mac .btn.danger,body.t-mac .b.danger{background:var(--grey);border-color:transparent;color:var(--ink)}
+body.t-mac .search,body.t-mac .gstat,body.t-mac .selwrap,body.t-mac .in{border-radius:9px;background:rgba(255,255,255,.7)}
+body.t-mac .nav{border-radius:7px}
+body.t-mac .nav.on{background:rgba(0,0,0,.08)}
+body.t-mac .nav.on::before{display:none}
+body.t-mac .nav.on .ic,body.t-mac .nav.on svg{color:var(--accent)}
+body.t-mac .grid th{background:rgba(250,248,250,.92)}
+body.t-mac .grid tr.row.sel td{background:rgba(10,122,255,.14)}
+body.t-mac .tile{border-radius:11px;background:rgba(255,255,255,.6)}
+body.t-mac .pbar,body.t-mac .disk-bar{border-radius:8px}
+body.t-mac .cells i{border-radius:3px}
+body.t-mac .cells i b{background:linear-gradient(90deg,#0a7aff,#5ac8fa)}
+body.t-mac .chart .lnn{stroke:#0a7aff}body.t-mac .chart .area{fill:rgba(10,122,255,.12)}
+body.t-mac dialog.glass{background:rgba(250,249,251,.94);backdrop-filter:blur(30px);border-radius:16px}
+body.t-mac dialog::backdrop{background:rgba(40,30,60,.22)}
+body.t-mac .ctx{background:rgba(248,247,250,.94);backdrop-filter:blur(30px);border-radius:10px}
+body.t-mac #panel{background:transparent}
+body.t-mac.addwin{background-attachment:fixed}
+/* ডাউনলোড চলার জানালা */
+body.t-mac .tabs{border:0;background:var(--grey);border-radius:9px;padding:2px;gap:0;align-self:center}
+body.t-mac .tab{border:0;border-radius:7px;padding:6px 22px;margin:0;color:var(--muted)}
+body.t-mac .tab.on{background:#fff;color:var(--ink);font-weight:500;box-shadow:0 1px 3px rgba(0,0,0,.15)}
+body.t-mac .urlbox{background:rgba(120,120,128,.08);border-radius:10px}
+body.t-mac .ext,body.t-mac .pill{background:var(--grey);border-color:transparent;border-radius:6px}
+body.t-mac .ib{border:0;background:transparent;color:var(--muted)}
+body.t-mac .statusline b{font-weight:500}
+body.t-mac .cards{grid-template-columns:1fr;gap:0;background:rgba(120,120,128,.08);border:1px solid var(--line);border-radius:11px;padding:8px 16px}
+body.t-mac .card{flex-direction:row;align-items:baseline;gap:0;border:0;border-radius:0;background:transparent;padding:2px 0}
+body.t-mac .card span{width:200px;flex:none;font-size:13px}
+body.t-mac .card b{font-size:13.5px;font-weight:400}
+body.t-mac .card small{margin-left:8px;font-size:13px;color:var(--ink)}
+body.t-mac #spark{display:none}
+body.t-mac .bigbar{height:22px;border-radius:11px;border:0;background:rgba(120,120,128,.14)}
+body.t-mac .bigbar i{border-radius:11px;background:linear-gradient(#3a98ff,#0a72f5)}
+body.t-mac .bigbar span{font-weight:500;font-size:12px}
+body.t-mac .dhead{border-top:0;justify-content:center;font-weight:500}
+body.t-mac .segmap{height:20px;border-radius:7px;border:0;background:rgba(90,200,250,.35)}
+body.t-mac .segmap i{background:#0a7aff}body.t-mac .segmap i.d{background:#5ac8fa}
+body.t-mac .tbl{background:rgba(255,255,255,.55);border-radius:11px}
+body.t-mac .tbl th{background:rgba(248,247,250,.95);font-weight:500}
+body.t-mac .tbl td{border-bottom:0}
+body.t-mac .tbl tr:nth-child(even) td{background:rgba(120,120,128,.07)}
+body.t-mac .box{background:rgba(255,255,255,.5);border-radius:12px}
+/* মাপ ঠিক রাখা */
+body.t-brutal .btn{text-transform:none;letter-spacing:0;padding:0 11px}
+body.t-brutal .btn.primary{text-transform:uppercase}
+body.t-brutal .btn.icon{padding:0}
+body.t-brutal .nav{padding:6px 10px}
+body.t-brutal .sec{margin:12px 8px 5px}
+body.t-brutal .grid td{font-size:12px}
+body.t-brutal .tele-head b{text-transform:uppercase;font-weight:800}
+body.t-brutal .dot{order:0}
+body.t-brutal #cSize2{display:none}
+body.t-brutal.addwin{background:var(--panel)}

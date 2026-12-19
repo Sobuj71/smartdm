@@ -4,6 +4,7 @@
 <title>SmartDM</title>
 <link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="themes.css">
 <script src="i18n.js"></script>
 </head><body class="dark">
 <header id="titlebar">
@@ -12,7 +13,7 @@
   <div class="gstat" id="gstat">চলছে: 0 / 0 • মোট স্পিড: 0 B/s</div>
   <div class="hbtns">
   <button class="btn icon" id="btnLang" title="ভাষা: বাংলা / English"><b id="langTxt">EN</b></button>
-  <button class="btn icon" id="btnTheme" title="ডার্ক / লাইট মোড"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z"/></svg></button>
+  <button class="btn icon" id="btnTheme" title="থিম বদলান"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z"/></svg></button>
   <button class="btn icon" id="btnSet" title="সেটিংস"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
   </div>
 </header>
@@ -95,7 +96,7 @@
   <div class="frow"><span class="lbl">একসাথে ডাউনলোড</span><input id="sMax" type="number" min="1" max="10" class="in"></div>
   <div class="frow"><span class="lbl">সেগমেন্ট সংখ্যা</span><input id="sSeg" type="number" min="1" max="16" class="in"></div>
   <div class="frow"><span class="lbl">স্পিড লিমিট (KB/s)</span><input id="sLim" type="number" min="0" class="in"></div>
-  <div class="frow"><span class="lbl">থিম</span><select id="sTheme" class="in"><option value="light">আলো (লাইট)</option><option value="dark">অন্ধকার (ডার্ক)</option></select></div>
+  <div class="frow"><span class="lbl">থিম</span><select id="sTheme" class="in"><option value="dark">অন্ধকার (ডার্ক)</option><option value="light">আলো (লাইট)</option><option value="brutal">মোটা দাগ (সাহসী)</option><option value="mac">নরম কাচ (Mac ধাঁচ)</option></select></div>
   <div class="frow"><span class="lbl">ব্রাউজার থেকে</span><label class="chk"><input type="checkbox" id="sAsk"> ডাউনলোড এলে আগে নাম, ফোল্ডার, কোয়ালিটি বাছাইয়ের জানালা দেখাবে</label></div>
   <div class="frow"><span class="lbl">ক্লিপবোর্ড</span><label class="chk"><input type="checkbox" id="sClip"> ডাউনলোড লিংক কপি করলে নিজে ধরবে</label></div>
   <div class="frow"><span class="lbl">নোটিফিকেশন</span><label class="chk"><input type="checkbox" id="sNotify"> ডাউনলোড শেষ হলে জানাবে</label></div>

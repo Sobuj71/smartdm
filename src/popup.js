@@ -76,5 +76,5 @@ $('after').onchange = async (e) => { e.target.value = await dm.setAfterAll(e.tar
 dm.onUpdate((v) => { if (v.id === id) render(v); });
 dm.onRemoved((rid) => { if (rid === id) window.close(); });
 dm.list().then((l) => { const v = l.find((x) => x.id === id); if (v) { if (v.limit) { $('lOn').checked = true; $('lVal').value = Math.round(v.limit / 1024); } render(v); } });
-dm.settings().then((s) => { document.body.classList.toggle('dark', !(s.opt && s.opt.theme === 'light')); if (window.I18N) I18N.set((s.opt && s.opt.lang) || 'bn'); });
-dm.onTheme((t) => document.body.classList.toggle('dark', t !== 'light')); dm.onLang((l) => window.I18N && I18N.set(l));
+dm.settings().then((s) => { SDMTheme.apply(s.opt && s.opt.theme); if (window.I18N) I18N.set((s.opt && s.opt.lang) || 'bn'); });
+dm.onTheme((t) => SDMTheme.apply(t)); dm.onLang((l) => window.I18N && I18N.set(l));

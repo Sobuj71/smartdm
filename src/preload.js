@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('dm', {
   itemLimit: (id, k) => ipcRenderer.invoke('dm:itemLimit', id, k),
   openDir: () => ipcRenderer.invoke('dm:openDir'),
   resizeSelf: (h) => ipcRenderer.invoke('dm:resizeSelf', h),
+  win: (a) => ipcRenderer.invoke('dm:win', a),
   onLang: (cb) => ipcRenderer.on('dm:lang', (e, v) => cb(v)),
   videoInfo: (u) => ipcRenderer.invoke('dm:videoInfo', u),
   redownload: (id) => ipcRenderer.invoke('dm:redownload', id),
