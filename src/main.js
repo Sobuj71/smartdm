@@ -84,6 +84,7 @@ app.whenReady().then(async () => {
   applyProxy(); currentTheme = opt.theme;
   const saveCfg = () => { try { Object.assign(cfg, { defaultDir: manager.settings.defaultDir, maxActive: manager.settings.maxActive, maxSegments: manager.settings.maxSegments, speedLimit: manager.settings.speedLimit, scheduler: manager.settings.scheduler, extSeenAt, opt }); fs.writeFileSync(cfgFile, JSON.stringify(cfg)); } catch (e) { /* ignore */ } };
 
+  setTimeout(() => { manager.mergeLeftovers().then((n) => { if (n) console.log('merged leftovers', n); }).catch(() => {}); }, 4000);
   manager.on('update', (v) => BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('dm:update', v)));
   manager.on('removed', (id) => BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('dm:removed', id)));
 

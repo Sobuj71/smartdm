@@ -37,3 +37,6 @@ jobs:
       - name: SmartDM-এর ইঞ্জিন দিয়ে ডাউনলোড
         shell: pwsh
         run: node test\win\video-merge.js "C:\Program Files\SmartDM" "$env:USERPROFILE\Downloads\SmartDM-test"
+      - name: আলাদা নামা ভিডিও-অডিও অ্যাপ নিজে জুড়ে দেয় কিনা
+        shell: pwsh
+        run: node test\win\pair-merge.js "C:\Program Files\SmartDM\resources\bin" http://127.0.0.1:8799 "$env:USERPROFILE\Downloads\SmartDM-pair"
