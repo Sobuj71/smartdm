@@ -13,3 +13,6 @@ IDM-এর মতো Windows ডাউনলোড ম্যানেজার (
 
 ভিডিওর জন্য `bin/yt-dlp.exe` রাখুন (https://github.com/yt-dlp/yt-dlp/releases)।
 Chrome এক্সটেনশন: `extension/` ফোল্ডার Load unpacked করুন।
+
+## ওয়েব ভার্সন
+`web/` ফোল্ডারে Cloudflare Workers-এ চলার মতো ওয়েবসাইট আছে। দেখুন web/README.md

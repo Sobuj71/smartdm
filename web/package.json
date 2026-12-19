@@ -1,0 +1,11 @@
+{
+  "name": "smartdm-web",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "wrangler dev",
+    "deploy": "wrangler deploy",
+    "test": "node test/web.test.js"
+  },
+  "devDependencies": { "wrangler": "^4.0.0" }
+}

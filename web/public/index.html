@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SmartDM — সহজে দ্রুত ডাউনলোড করুন</title>
+<meta name="description" content="লিংক পেস্ট করুন, মাল্টি-কানেকশনে দ্রুত ডাউনলোড করুন। Pause/Resume সহ।">
+<link rel="stylesheet" href="style.css"></head><body>
+<header class="nav"><div class="brand"><span class="logo">⬇</span> SmartDM</div><a href="#app">অ্যাপ ডাউনলোড</a></header>
+<section class="hero">
+  <h1>লিংক পেস্ট করুন,<br>দ্রুত ডাউনলোড করুন</h1>
+  <p class="sub">কোনো ইনস্টল ছাড়াই ব্রাউজারে ৮টি কানেকশনে একসাথে ডাউনলোড। চাইলে মাঝপথে থামিয়ে আবার চালু করুন।</p>
+  <div class="box">
+    <div class="row"><input id="url" class="in" placeholder="ডাউনলোড লিংক পেস্ট করুন (https://...)" autocomplete="off"><button id="go" class="btn green">যাচাই করুন</button></div>
+    <div id="err" class="err"></div>
+    <div id="info" class="info" hidden>
+      <div class="ico" id="ico"><span id="ext">?</span></div>
+      <div class="grow"><input id="fname" class="in"><div class="muted" id="meta"></div></div>
+      <button id="dl" class="btn green">⬇ ডাউনলোড</button>
+    </div>
+    <div class="muted note" id="note" hidden></div>
+  </div>
+  <div id="tasks" class="tasks"></div>
+</section>
+<section class="feat">
+  <div class="f"><b>⚡ মাল্টি-কানেকশন</b><span>একটি ফাইল ৮ ভাগে ভেঙে একসাথে নামে।</span></div>
+  <div class="f"><b>⏯ Pause / Resume</b><span>থামান, তারপর যেখান থেকে থেমেছিল সেখান থেকে চালু করুন।</span></div>
+  <div class="f"><b>🔒 নিরাপদ</b><span>আপনার ফাইল সরাসরি আপনার কম্পিউটারে সেভ হয়, আমাদের সার্ভারে জমা থাকে না।</span></div>
+</section>
+<section class="app" id="app">
+  <h2>আরও শক্তিশালী: SmartDM Windows অ্যাপ</h2>
+  <p class="muted">YouTube/Facebook ভিডিও ডাউনলোড, শিডিউল, স্পিড লিমিট, ব্রাউজার থেকে অটো-ধরা।</p>
+  <div class="row c">
+    <a class="btn green" href="https://github.com/Sobuj71/smartdm" target="_blank" rel="noopener">Windows অ্যাপ (GitHub)</a>
+    <a class="btn ghost" href="downloads/SmartDM-Chrome-Extension.zip" download>Chrome এক্সটেনশন (ZIP)</a>
+  </div>
+</section>
+<footer>© SmartDM — শুধু আপনার নিজের বা অনুমোদিত ফাইল ডাউনলোড করুন।</footer>
+<script src="dl.js"></script><script src="app.js"></script></body></html>
