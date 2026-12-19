@@ -102,6 +102,7 @@ const wait = (f, ms = 30000) => new Promise((ok, no) => { const t0 = Date.now();
   await wait(() => [...dm2.items.values()].some((i) => i.filename === 'api.bin' && i.status === 'done'));
   console.log('PASS local API + origin check');
 
+  if (process.platform !== 'win32') { // নকল yt-dlp শেল-স্ক্রিপ্ট Windows-এ চলে না
   // 9) ভিডিও (নকল yt-dlp দিয়ে প্রোগ্রেস পার্সিং)
   const fake = path.join(tmp, 'fake-ytdlp.js');
   fs.writeFileSync(fake, `#!/usr/bin/env node
@@ -116,6 +117,8 @@ require('fs').writeFileSync(dir+'/My Video.mp4','x'); console.log('SDMFILE '+dir
   assert.strictEqual(dm2.items.get(it.id).filename, 'My Video.mp4');
   assert.strictEqual(dm2.items.get(it.id).percent, 100);
   console.log('PASS video (yt-dlp) flow');
+
+  } else console.log('SKIP video test on Windows');
 
   // 10) স্পিড লিমিট
   dm2.settings.speedLimit = 4 * 1024 * 1024; dm2._next = 0;
