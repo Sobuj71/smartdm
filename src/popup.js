@@ -1,44 +1,80 @@
+// ডাউনলোড চলার জানালা: ট্যাব, স্ট্যাট কার্ড, কানেকশন ম্যাপ ও টেবিল
 const id = new URLSearchParams(location.search).get('id');
 const $ = (s) => document.getElementById(s);
+const T = (x) => (window.I18N ? I18N.t(x) : x);
 const fmt = (b) => { if (!b) return '0 B'; const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return b.toFixed(i ? 2 : 0) + ' ' + u[i]; };
-const hms = (s) => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h ? h + ':' : '') + String(m).padStart(h ? 2 : 1, '0') + ':' + String(x).padStart(2, '0'); };
-let last = null, closing = false;
+const hms = (s) => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : m ? `${m}:${String(x).padStart(2, '0')}` : `${x} ${T('সেকেন্ড')}`; };
+const kb = (b) => Math.round((b || 0) / 1024).toLocaleString('en-US') + ' KB';
+let last = null, closing = false, wasDone = false, hidden = false;
+const spark = new Array(40).fill(0);
 
+// ট্যাব
+document.querySelectorAll('.tab').forEach((t) => (t.onclick = () => showTab(t.dataset.t)));
+function showTab(k) { document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x.dataset.t === k)); ['status', 'limit', 'finish', 'conns'].forEach((p) => ($('p-' + p).hidden = p !== k)); if (k !== 'status' && hidden) setHidden(false); }
+
+function segMap(el, v) {
+  if (!v.segs || !v.segs.length) { el.innerHTML = `<i style="left:0;width:${v.percent.toFixed(1)}%"></i>`; return; }
+  el.innerHTML = v.segs.map(([a, w, d]) => `<i class="${d >= 1 ? 'd' : ''}" style="left:${(a * 100).toFixed(2)}%;width:${(w * d * 100).toFixed(2)}%"></i><u style="left:${(a * 100).toFixed(2)}%"></u>`).join('');
+}
 function render(v) {
   last = v;
-  const ext = ((v.filename || '').split('.').pop() || 'FILE').slice(0, 4).toUpperCase();
-  $('ico').textContent = v.type === 'video' ? 'VID' : ext;
-  $('name').textContent = v.filename || 'নাম নির্ধারণ হচ্ছে…';
-  $('url').textContent = v.url || '';
-  $('fill').style.width = v.percent.toFixed(1) + '%';
-  $('pct').textContent = v.percent.toFixed(1) + '%';
-  $('sz').textContent = fmt(v.downloaded) + (v.size ? ' / ' + fmt(v.size) : '');
-  const active = v.status === 'downloading';
-  $('sp').textContent = active && v.speed ? fmt(v.speed) + '/s' : '';
-  $('eta').textContent = active && v.eta ? 'বাকি ' + hms(v.eta) : '';
-  const sg = $('segs');
-  if (v.segs && v.segs.length > 1 && v.status !== 'done') { sg.hidden = false; sg.innerHTML = v.segs.map(([a, w, d]) => `<i class="${d >= 1 ? 'd' : ''}" style="left:${(a * 100).toFixed(2)}%;width:${(w * d * 100).toFixed(2)}%"></i>`).join(''); } else sg.hidden = true;
-  if (active && v.conns > 1) $('sp').textContent += ` • ${v.conns} কানেকশন`;
-  const msg = $('msg'); msg.className = 'msg';
-  const done = v.status === 'completed' || v.status === 'done';
-  if (done) { msg.textContent = 'সম্পন্ন ✓ — ' + (v.dir || ''); msg.classList.add('ok'); $('ttl').textContent = 'SmartDM — ডাউনলোড সম্পন্ন'; }
-  else if (v.status === 'error') { msg.textContent = v.error || 'ত্রুটি হয়েছে'; msg.classList.add('err'); $('ttl').textContent = 'SmartDM — ব্যর্থ'; }
-  else if (v.status === 'paused') { msg.textContent = 'বিরতি দেওয়া আছে'; $('ttl').textContent = 'SmartDM — বিরতি'; }
-  else if (v.status === 'queued') { msg.textContent = 'অপেক্ষায়…'; }
-  else { msg.textContent = v.type === 'video' ? 'ভিডিও/অডিও নামানো হচ্ছে…' : ''; $('ttl').textContent = 'SmartDM — ডাউনলোড চলছে'; }
-  $('bPause').hidden = done; $('bPause').textContent = active || v.status === 'queued' ? '⏸ বিরতি' : '▶ চালু';
-  $('bOpen').hidden = !done; $('bFolder').hidden = !done; $('bCancel').hidden = done;
-  if (done && $('auto').checked && !closing) { closing = true; setTimeout(() => window.close(), 1800); }
+  const done = v.status === 'done', active = v.status === 'downloading';
+  const name = v.filename || T('নাম নির্ধারণ হচ্ছে…');
+  const pct = v.percent || 0;
+  $('ttl').textContent = `${pct.toFixed(1)}% — SmartDM — ${name}`;
+  $('url').textContent = v.url || ''; $('url').title = v.url || '';
+  $('ext').textContent = (v.type === 'video' && !/\.\w+$/.test(name) ? 'VID' : ((name.split('.').pop() || 'FILE').slice(0, 4))).toUpperCase();
+  const st = done ? T('সম্পন্ন') : v.status === 'error' ? T('ত্রুটি') : v.status === 'paused' ? T('বিরতি দেওয়া আছে') : v.status === 'queued' ? T('অপেক্ষায়…') : v.status === 'scheduled' ? T('শিডিউল') : (v.type === 'video' ? T('ভিডিও নামছে…') : T('ডেটা আসছে…'));
+  $('stTxt').textContent = st; $('dot').style.background = done ? 'var(--ok)' : v.status === 'error' ? 'var(--danger)' : active ? 'var(--accent)' : 'var(--muted)';
+  const conns = v.conns || (active ? 1 : 0);
+  $('connPill').textContent = `${conns} ${T('কানেকশন চালু')}`; $('connPill2').textContent = `${v.segs ? v.segs.length : conns} ${T('কানেকশন')}`;
+  $('cSize').textContent = v.size ? fmt(v.size) : T('অজানা'); $('cSize2').textContent = v.size ? v.size.toLocaleString('en-US') + ' bytes' : '';
+  $('cDone').textContent = fmt(v.downloaded); $('cPct').textContent = `(${pct.toFixed(2)}%)`;
+  $('cRate').textContent = active ? fmt(v.speed) + '/s' : '—';
+  $('cEta').textContent = done ? '0' : active && v.eta ? hms(v.eta) : '—';
+  $('cRes').textContent = v.type === 'video' ? T('হ্যাঁ') : v.resumable ? T('হ্যাঁ') : v.size ? T('না') : '—';
+  $('fill').style.width = pct.toFixed(1) + '%';
+  $('barTxt').textContent = `${pct.toFixed(2)}% • ${fmt(v.downloaded)}${v.size ? ' / ' + fmt(v.size) : ''}${active ? ' • ' + fmt(v.speed) + '/s' : ''}`;
+  const msg = $('msg'); msg.className = 'msg'; msg.textContent = '';
+  if (done) { msg.textContent = T('সম্পন্ন') + ' — ' + (v.dir || ''); msg.classList.add('ok'); }
+  else if (v.status === 'error') { msg.textContent = v.error || T('ত্রুটি হয়েছে'); msg.classList.add('err'); }
+  $('bPause').hidden = done; $('pauseTxt').textContent = active || v.status === 'queued' ? T('বিরতি') : T('চালু');
+  $('bOpen').hidden = !done; $('bCancel').hidden = done; $('bLimit').hidden = done;
+  segMap($('segmap'), v); segMap($('segmap2'), v);
+  const segs = v.segInfo || [];
+  $('ctab').innerHTML = segs.length ? segs.map((g, k) => `<tr><td>${k + 1}</td><td>${kb(g.d)}</td><td>${g.spd ? fmt(g.spd) + '/s' : '—'}</td><td><i class="s ${g.done ? 'd' : g.spd ? '' : 'w'}"></i>${g.done ? T('শেষ') : g.spd ? T('ডেটা আসছে…') : active ? T('অপেক্ষায়…') : T('থেমে আছে')}</td></tr>`).join('')
+    : `<tr><td>1</td><td>${kb(v.downloaded)}</td><td>${active ? fmt(v.speed) + '/s' : '—'}</td><td><i class="s ${done ? 'd' : ''}"></i>${st}</td></tr>`;
+  let pos = 0;
+  $('ctab2').innerHTML = segs.map((g, k) => { const r = `<tr><td>${k + 1}</td><td>${kb(pos)}</td><td>${g.len ? kb(g.len) : '—'}</td><td>${kb(g.d)}</td><td>${g.spd ? fmt(g.spd) + '/s' : '—'}</td><td><i class="s ${g.done ? 'd' : g.spd ? '' : 'w'}"></i>${g.done ? T('শেষ') : g.spd ? T('ডেটা আসছে…') : T('অপেক্ষায়…')}</td></tr>`; pos += g.len; return r; }).join('');
+  $('lNow').textContent = v.limit ? `${T('এখনকার সীমা')}: ${Math.round(v.limit / 1024)} KB/s` : T('এখন কোনো সীমা নেই');
+  if (done && !wasDone) {
+    wasDone = true;
+    if ($('oFile').checked) dm.openFile(id); else if ($('oFolder').checked) dm.openFolder(id);
+    if ($('auto').checked && !closing) { closing = true; setTimeout(() => window.close(), 1800); }
+  }
 }
+function tickSpark() {
+  spark.push(last && last.status === 'downloading' ? last.speed || 0 : 0); spark.shift();
+  const max = Math.max(1, ...spark);
+  $('spark').innerHTML = `<path d="${spark.map((v, k) => (k ? 'L' : 'M') + (k / (spark.length - 1) * 120).toFixed(1) + ' ' + (24 - v / max * 22).toFixed(1)).join(' ')}"/>`;
+}
+setInterval(tickSpark, 500);
+function setHidden(h) { hidden = h; $('details').hidden = h; $('hideTxt').textContent = h ? T('বিস্তারিত দেখুন') : T('বিস্তারিত লুকান'); dm.resizeSelf(h ? 400 : 660); }
 
 $('bPause').onclick = () => { if (!last) return; (last.status === 'downloading' || last.status === 'queued') ? dm.pause(id) : dm.resume(id); };
 $('bCancel').onclick = async () => { await dm.remove(id, true); window.close(); };
 $('bOpen').onclick = () => dm.openFile(id);
 $('bFolder').onclick = () => dm.openFolder(id);
-$('bHide').onclick = () => window.close();
+$('bLimit').onclick = () => showTab('limit');
+$('bHide').onclick = () => setHidden(!hidden);
+$('bCopy').onclick = () => last && dm.copy(last.url);
 $('auto').onchange = () => { if (!$('auto').checked) closing = false; };
+$('lApply').onclick = () => dm.itemLimit(id, $('lOn').checked ? +$('lVal').value || 0 : 0);
+$('lOn').onchange = () => { if (!$('lOn').checked) dm.itemLimit(id, 0); };
+dm.getAfterAll().then((a) => ($('after').value = a));
+$('after').onchange = async (e) => { e.target.value = await dm.setAfterAll(e.target.value); };
 dm.onUpdate((v) => { if (v.id === id) render(v); });
 dm.onRemoved((rid) => { if (rid === id) window.close(); });
-dm.list().then((l) => { const v = l.find((x) => x.id === id); if (v) render(v); });
-
-dm.settings().then((s) => document.body.classList.toggle('dark', !!(s.opt && s.opt.theme === 'dark')));
+dm.list().then((l) => { const v = l.find((x) => x.id === id); if (v) { if (v.limit) { $('lOn').checked = true; $('lVal').value = Math.round(v.limit / 1024); } render(v); } });
+dm.settings().then((s) => { document.body.classList.toggle('dark', !(s.opt && s.opt.theme === 'light')); if (window.I18N) I18N.set((s.opt && s.opt.lang) || 'bn'); });
+dm.onTheme((t) => document.body.classList.toggle('dark', t !== 'light')); dm.onLang((l) => window.I18N && I18N.set(l));

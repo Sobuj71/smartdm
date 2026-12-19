@@ -22,7 +22,8 @@ const popups = new Map();
 function openPopup(id) {
   const old = popups.get(id); if (old && !old.isDestroyed()) { old.show(); old.focus(); return; }
   const { screen } = require('electron'); const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const w = new BrowserWindow({ width: 520, height: 280, x: Math.round(wa.x + (wa.width - 520) / 2), y: Math.round(wa.y + (wa.height - 280) / 2), // পর্দার মাঝখানে, IDM-এর মতো resizable: false, maximizable: false, minimizable: true, alwaysOnTop: true,
+  const PW = 820, PH = 660; // পর্দার মাঝখানে, IDM-এর মতো
+  const w = new BrowserWindow({ width: PW, height: PH, x: Math.round(wa.x + (wa.width - PW) / 2), y: Math.round(wa.y + (wa.height - PH) / 2), resizable: false, maximizable: false, minimizable: true, alwaysOnTop: true,
     title: 'SmartDM ডাউনলোড', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(),
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
@@ -30,7 +31,7 @@ function openPopup(id) {
   popups.set(id, w); w.on('closed', () => popups.delete(id));
 }
 
-function overlay() { return currentTheme === 'dark' ? { color: '#172035', symbolColor: '#e7ecf6', height: 34 } : { color: '#dde6f6', symbolColor: '#13203a', height: 34 }; }
+function overlay(h = 34) { return currentTheme === 'dark' ? { color: '#0f1620', symbolColor: '#e6edf5', height: h } : { color: '#f3f5f8', symbolColor: '#16202c', height: h }; }
 // ব্রাউজার/ক্লিপবোর্ড থেকে লিংক এলে আলাদা ছোট জানালা (পুরো অ্যাপ খোলে না)
 function openAddWindow(data) {
   const { screen } = require('electron'); const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
@@ -51,8 +52,8 @@ const CLIP_EXT = /\.(zip|rar|7z|tar|gz|bz2|xz|iso|exe|msi|apk|dmg|deb|pdf|docx?|
 
 
 function createWindow() {
-  win = new BrowserWindow({ width: 1180, height: 720, minWidth: 900, minHeight: 540, title: 'SmartDM', autoHideMenuBar: true, show: !startHidden,
-    titleBarStyle: 'hidden', titleBarOverlay: overlay(),
+  win = new BrowserWindow({ width: 1320, height: 800, minWidth: 980, minHeight: 600, title: 'SmartDM', autoHideMenuBar: true, show: !startHidden,
+    titleBarStyle: 'hidden', titleBarOverlay: overlay(48),
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
   win.loadFile(path.join(__dirname, 'index.html'));
@@ -73,7 +74,7 @@ app.whenReady().then(async () => {
   for (const i of manager.items.values()) if (i.type === 'video' && i.status === 'done') manager.resolveFile(i); // পুরনো সম্পন্ন ভিডিওর নাম/সাইজ ঠিক করা
   let extSeenAt = cfg.extSeenAt || 0;
   // অতিরিক্ত সেটিংস: প্রক্সি, ক্লিপবোর্ড, অ্যান্টিভাইরাস, থিম, সম্পন্ন হলে নোটিফিকেশন
-  const opt = { askFirst: true, clipboard: true, avScan: false, avPath: '', theme: 'light', notify: true, proxy: { enabled: false, host: '', port: 8080, user: '', pass: '' }, ...(cfg.opt || {}) };
+  const opt = { askFirst: true, clipboard: true, avScan: false, avPath: '', theme: 'dark', lang: 'bn', notify: true, proxy: { enabled: false, host: '', port: 8080, user: '', pass: '' }, ...(cfg.opt || {}) };
   const applyProxy = () => setProxy(opt.proxy && opt.proxy.enabled ? opt.proxy : null);
   applyProxy(); currentTheme = opt.theme;
   const saveCfg = () => { try { Object.assign(cfg, { defaultDir: manager.settings.defaultDir, maxActive: manager.settings.maxActive, maxSegments: manager.settings.maxSegments, speedLimit: manager.settings.speedLimit, scheduler: manager.settings.scheduler, extSeenAt, opt }); fs.writeFileSync(cfgFile, JSON.stringify(cfg)); } catch (e) { /* ignore */ } };
@@ -84,6 +85,9 @@ app.whenReady().then(async () => {
   ipcMain.handle('dm:list', () => manager.list());
   ipcMain.handle('dm:add', (e, o) => manager.add(o).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
   ipcMain.handle('dm:popup', (e, id) => openPopup(id));
+  ipcMain.handle('dm:itemLimit', (e, id, kbps) => manager.setItemLimit(id, kbps));
+  ipcMain.handle('dm:openDir', () => { fs.mkdirSync(manager.settings.defaultDir, { recursive: true }); shell.openPath(manager.settings.defaultDir); });
+  ipcMain.handle('dm:resizeSelf', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const b = w.getBounds(); const nh = Math.max(240, Math.min(900, Math.round(+h || b.height))); w.setBounds({ x: b.x, y: b.y + Math.round((b.height - nh) / 2), width: b.width, height: nh }); });
   ipcMain.handle('dm:fitAdd', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const { screen } = require('electron'); const wa = screen.getDisplayMatching(w.getBounds()).workArea; const nh = Math.max(360, Math.min(Math.round(+h || 560), wa.height - 40)); const b = w.getBounds(); if (Math.abs(b.height - nh) > 4) w.setBounds({ x: b.x, y: Math.max(wa.y + 10, Math.round(wa.y + (wa.height - nh) / 2)), width: b.width, height: nh }); });
   ipcMain.handle('dm:probe', (e, url, h) => manager.probeUrl(url, h && typeof h === 'object' ? { ...(h.cookie ? { Cookie: String(h.cookie) } : {}), ...(h.referrer ? { Referer: String(h.referrer) } : {}) } : {}).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
   ipcMain.handle('dm:videoInfo', (e, url) => manager.videoInfo(url).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
@@ -100,10 +104,11 @@ app.whenReady().then(async () => {
     for (const k of ['askFirst', 'clipboard', 'avScan', 'notify']) if (k in o) opt[k] = !!o[k];
     if (typeof o.avPath === 'string') opt.avPath = o.avPath.trim();
     if (['light', 'dark'].includes(o.theme)) opt.theme = o.theme;
+    if (['bn', 'en'].includes(o.lang)) opt.lang = o.lang;
     if (o.proxy) opt.proxy = { enabled: !!o.proxy.enabled, host: String(o.proxy.host || '').trim(), port: Math.max(1, Math.min(65535, +o.proxy.port || 8080)), user: String(o.proxy.user || ''), pass: String(o.proxy.pass || '') };
     if (o.scheduler) { const sc = o.scheduler; const hm = (v) => (/^\d{2}:\d{2}$/.test(v || '') ? v : ''); manager.settings.scheduler = { enabled: !!sc.enabled, start: hm(sc.start) || '02:00', stop: hm(sc.stop), days: (sc.days || []).map(Number).filter((d) => d >= 0 && d <= 6), afterDone: ['none', 'exit', 'sleep', 'shutdown'].includes(sc.afterDone) ? sc.afterDone : 'none' }; }
     applyProxy(); currentTheme = opt.theme; saveCfg();
-    BrowserWindow.getAllWindows().forEach((w) => { if (w.isDestroyed()) return; w.webContents.send('dm:theme', opt.theme); try { w.setTitleBarOverlay(overlay()); } catch (e) { /* ignore */ } });
+    BrowserWindow.getAllWindows().forEach((w) => { if (w.isDestroyed()) return; w.webContents.send('dm:theme', opt.theme); w.webContents.send('dm:lang', opt.lang); try { w.setTitleBarOverlay(overlay(w === win ? 48 : 34)); } catch (e) { /* ignore */ } });
     return opt;
   });
   ipcMain.handle('dm:findUrl', (e, url) => manager.findByUrl(url));

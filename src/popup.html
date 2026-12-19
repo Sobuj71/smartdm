@@ -3,25 +3,67 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
 <title>SmartDM ডাউনলোড</title>
 <link rel="stylesheet" href="popup.css">
-</head><body>
-<div class="wall" aria-hidden="true"><i></i><i></i></div>
+<script src="i18n.js"></script>
+</head><body class="dark">
 <div id="tb"><img class="tlogo" src="logo.svg" alt=""><span id="ttl">SmartDM — ডাউনলোড চলছে</span></div>
 <div class="wrap">
-  <div class="row"><div id="ico" class="ico">FILE</div>
-    <div class="grow"><div id="name" class="name">নাম নির্ধারণ হচ্ছে…</div><div id="url" class="sub"></div></div></div>
-  <div class="bar"><i id="fill"></i></div>
-  <div class="segs" id="segs" hidden></div>
-  <div class="stats"><b id="pct">0%</b><span id="sz"></span><span id="sp"></span><span id="eta"></span></div>
-  <div id="msg" class="msg"></div>
-  <div class="btns">
-    <label class="chk"><input type="checkbox" id="auto" checked> শেষ হলে বন্ধ করুন</label>
-    <span class="grow"></span>
-    <button id="bPause" class="b">⏸ বিরতি</button>
-    <button id="bOpen" class="b green" hidden>ফাইল খুলুন</button>
-    <button id="bFolder" class="b" hidden>ফোল্ডার</button>
-    <button id="bCancel" class="b">বাতিল</button>
-    <button id="bHide" class="b">লুকান</button>
+  <div class="tabs" role="tablist">
+    <button class="tab on" data-t="status">ডাউনলোডের অবস্থা</button>
+    <button class="tab" data-t="limit">স্পিড লিমিট</button>
+    <button class="tab" data-t="finish">শেষ হলে কী হবে</button>
+    <button class="tab" data-t="conns">কানেকশনের বিস্তারিত</button>
   </div>
+
+  <section class="page" id="p-status">
+    <div class="urlbox"><span id="url" class="url"></span><span id="ext" class="ext">FILE</span><button class="ib" id="bCopy" title="লিংক কপি" aria-label="লিংক কপি"><svg class="i" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg></button></div>
+    <div class="statusline"><i class="dot" id="dot"></i><span>অবস্থা:</span> <b id="stTxt">শুরু হচ্ছে…</b><span class="grow"></span><span class="pill" id="connPill">0 কানেকশন চালু</span></div>
+    <div class="cards">
+      <div class="card"><span>ফাইলের সাইজ</span><b id="cSize">—</b><small id="cSize2"></small></div>
+      <div class="card"><span>নেমেছে</span><b id="cDone">0 B</b><small id="cPct">(0%)</small></div>
+      <div class="card"><span>স্পিড</span><b id="cRate">0 B/s</b><svg id="spark" viewBox="0 0 120 26" preserveAspectRatio="none" aria-hidden="true"></svg></div>
+      <div class="card"><span>বাকি সময়</span><b id="cEta">—</b></div>
+      <div class="card"><span>আবার চালু (resume)</span><b id="cRes">—</b></div>
+    </div>
+    <div class="bigbar"><i id="fill"></i><span id="barTxt">0%</span></div>
+    <div class="msg" id="msg"></div>
+    <div class="btns">
+      <button class="b" id="bHide"><svg class="i" viewBox="0 0 24 24"><path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/></svg><span id="hideTxt">বিস্তারিত লুকান</span></button>
+      <span class="grow"></span>
+      <button class="b primary" id="bPause"><svg class="i" viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg><span id="pauseTxt">বিরতি</span></button>
+      <button class="b danger" id="bCancel"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg><span>বাতিল</span></button>
+      <button class="b primary" id="bOpen" hidden><span>ফাইল খুলুন</span></button>
+      <button class="b" id="bFolder"><svg class="i" viewBox="0 0 24 24"><path d="M3 6h6l2 2h10v11H3z"/></svg><span>ফোল্ডার খুলুন</span></button>
+      <button class="b" id="bLimit"><svg class="i" viewBox="0 0 24 24"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/></svg><span>স্পিড লিমিট</span></button>
+    </div>
+    <div id="details">
+      <div class="dhead"><span>কানেকশন অনুযায়ী শুরু ও অগ্রগতি</span><span class="pill" id="connPill2">0 কানেকশন</span></div>
+      <div class="segmap" id="segmap"></div>
+      <div class="tbl"><table><thead><tr><th>নং</th><th>নেমেছে</th><th>স্পিড</th><th>অবস্থা / তথ্য</th></tr></thead><tbody id="ctab"></tbody></table></div>
+    </div>
+  </section>
+
+  <section class="page" id="p-limit" hidden>
+    <div class="box">
+      <label class="chk"><input type="checkbox" id="lOn"> এই ডাউনলোডের স্পিড সীমিত করুন</label>
+      <div class="row"><input id="lVal" class="in" type="number" min="1" value="512"><span>KB/s</span><button class="b primary" id="lApply">প্রয়োগ করুন</button></div>
+      <div class="muted" id="lNow"></div>
+      <div class="muted">সব ডাউনলোডের মোট সীমা মূল জানালার "স্পিড লিমিট" বোতাম থেকে বদলানো যায়।</div>
+    </div>
+  </section>
+
+  <section class="page" id="p-finish" hidden>
+    <div class="box">
+      <label class="chk"><input type="checkbox" id="auto" checked> শেষ হলে এই জানালা বন্ধ করুন</label>
+      <label class="chk"><input type="checkbox" id="oFile"> শেষ হলে ফাইলটা খুলুন</label>
+      <label class="chk"><input type="checkbox" id="oFolder"> শেষ হলে ফোল্ডারটা খুলুন</label>
+      <div class="row"><span>সব ডাউনলোড শেষ হলে:</span><select id="after" class="in"><option value="none">কিছু না</option><option value="exit">SmartDM বন্ধ</option><option value="sleep">কম্পিউটার স্লিপ</option><option value="shutdown">কম্পিউটার বন্ধ</option></select></div>
+    </div>
+  </section>
+
+  <section class="page" id="p-conns" hidden>
+    <div class="segmap" id="segmap2"></div>
+    <div class="tbl tall"><table><thead><tr><th>নং</th><th>শুরু</th><th>মোট</th><th>নেমেছে</th><th>স্পিড</th><th>অবস্থা</th></tr></thead><tbody id="ctab2"></tbody></table></div>
+  </section>
 </div>
 <script src="popup.js"></script>
 </body></html>

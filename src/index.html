@@ -4,31 +4,63 @@
 <title>SmartDM</title>
 <link rel="icon" href="logo.svg">
 <link rel="stylesheet" href="style.css">
-</head><body>
-<div class="wall" aria-hidden="true"><i></i><i></i><i></i></div>
-<div id="titlebar"><img class="tlogo" src="logo.svg" alt=""><span>SmartDM</span></div>
-<div id="app">
-  <div class="topbar">
-    <div class="brand"><img class="logo" src="logo.svg" alt=""> SmartDM</div>
-    <div class="search"><input id="q" placeholder="টাস্ক খুঁজুন…"><span>🔍</span></div>
-    <button class="btn green" id="btnAdd">＋ নতুন টাস্ক</button>
-    <button class="ibtn" id="btnResumeAll" title="সব চালু">▶</button>
-    <button class="ibtn" id="btnPauseAll" title="সব বিরতি">⏸</button>
-    <button class="btn ghost sm" id="btnBatch" title="অনেক লিংক একসাথে / [1-20] প্যাটার্ন">⧉ ব্যাচ</button>
-    <button class="btn ghost sm" id="btnSched" title="কিউ ও শিডিউলার">🕒 শিডিউলার</button>
-    <button class="ibtn" id="btnQStart" title="কিউ চালু">▶Q</button>
-    <button class="ibtn" id="btnQStop" title="কিউ থামান">⏹Q</button>
-    <div class="grow"></div>
-    <select id="afterAll" class="in mini" title="সব ডাউনলোড শেষ হলে"><option value="none">শেষ হলে: কিছু না</option><option value="exit">শেষ হলে: অ্যাপ বন্ধ</option><option value="sleep">শেষ হলে: স্লিপ</option><option value="shutdown">শেষ হলে: কম্পিউটার বন্ধ</option></select>
-    <button class="ibtn" id="btnSet" title="সেটিংস">⚙</button>
+<script src="i18n.js"></script>
+</head><body class="dark">
+<header id="titlebar">
+  <div class="brand"><img class="logo" src="logo.svg" alt=""><span>SmartDM</span></div>
+  <label class="search"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" placeholder="সব ডাউনলোড খুঁজুন…" aria-label="খুঁজুন"></label>
+  <div class="gstat" id="gstat">চলছে: 0 / 0 • মোট স্পিড: 0 B/s</div>
+  <div class="hbtns">
+  <button class="btn icon" id="btnLang" title="ভাষা: বাংলা / English"><b id="langTxt">EN</b></button>
+  <button class="btn icon" id="btnTheme" title="ডার্ক / লাইট মোড"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z"/></svg></button>
+  <button class="btn icon" id="btnSet" title="সেটিংস"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
   </div>
-  <div id="banner" class="banner" hidden><span id="bannerTxt">🌐 ব্রাউজার ইন্টিগ্রেশন চালু নেই — চালু করলে Chrome/Edge-এর ডাউনলোড নিজে থেকে SmartDM-এ আসবে।</span><button class="btn green sm" id="btnEnable">এখনই চালু করুন</button><button class="x" id="btnBannerX" title="বন্ধ">✕</button></div>
-  <div id="upd" class="banner info" hidden><span id="updTxt"></span><button class="btn green sm" id="btnUpd">নামান</button><button class="x" id="btnUpdX" title="বন্ধ">✕</button></div>
-  <div class="body">
-    <nav id="side"></nav>
-    <main id="list"></main>
-  </div>
+</header>
+<div id="shell">
+  <aside id="side">
+    <button class="btn primary block" id="btnAdd2"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>নতুন ডাউনলোড</span></button>
+    <nav id="navs"></nav>
+    <div class="disk"><div class="disk-row"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="8" width="18" height="8" rx="2"/><path d="M7 12h.01"/></svg><span id="diskTxt">ডিস্ক</span></div><div class="disk-bar"><i id="diskBar"></i></div></div>
+    <button class="side-link" id="btnSet2"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg><span>সেটিংস</span></button>
+  </aside>
+  <main id="pane">
+    <div class="toolbar">
+      <button class="btn primary" id="btnAdd"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>লিংক যোগ</span></button>
+      <button class="btn" id="btnResumeAll"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg><span>আবার চালু</span></button>
+      <button class="btn" id="btnPauseAll"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><span>বিরতি</span></button>
+      <button class="btn" id="btnSched"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span>শিডিউলার</span><em class="badge" id="schedBadge" hidden></em></button>
+      <button class="btn icon" id="btnRemove" title="সরান"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+      <span class="sep"></span>
+      <button class="btn" id="btnLimit"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/></svg><span>স্পিড লিমিট</span><em class="badge" id="limBadge">সীমাহীন</em></button>
+      <button class="btn icon" id="btnBatch" title="ব্যাচ ডাউনলোড"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></button>
+      <button class="btn icon" id="btnQStart" title="কিউ চালু"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></button>
+      <button class="btn icon" id="btnQStop" title="কিউ থামান"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg></button>
+      <div class="grow"></div>
+      <label class="selwrap" title="সব ডাউনলোড শেষ হলে"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg><select id="afterAll"><option value="none">শেষ হলে: কিছু না</option><option value="exit">শেষ হলে: অ্যাপ বন্ধ</option><option value="sleep">শেষ হলে: স্লিপ</option><option value="shutdown">শেষ হলে: কম্পিউটার বন্ধ</option></select></label>
+      <button class="btn icon" id="btnOpenDir" title="ফোল্ডার খুলুন"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg></button>
+    </div>
+    <div id="banner" class="banner" hidden><span id="bannerTxt">ব্রাউজার ইন্টিগ্রেশন চালু নেই — চালু করলে Chrome/Edge-এর ডাউনলোড নিজে থেকে SmartDM-এ আসবে।</span><button class="btn primary sm" id="btnEnable">এখনই চালু করুন</button><button class="x" id="btnBannerX" title="বন্ধ">✕</button></div>
+    <div id="upd" class="banner info" hidden><span id="updTxt"></span><button class="btn primary sm" id="btnUpd">নামান</button><button class="x" id="btnUpdX" title="বন্ধ">✕</button></div>
+    <div class="tablewrap">
+      <table class="grid"><thead><tr><th class="c-name">ফাইলের নাম</th><th class="c-size">সাইজ</th><th class="c-st">অবস্থা</th><th class="c-prog">অগ্রগতি (কানেকশন অনুযায়ী)</th><th class="c-spd">স্পিড</th><th class="c-eta">বাকি সময়</th><th class="c-cat">ক্যাটাগরি</th><th class="c-q">কিউ</th></tr></thead>
+      <tbody id="list"></tbody></table>
+      <div class="empty" id="empty" hidden>এখানে কোনো ডাউনলোড নেই।<br>“লিংক যোগ” চাপুন বা ব্রাউজার এক্সটেনশন ব্যবহার করুন।</div>
+    </div>
+    <section class="telemetry">
+      <div class="tele-head"><b>লাইভ নেটওয়ার্ক স্পিড</b><span class="live"><i></i>এখনকার</span></div>
+      <div class="tele-body">
+        <div class="tiles">
+          <div class="tile"><span>এখনকার স্পিড</span><b id="tCur">0 B/s</b></div>
+          <div class="tile"><span>সর্বোচ্চ স্পিড</span><b id="tPeak">0 B/s</b></div>
+          <div class="tile"><span>চালু কানেকশন</span><b id="tConn">0</b></div>
+          <div class="tile"><span>ডিস্কে খালি</span><b id="tDisk">—</b></div>
+        </div>
+        <div class="chart"><svg id="chart" viewBox="0 0 600 140" preserveAspectRatio="none" aria-label="গত ৬০ সেকেন্ডের স্পিড" role="img"></svg><div class="axis" id="axis"></div></div>
+      </div>
+    </section>
+  </main>
 </div>
+<footer id="statusbar"><span id="sbar">প্রস্তুত</span></footer>
 
 <div id="ctx" class="ctx" hidden></div>
 
@@ -107,6 +139,11 @@
   <div class="muted">লিংকের মেয়াদ শেষ হলে সাইট থেকে আবার লিংক কপি করে এখানে দিন। আগে যতটুকু নেমেছে তা থেকে চলবে।</div>
   <div class="frow" style="margin-top:10px"><input id="nuUrl" class="in" placeholder="https://..."></div><div class="err" id="nuErr"></div>
   <div class="dfoot"><div class="grow"></div><button class="btn ghost" id="nuCancel">বাতিল</button><button class="btn green" id="nuOk">বসান</button></div></dialog>
+<dialog id="dlgLimit" class="glass"><div class="dhead">স্পিড লিমিট</div>
+  <div class="muted">সব ডাউনলোড মিলিয়ে সর্বোচ্চ কত স্পিডে নামবে। 0 দিলে সীমাহীন।</div>
+  <div class="chips4"><button class="btn" data-k="0">সীমাহীন</button><button class="btn" data-k="256">256 KB/s</button><button class="btn" data-k="1024">1 MB/s</button><button class="btn" data-k="5120">5 MB/s</button></div>
+  <div class="frow"><span class="lbl">KB/s</span><input id="limVal" class="in" type="number" min="0"></div>
+  <div class="dfoot"><div class="grow"></div><button class="btn" id="limCancel">বাতিল</button><button class="btn primary" id="limOk">ঠিক আছে</button></div></dialog>
 <div id="dropHint" class="drop" hidden>এখানে লিংক ছেড়ে দিন</div>
 <dialog id="dlgProp" class="glass"><div class="dhead">প্রপার্টিজ</div><pre id="propTxt"></pre><div class="dfoot"><div class="grow"></div><button class="btn green" id="closeProp">ঠিক আছে</button></div></dialog>
 <script src="renderer.js"></script></body></html>

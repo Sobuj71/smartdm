@@ -149,6 +149,8 @@ class DownloadManager extends EventEmitter {
       speed: i.speed || 0, eta: (i.speed > 0 && i.size > 0) ? Math.max(0, (i.size - (i.type === 'video' ? i.downloaded || 0 : done)) / i.speed) : 0, format: i.format || null, scheduledAt: i.scheduledAt || null, createdAt: i.createdAt, resumable: i.resumable,
       inQueue: !!i.inQueue, scan: i.scan || null, finishedAt: i.finishedAt || null,
       conns: i.status === 'downloading' && i.segments ? i.segments.filter((g) => g.end >= 0 && g.downloaded < g.end - g.start + 1).length : 0,
+      limit: i.limit || 0,
+      segInfo: i.type !== 'video' && i.segments && i.segments.length <= 64 ? i.segments.map((g) => { const len = g.end >= 0 ? g.end - g.start + 1 : 0; return { d: g.downloaded, len, spd: i.status === 'downloading' ? g.spd || 0 : 0, done: len > 0 && g.downloaded >= len }; }) : null,
       segs: i.type !== 'video' && i.segments && i.size > 0 ? i.segments.map((g) => [g.start / i.size, (g.end - g.start + 1) / i.size, Math.min(1, g.downloaded / (g.end - g.start + 1))]) : null };
   }
 
@@ -172,6 +174,12 @@ class DownloadManager extends EventEmitter {
     this._emit(it);
     this._pump();
     return this._view(it);
+  }
+
+  // এই একটা ডাউনলোডের স্পিড সীমা (KB/s, 0 = সীমাহীন)
+  setItemLimit(id, kbps) {
+    const it = this.items.get(id); if (!it) return;
+    it.limit = Math.max(0, Math.round(+kbps || 0)) * 1024; it._next = 0; this._emit(it);
   }
 
   // একই লিংক আগে থেকে তালিকায় আছে কিনা (IDM-এর ডুপ্লিকেট সতর্কতা)
@@ -474,8 +482,8 @@ class DownloadManager extends EventEmitter {
             if (remain <= 0) { res.destroy(); return resolve(); }
             if (buf.length > remain) buf = buf.subarray(0, remain);
             res.pause();
-            c.fd.write(buf, 0, buf.length, seg.start + seg.downloaded).then(() => this._throttle(buf.length)).then(() => {
-              seg.downloaded = Math.min(seg.downloaded + buf.length, total()); c.bytesTick += buf.length; fails = 0;
+            c.fd.write(buf, 0, buf.length, seg.start + seg.downloaded).then(() => this._throttle(buf.length, it)).then(() => {
+              seg.downloaded = Math.min(seg.downloaded + buf.length, total()); c.bytesTick += buf.length; seg._tick = (seg._tick || 0) + buf.length; fails = 0;
               if (seg.downloaded >= total()) { res.destroy(); resolve(); } else res.resume();
             }).catch(reject);
           });
@@ -534,19 +542,19 @@ class DownloadManager extends EventEmitter {
   }
 
   // গ্লোবাল স্পিড লিমিট (bytes/sec, 0 = সীমাহীন)
-  _throttle(n) {
-    const lim = this.settings.speedLimit;
-    if (!lim) return null;
-    const now = Date.now();
-    this._next = Math.max(this._next, now) + (n / lim) * 1000;
-    const wait = this._next - now;
+  _throttle(n, it) {
+    const lim = this.settings.speedLimit, own = it && it.limit;
+    if (!lim && !own) return null;
+    const now = Date.now(); let wait = 0;
+    if (lim) { this._next = Math.max(this._next, now) + (n / lim) * 1000; wait = this._next - now; }
+    if (own) { it._next = Math.max(it._next || 0, now) + (n / own) * 1000; wait = Math.max(wait, it._next - now); }
     return wait > 5 ? new Promise((r) => setTimeout(r, wait)) : null;
   }
 
   _tickAll() {
     for (const [id, c] of this.ctl) {
       const it = this.items.get(id); if (!it || it.status !== 'downloading') continue;
-      if (it.type !== 'video') { it.speed = c.bytesTick * 2; c.bytesTick = 0; }
+      if (it.type !== 'video') { it.speed = c.bytesTick * 2; c.bytesTick = 0; if (it.segments) for (const g of it.segments) { g.spd = (g._tick || 0) * 2; g._tick = 0; } }
       this.emit('update', this._view(it));
     }
   }

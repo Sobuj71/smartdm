@@ -64,10 +64,13 @@ $('#doAdd').onclick = async () => {
 const fit = () => dm.fitAdd(Math.ceil(document.getElementById('panel').getBoundingClientRect().height) + 60);
 new ResizeObserver(fit).observe(document.getElementById('panel'));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.close(); });
-dm.settings().then((s) => document.body.classList.toggle('dark', !!(s.opt && s.opt.theme === 'dark')));
+const T = (x) => (window.I18N ? I18N.t(x) : x);
+dm.settings().then((s) => { document.body.classList.toggle('dark', !(s.opt && s.opt.theme === 'light')); if (window.I18N) I18N.set((s.opt && s.opt.lang) || 'bn'); });
 dm.onPrefill(async (v) => {
   await resetAdd(); $('#url').value = v.url || '';
   if (v.referrer !== undefined) fromBrowser = { referrer: v.referrer || '', cookie: v.cookie || '' };
   if (v.filename) $('#fname').value = v.filename; $('#isVideo').checked = !!v.video;
   inspect(); $('#doAdd').focus();
 });
+dm.onTheme((t) => document.body.classList.toggle('dark', t !== 'light'));
+dm.onLang((l) => window.I18N && I18N.set(l));
