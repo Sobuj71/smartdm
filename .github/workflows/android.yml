@@ -1,0 +1,95 @@
+name: Build Android APK
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main', 'android']
+    paths: ['android/**', '.github/workflows/android.yml']
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      SMARTDM_VERSION_CODE: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: ভার্সনের নাম
+        shell: bash
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then echo "SMARTDM_VERSION_NAME=${GITHUB_REF_NAME#v}" >> $GITHUB_ENV; else echo "SMARTDM_VERSION_NAME=1.0.${GITHUB_RUN_NUMBER}" >> $GITHUB_ENV; fi
+      - name: সাইনিং key (GitHub secret থাকলে)
+        shell: bash
+        env:
+          KS_B64: ${{ secrets.SMARTDM_KEYSTORE_B64 }}
+          KS_PASS: ${{ secrets.SMARTDM_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KS_B64" ]; then
+            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/smartdm.jks"
+            echo "SMARTDM_KEYSTORE=$RUNNER_TEMP/smartdm.jks" >> $GITHUB_ENV
+            echo "SMARTDM_KEYSTORE_PASSWORD=$KS_PASS" >> $GITHUB_ENV
+            echo "::notice::Signing with the release key from secrets"
+          else
+            echo "::warning::SMARTDM_KEYSTORE_B64 secret is not set; the APK is signed with a temporary debug key, so a later build will not install over it"
+          fi
+      - name: APK বানানো
+        working-directory: android
+        run: ./gradlew --no-daemon assembleRelease assembleDebug
+      - name: নাম ঠিক করা ও সাইন যাচাই
+        shell: bash
+        run: |
+          mkdir -p out
+          R=android/app/build/outputs/apk/release
+          ls -la $R android/app/build/outputs/apk/debug
+          cp $R/app-arm64-v8a-release.apk out/SmartDM-Android.apk
+          cp $R/app-armeabi-v7a-release.apk out/SmartDM-Android-32bit.apk
+          cp android/app/build/outputs/apk/debug/app-x86_64-debug.apk out/test-x86_64-debug.apk
+          BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
+          for f in out/SmartDM-Android.apk out/SmartDM-Android-32bit.apk; do
+            $BT/apksigner verify --print-certs "$f" | grep -E "SHA-256|DN" || exit 1
+            $BT/aapt2 dump badging "$f" | grep -E "^package|native-code|sdkVersion|targetSdk"
+          done
+          ls -la out
+      - uses: actions/upload-artifact@v4
+        with: { name: SmartDM-Android, path: 'out/SmartDM-Android*.apk' }
+      - uses: actions/upload-artifact@v4
+        with: { name: test-apk, path: out/test-x86_64-debug.apk, retention-days: 7 }
+      - name: Release-এ যোগ (শুধু tag push হলে)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            out/SmartDM-Android.apk
+            out/SmartDM-Android-32bit.apk
+
+  emulator-test:
+    needs: build
+    if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: test-apk, path: apk }
+      - name: KVM চালু
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: ইমুলেটরে চালিয়ে দেখা ও স্ক্রিনশট
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disk-size: 6000M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash android/ci/emulator-test.sh apk/test-x86_64-debug.apk screens
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-screens, path: screens }

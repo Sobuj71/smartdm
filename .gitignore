@@ -5,3 +5,9 @@ SmartDM-Chrome-Extension/
 bin/yt-dlp.exe
 bin/ffmpeg.exe
 !web/public/downloads/*.zip
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+*.jks
+*.keystore

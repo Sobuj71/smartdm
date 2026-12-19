@@ -1,0 +1,130 @@
+package com.mohammadia.smartdm;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.PopupMenu;
+import android.widget.TextView;
+
+/** তালিকার একটা সারি */
+public class ItemRow {
+    final Activity a;
+    final long id;
+    final LinearLayout view;
+    final TextView badge, name, info;
+    final Views.Mini bar;
+    final FrameLayout action;
+    final ImageView actionIcon;
+    int lastIconType = -1;
+
+    public ItemRow(Activity a, Item it) {
+        this.a = a;
+        this.id = it.id;
+        view = Ui.row(a);
+        view.setBackground(Ui.round(Pal.card, 16, Pal.stroke, 1));
+        view.setPadding(Ui.dp(12), Ui.dp(12), Ui.dp(8), Ui.dp(12));
+        Ui.press(view, 16);
+        badge = Ui.badge(a, it.ext(), 46);
+        view.addView(badge);
+        LinearLayout mid = Ui.col(a);
+        name = Ui.one(a, it.name, 15, Pal.text, true);
+        info = Ui.one(a, "", 12.5f, Pal.sub, false);
+        bar = new Views.Mini(a);
+        mid.addView(name);
+        mid.addView(info, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 2, 0, 6));
+        mid.addView(bar, Ui.lp(Ui.MATCH, Ui.dp(5)));
+        view.addView(mid, Ui.margins(Ui.lpw(1), 12, 0, 6, 0));
+        action = new FrameLayout(a);
+        actionIcon = new ImageView(a);
+        action.addView(actionIcon, new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));
+        action.setBackground(Ui.round(Pal.card2, 20));
+        Ui.press(action, 20);
+        view.addView(action, Ui.lp(Ui.dp(40), Ui.dp(40)));
+        action.setOnClickListener(v -> onAction());
+        view.setOnClickListener(v -> a.startActivity(new Intent(a, DetailActivity.class).putExtra("id", id)));
+        view.setOnLongClickListener(v -> { menu(v); return true; });
+        update(it);
+    }
+
+    void onAction() {
+        Item it = Hub.get(id);
+        if (it == null) return;
+        if (it.status == Item.DONE) open(a, it);
+        else if (it.isActive() || it.status == Item.QUEUED) Hub.pause(id);
+        else Hub.resume(id);
+    }
+
+    static void open(Activity a, Item it) {
+        try {
+            Intent i = Store.openIntent(it);
+            if (i != null) a.startActivity(i);
+        } catch (Exception e) { Ui.toast(a, T.s("cant_open")); }
+    }
+
+    void menu(View anchor) {
+        Item it = Hub.get(id);
+        if (it == null) return;
+        PopupMenu pm = new PopupMenu(a, anchor);
+        if (it.status == Item.DONE) pm.getMenu().add(0, 1, 0, T.s("open_file"));
+        pm.getMenu().add(0, 2, 0, T.s("copy_link"));
+        pm.getMenu().add(0, 3, 0, T.s("restart"));
+        pm.getMenu().add(0, 4, 0, T.s("remove_list"));
+        if (it.status == Item.DONE) pm.getMenu().add(0, 5, 0, T.s("delete_file"));
+        pm.setOnMenuItemClickListener(m -> {
+            switch (m.getItemId()) {
+                case 1: open(a, it); break;
+                case 2: copy(a, it.url); break;
+                case 3: Hub.restart(id); break;
+                case 4: Hub.remove(id, false); break;
+                case 5: Hub.remove(id, true); break;
+            }
+            return true;
+        });
+        pm.show();
+    }
+
+    static void copy(Context c, String s) {
+        ClipboardManager cm = (ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE);
+        cm.setPrimaryClip(ClipData.newPlainText("link", s));
+        Prefs.lastClip(s);
+        Ui.toast(c, T.s("copied"));
+    }
+
+    public static String statusLine(Item it) {
+        switch (it.status) {
+            case Item.DONE: return Fmt.size(it.total) + " • " + T.s("st_done");
+            case Item.ERROR: return T.s("st_error") + ": " + (it.error == null ? "" : it.error);
+            case Item.PAUSED: return (it.total > 0 ? Fmt.pct0(it.frac()) + " • " + Fmt.size(it.done) + " / " + Fmt.size(it.total) : Fmt.size(it.done)) + " • " + T.s("st_paused");
+            case Item.QUEUED: return T.s("st_queued") + (it.total > 0 ? " • " + Fmt.size(it.total) : "");
+            case Item.CONNECTING: return it.stateText == null || it.stateText.isEmpty() ? T.s("st_connecting") : it.stateText;
+            case Item.SAVING: return T.s("st_saving");
+            default:
+                String s = it.total > 0 ? Fmt.pct0(it.frac()) + " • " : Fmt.size(it.done) + " • ";
+                s += Fmt.speed(it.speed);
+                if (it.eta() >= 0) s += " • " + Fmt.time(it.eta()) + " " + T.s("left");
+                return s;
+        }
+    }
+
+    public void update(Item it) {
+        if (!name.getText().toString().equals(it.name)) name.setText(it.name.isEmpty() ? it.url : it.name);
+        String ext = it.ext();
+        if (!badge.getText().toString().equals(ext.length() > 4 ? ext.substring(0, 4) : ext)) badge.setText(ext.length() > 4 ? ext.substring(0, 4) : ext);
+        info.setText(statusLine(it));
+        info.setTextColor(it.status == Item.ERROR ? Pal.red : it.status == Item.DONE ? Pal.green : Pal.sub);
+        bar.setVisibility(it.status == Item.DONE ? View.GONE : View.VISIBLE);
+        bar.set(it.frac(), it.status == Item.PAUSED ? Pal.amber : it.status == Item.ERROR ? Pal.red : 0);
+        int type = it.status == Item.DONE ? Icon.OPEN : (it.isActive() || it.status == Item.QUEUED) ? Icon.PAUSE : Icon.PLAY;
+        if (type != lastIconType) {
+            lastIconType = type;
+            actionIcon.setImageDrawable(new Icon(type, type == Icon.PLAY ? Pal.accent : Pal.text));
+        }
+    }
+}

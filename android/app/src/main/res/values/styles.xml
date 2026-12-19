@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="SmartDM" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/bg_dark</item>
+        <item name="android:statusBarColor">@color/bg_dark</item>
+        <item name="android:navigationBarColor">@color/bg_dark</item>
+        <item name="android:colorAccent">#22D3EE</item>
+        <item name="android:windowSoftInputMode">adjustResize</item>
+    </style>
+    <style name="SmartDM.Add" parent="SmartDM">
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:backgroundDimEnabled">true</item>
+    </style>
+    <color name="icon_bg">#161618</color>
+    <color name="bg_dark">#0A1020</color>
+    <string name="app_name">SmartDM</string>
+</resources>

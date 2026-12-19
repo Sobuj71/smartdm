@@ -1,0 +1,201 @@
+package com.mohammadia.smartdm;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.drawable.Drawable;
+import android.view.Gravity;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ScrollView;
+import android.widget.TextView;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+
+/** ডাউনলোড ট্যাব: সব ডাউনলোডের তালিকা */
+public class TabDownloads {
+    final Activity a;
+    final ScrollView view;
+    final LinearLayout list, clipCard, empty;
+    final TextView speedBig, speedUnit, counts, clipUrl;
+    final Views.Graph graph;
+    final LinkedHashMap<Long, ItemRow> rows = new LinkedHashMap<>();
+    final float[] hist = new float[48];
+    int histN;
+    long lastHist;
+    int filter;   // 0 সব, 1 চলছে, 2 সম্পন্ন
+    final TextView[] chips = new TextView[3];
+    String clipLink;
+
+    public TabDownloads(Activity a) {
+        this.a = a;
+        view = new ScrollView(a);
+        view.setFillViewport(true);
+        LinearLayout root = Ui.col(a);
+        root.setPadding(Ui.dp(16), Ui.dp(10), Ui.dp(16), Ui.dp(24));
+        view.addView(root);
+
+        // মাথা
+        LinearLayout head = Ui.row(a);
+        ImageView logo = new ImageView(a);
+        try {
+            Drawable d = a.getPackageManager().getApplicationIcon(a.getPackageName());
+            logo.setImageDrawable(d);
+        } catch (Exception ignored) { }
+        head.addView(logo, Ui.lp(Ui.dp(40), Ui.dp(40)));
+        LinearLayout ht = Ui.col(a);
+        ht.addView(Ui.one(a, "SmartDM", 21, Pal.text, true));
+        ht.addView(Ui.one(a, T.s("tagline"), 12.5f, Pal.sub, false));
+        head.addView(ht, Ui.margins(Ui.lpw(1), 10, 0, 0, 0));
+        FrameLayout add = new FrameLayout(a);
+        ImageView plus = new ImageView(a);
+        plus.setImageDrawable(new Icon(Icon.PLUS, Pal.onAccent));
+        add.addView(plus, new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));
+        add.setBackground(Ui.grad(Pal.accent, Pal.dark ? 0xFF67E8F9 : 0xFF06B6D4, 24));
+        Ui.press(add, 24);
+        add.setContentDescription(T.s("add"));
+        add.setOnClickListener(v -> a.startActivity(new Intent(a, AddActivity.class)));
+        head.addView(add, Ui.lp(Ui.dp(46), Ui.dp(46)));
+        root.addView(head, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 4, 0, 14));
+
+        // কপি করা লিংক
+        clipCard = Ui.card(a);
+        clipCard.setBackground(Ui.round(Pal.dark ? 0xFF0E2A33 : 0xFFE6F7FB, 16, Pal.dark ? 0xFF1E5566 : 0xFFAADDEA, 1));
+        LinearLayout cr = Ui.row(a);
+        cr.addView(Ui.icon(a, Icon.LINK, Pal.accent, 20));
+        cr.addView(Ui.one(a, T.s("clip_found"), 14, Pal.text, true), Ui.margins(Ui.lpw(1), 8, 0, 0, 0));
+        clipCard.addView(cr);
+        clipUrl = Ui.one(a, "", 12.5f, Pal.sub, false);
+        clipCard.addView(clipUrl, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 4, 0, 10));
+        LinearLayout cb = Ui.row(a);
+        cb.addView(Ui.button(a, Icon.DOWNLOAD, T.s("download"), 0, v -> {
+            if (clipLink != null) a.startActivity(new Intent(a, AddActivity.class).putExtra("url", clipLink));
+            Prefs.lastClip(clipLink);
+            clipCard.setVisibility(View.GONE);
+        }), Ui.lpw(1));
+        cb.addView(Ui.button(a, 0, T.s("no_thanks"), 2, v -> {
+            Prefs.lastClip(clipLink);
+            clipCard.setVisibility(View.GONE);
+        }), Ui.margins(Ui.lpw(1), 10, 0, 0, 0));
+        clipCard.addView(cb);
+        clipCard.setVisibility(View.GONE);
+        root.addView(clipCard, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 12));
+
+        // মোট স্পিড
+        LinearLayout sum = Ui.card(a);
+        LinearLayout sr = Ui.row(a);
+        LinearLayout sl = Ui.col(a);
+        sl.addView(Ui.one(a, T.s("now_speed"), 12.5f, Pal.sub, false));
+        LinearLayout sv = Ui.row(a);
+        sv.setGravity(Gravity.BOTTOM);
+        speedBig = Ui.one(a, "0", 30, Pal.accent, true);
+        speedUnit = Ui.one(a, "KB/s", 15, Pal.accent, false);
+        sv.addView(speedBig);
+        sv.addView(speedUnit, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 6, 0, 0, 6));
+        sl.addView(sv);
+        sr.addView(sl, Ui.lpw(1));
+        graph = new Views.Graph(a);
+        sr.addView(graph, Ui.lp(Ui.dp(130), Ui.dp(48)));
+        sum.addView(sr);
+        counts = Ui.one(a, "", 12.5f, Pal.sub, false);
+        sum.addView(counts, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 6, 0, 0));
+        root.addView(sum, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 12));
+
+        // ছাঁকনি
+        LinearLayout fr = Ui.row(a);
+        String[] fl = {T.s("f_all"), T.s("f_active"), T.s("f_done")};
+        for (int i = 0; i < 3; i++) {
+            final int k = i;
+            chips[i] = Ui.chip(a, fl[i], i == filter, v -> { filter = k; restyleChips(); rebuild(); });
+            fr.addView(chips[i], Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 0, 8, 0));
+        }
+        root.addView(fr, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 10));
+
+        list = Ui.col(a);
+        root.addView(list);
+
+        empty = Ui.col(a);
+        empty.setGravity(Gravity.CENTER_HORIZONTAL);
+        empty.setPadding(Ui.dp(20), Ui.dp(36), Ui.dp(20), Ui.dp(20));
+        empty.addView(Ui.icon(a, Icon.DOWNLOAD, Pal.muted, 46));
+        TextView e1 = Ui.text(a, T.s("empty_title"), 16, Pal.text, true);
+        e1.setGravity(Gravity.CENTER);
+        empty.addView(e1, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 12, 0, 6));
+        TextView e2 = Ui.text(a, T.s("empty_hint"), 13.5f, Pal.sub, false);
+        e2.setGravity(Gravity.CENTER);
+        empty.addView(e2);
+        root.addView(empty);
+    }
+
+    void restyleChips() {
+        String[] fl = {T.s("f_all"), T.s("f_active"), T.s("f_done")};
+        for (int i = 0; i < 3; i++) {
+            boolean on = i == filter;
+            chips[i].setText(fl[i]);
+            chips[i].setTextColor(on ? Pal.onAccent : Pal.text);
+            chips[i].setBackground(on ? Ui.round(Pal.accent, 20) : Ui.round(Pal.card2, 20, Pal.stroke, 1));
+            Ui.press(chips[i], 20);
+        }
+    }
+
+    List<Item> visible() {
+        ArrayList<Item> out = new ArrayList<>();
+        for (Item it : Hub.snapshot()) {
+            if (filter == 1 && it.status == Item.DONE) continue;
+            if (filter == 2 && it.status != Item.DONE) continue;
+            out.add(it);
+        }
+        return out;
+    }
+
+    void rebuild() {
+        list.removeAllViews();
+        rows.clear();
+        for (Item it : visible()) {
+            ItemRow r = new ItemRow(a, it);
+            rows.put(it.id, r);
+            list.addView(r.view, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 10));
+        }
+        empty.setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    public void showClip(String link) {
+        clipLink = link;
+        if (link == null) { clipCard.setVisibility(View.GONE); return; }
+        clipUrl.setText(link);
+        clipCard.setVisibility(View.VISIBLE);
+    }
+
+    public void refresh() {
+        List<Item> vis = visible();
+        boolean same = vis.size() == rows.size();
+        if (same) {
+            int i = 0;
+            Long[] keys = rows.keySet().toArray(new Long[0]);
+            for (Item it : vis) { if (keys[i++] != it.id) { same = false; break; } }
+        }
+        if (!same) rebuild();
+        else for (Item it : vis) { ItemRow r = rows.get(it.id); if (r != null) r.update(it); }
+
+        long sp = Hub.totalSpeed;
+        String[] p = Fmt.speedParts(sp);
+        speedBig.setText(p[0]);
+        speedUnit.setText(p[1]);
+        long now = System.currentTimeMillis();
+        if (now - lastHist >= 1000) {
+            lastHist = now;
+            System.arraycopy(hist, 1, hist, 0, hist.length - 1);
+            hist[hist.length - 1] = sp;
+            if (histN < hist.length) histN++;
+            graph.set(hist, histN);
+        }
+        int act = 0, wait = 0, done = 0;
+        for (Item it : Hub.snapshot()) {
+            if (it.isActive()) act++; else if (it.status == Item.DONE) done++; else wait++;
+        }
+        counts.setText(T.f("counts", act, wait, done));
+    }
+}

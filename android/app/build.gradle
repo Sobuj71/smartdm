@@ -1,0 +1,66 @@
+plugins { id 'com.android.application' }
+
+// GitHub Actions প্রতিবার run নম্বর থেকে versionCode বাড়ায়, তাই নতুন APK পুরনোটার ওপর আপডেট হয়।
+def vCode = (System.getenv('SMARTDM_VERSION_CODE') ?: '1').toInteger()
+def vName = System.getenv('SMARTDM_VERSION_NAME') ?: '1.0.0'
+def ks = System.getenv('SMARTDM_KEYSTORE')
+
+android {
+    namespace 'com.mohammadia.smartdm'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'com.mohammadia.smartdm'
+        minSdk 24
+        targetSdk 34
+        versionCode vCode
+        versionName vName
+    }
+
+    signingConfigs {
+        release {
+            if (ks && file(ks).exists()) {
+                storeFile file(ks)
+                storePassword System.getenv('SMARTDM_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('SMARTDM_KEY_ALIAS') ?: 'smartdm'
+                keyPassword System.getenv('SMARTDM_KEY_PASSWORD') ?: System.getenv('SMARTDM_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig (ks && file(ks).exists()) ? signingConfigs.release : signingConfigs.debug
+        }
+    }
+
+    // yt-dlp-এর Python প্রতিটি CPU-র জন্য আলাদা, তাই APK ভাগ করে ছোট রাখা হয়।
+    splits {
+        abi {
+            enable true
+            reset()
+            include 'arm64-v8a', 'armeabi-v7a', 'x86_64'
+            universalApk false
+        }
+    }
+
+    packaging {
+        jniLibs { useLegacyPackaging true }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+
+    lint {
+        abortOnError false
+        checkReleaseBuilds false
+    }
+}
+
+dependencies {
+    implementation 'io.github.junkfood02.youtubedl-android:library:0.18.1'
+    implementation 'io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1'
+}
