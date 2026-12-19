@@ -22,7 +22,7 @@
     <select id="afterAll" class="in mini" title="সব ডাউনলোড শেষ হলে"><option value="none">শেষ হলে: কিছু না</option><option value="exit">শেষ হলে: অ্যাপ বন্ধ</option><option value="sleep">শেষ হলে: স্লিপ</option><option value="shutdown">শেষ হলে: কম্পিউটার বন্ধ</option></select>
     <button class="ibtn" id="btnSet" title="সেটিংস">⚙</button>
   </div>
-  <div id="banner" class="banner" hidden><span>🌐 ব্রাউজার ইন্টিগ্রেশন চালু নেই — চালু করলে Chrome/Edge-এর ডাউনলোড নিজে থেকে SmartDM-এ আসবে।</span><button class="btn green sm" id="btnEnable">এখনই চালু করুন</button><button class="x" id="btnBannerX" title="বন্ধ">✕</button></div>
+  <div id="banner" class="banner" hidden><span id="bannerTxt">🌐 ব্রাউজার ইন্টিগ্রেশন চালু নেই — চালু করলে Chrome/Edge-এর ডাউনলোড নিজে থেকে SmartDM-এ আসবে।</span><button class="btn green sm" id="btnEnable">এখনই চালু করুন</button><button class="x" id="btnBannerX" title="বন্ধ">✕</button></div>
   <div id="upd" class="banner info" hidden><span id="updTxt"></span><button class="btn green sm" id="btnUpd">নামান</button><button class="x" id="btnUpdX" title="বন্ধ">✕</button></div>
   <div class="body">
     <nav id="side"></nav>
@@ -78,7 +78,7 @@
 </dialog>
 
 <dialog id="dlgExt" class="glass"><div class="dhead">ব্রাউজারে SmartDM চালু করুন</div>
-  <ol class="steps"><li>খুলে যাওয়া <b>chrome://extensions</b> পেজে ডান-উপরে <b>Developer mode</b> চালু করুন।</li><li><b>Load unpacked</b> চাপুন।</li><li>ফোল্ডার বাছাইয়ে নিচের পাথ পেস্ট করুন (কপি করা আছে) → <b>Select Folder</b>।</li></ol>
+  <ol class="steps"><li>খুলে যাওয়া <b>chrome://extensions</b> পেজে আগের <b>SmartDM Integration</b> থাকলে তার <b>Remove</b> চাপুন।</li><li>ডান-উপরে <b>Developer mode</b> চালু করুন।</li><li><b>Load unpacked</b> চাপুন।</li><li>ফোল্ডার বাছাইয়ে নিচের পাথ পেস্ট করুন (কপি করা আছে) → <b>Select Folder</b>।</li><li>খোলা YouTube বা অন্য পেজগুলো একবার রিফ্রেশ করুন।</li></ol>
   <pre id="extPath"></pre><div class="muted">একবার করলেই হবে। চালু হলে এই বার্তা নিজে সরে যাবে।</div>
   <div class="dfoot"><button class="btn ghost" id="copyPath">পাথ কপি</button><div class="grow"></div><button class="btn green" id="closeExt">ঠিক আছে</button></div></dialog>
 <dialog id="dlgBatch" class="glass wide"><div class="dhead">ব্যাচ ডাউনলোড</div>

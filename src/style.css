@@ -116,3 +116,9 @@ body.dark .meta .spd,body.dark .nav.on{color:#9fc0ff}body.dark .meta .ok{color:#
 body.dark .banner{background:rgba(90,70,20,.45);color:#f3dc9a}body.dark .banner.info{background:rgba(30,60,120,.5);color:#bcd6ff}body.dark .warn{background:rgba(90,70,20,.45);color:#f3dc9a}
 body.dark .tag{background:rgba(255,255,255,.1);color:var(--muted)}body.dark .tag.ok{color:#5fd8a8}body.dark .tag.bad{color:#ff8a8f}body.dark .tag.q{color:#9fc0ff}
 select.in{height:42px}
+
+/* আলাদা "নতুন ডাউনলোড" জানালা */
+body.addwin{overflow:auto}
+#dragbar{position:fixed;top:0;left:0;right:0;height:34px;z-index:5;display:flex;align-items:center;gap:9px;padding:0 14px;font-size:12.5px;color:var(--ink);-webkit-app-region:drag;user-select:none}
+#panel{position:relative;z-index:1;margin:42px 14px 14px;border-radius:28px;padding:22px;border:1px solid var(--line);background:rgba(255,255,255,.55);backdrop-filter:blur(32px) saturate(180%);box-shadow:inset 0 1px 0 var(--hi),0 14px 40px rgba(20,40,90,.25)}
+body.dark #panel{background:rgba(26,32,50,.7)}

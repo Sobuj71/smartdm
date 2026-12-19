@@ -592,8 +592,8 @@ function startApi(manager, { port = 6800, onShow, onExtension, onBatch, onAsk } 
     if (req.method === 'OPTIONS') { res.writeHead(allowed ? 204 : 403); return res.end(); }
     const json = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
     if (req.headers['x-smartdm'] !== '1' || (origin && !allowed)) return json(403, { ok: false, error: 'forbidden' });
-    if (allowed && onExtension) onExtension();
-    if (req.method === 'GET' && req.url === '/ping') return json(200, { ok: true, app: 'SmartDM' });
+    if (allowed && onExtension) { const m = /[?&]v=([\d.]{1,20})/.exec(req.url); onExtension(m ? m[1] : (req.url === '/ping' ? '1.0.0' : null)); } // পুরনো এক্সটেনশন ভার্সন পাঠায় না
+    if (req.method === 'GET' && /^\/ping(\?|$)/.test(req.url)) return json(200, { ok: true, app: 'SmartDM' });
     if (req.method === 'POST' && req.url === '/batch') { // পেজের সব লিংক (IDM-এর "Download All")
       let body = '';
       req.on('data', (d) => { body += d; if (body.length > 4e6) req.destroy(); });

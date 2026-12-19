@@ -31,6 +31,18 @@ function openPopup(id) {
 }
 
 function overlay() { return currentTheme === 'dark' ? { color: '#172035', symbolColor: '#e7ecf6', height: 34 } : { color: '#dde6f6', symbolColor: '#13203a', height: 34 }; }
+// ব্রাউজার/ক্লিপবোর্ড থেকে লিংক এলে আলাদা ছোট জানালা (পুরো অ্যাপ খোলে না)
+function openAddWindow(data) {
+  const { screen } = require('electron'); const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const W = 640, H = 560;
+  const w = new BrowserWindow({ width: W, height: H, x: Math.round(wa.x + (wa.width - W) / 2), y: Math.round(wa.y + (wa.height - H) / 2), resizable: false, maximizable: false, minimizable: false,
+    alwaysOnTop: true, show: false, skipTaskbar: false, title: 'SmartDM — নতুন ডাউনলোড', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(),
+    icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  w.loadFile(path.join(__dirname, 'add.html'));
+  w.webContents.once('did-finish-load', () => { w.webContents.send('dm:prefill', data); w.show(); w.focus(); });
+  return w;
+}
 function showWin() { if (!win) createWindow(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 function toMain(ch, data) { showWin(); if (win) { win.setAlwaysOnTop(true); setTimeout(() => win && !win.isDestroyed() && win.setAlwaysOnTop(false), 400); } const send = () => win && win.webContents.send(ch, data); if (win.webContents.isLoading()) win.webContents.once('did-finish-load', send); else send(); }
 
@@ -72,6 +84,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('dm:list', () => manager.list());
   ipcMain.handle('dm:add', (e, o) => manager.add(o).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
   ipcMain.handle('dm:popup', (e, id) => openPopup(id));
+  ipcMain.handle('dm:fitAdd', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const { screen } = require('electron'); const wa = screen.getDisplayMatching(w.getBounds()).workArea; const nh = Math.max(360, Math.min(Math.round(+h || 560), wa.height - 40)); const b = w.getBounds(); if (Math.abs(b.height - nh) > 4) w.setBounds({ x: b.x, y: Math.max(wa.y + 10, Math.round(wa.y + (wa.height - nh) / 2)), width: b.width, height: nh }); });
   ipcMain.handle('dm:probe', (e, url, h) => manager.probeUrl(url, h && typeof h === 'object' ? { ...(h.cookie ? { Cookie: String(h.cookie) } : {}), ...(h.referrer ? { Referer: String(h.referrer) } : {}) } : {}).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
   ipcMain.handle('dm:videoInfo', (e, url) => manager.videoInfo(url).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
   ipcMain.handle('dm:redownload', (e, id) => manager.redownload(id));
@@ -109,9 +122,14 @@ app.whenReady().then(async () => {
   ipcMain.handle('dm:setSettings', (e, s) => { if (s.defaultDir) manager.settings.defaultDir = s.defaultDir; if (s.maxActive) manager.settings.maxActive = Math.max(1, Math.min(10, +s.maxActive)); if (s.speedLimit !== undefined) manager.settings.speedLimit = Math.max(0, +s.speedLimit || 0) * 1024; if (s.maxSegments) manager.settings.maxSegments = Math.max(1, Math.min(16, +s.maxSegments)); saveCfg(); return true; });
   ipcMain.handle('dm:chooseDir', async () => { const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
 
-  const markExt = () => { if (Date.now() - extSeenAt > 5000) { extSeenAt = Date.now(); saveCfg(); } };
+  let extVersion = cfg.extVersion || null;
+  const markExt = (v) => { if (v) extVersion = v; if (Date.now() - extSeenAt > 5000) { extSeenAt = Date.now(); cfg.extVersion = extVersion; saveCfg(); } };
   const extDir = () => [path.join(process.resourcesPath || '', 'extension'), path.join(__dirname, '..', 'extension')].find((p) => fs.existsSync(path.join(p, 'manifest.json')));
-  ipcMain.handle('dm:extStatus', () => ({ seen: extSeenAt > 0, seenAt: extSeenAt, hasStoreId: !!(cfgExt.chromeId || cfgExt.edgeId) }));
+  const bundledExt = () => { try { return JSON.parse(fs.readFileSync(path.join(extDir(), 'manifest.json'), 'utf8')).version; } catch (e) { return null; } };
+  const older = (a, b) => { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let k = 0; k < 3; k++) { if ((x[k] || 0) !== (y[k] || 0)) return (x[k] || 0) < (y[k] || 0); } return false; };
+  ipcMain.handle('dm:extStatus', () => { const b = bundledExt(); return { seen: extSeenAt > 0, seenAt: extSeenAt, version: extVersion, bundled: b, outdated: extSeenAt > 0 && !!b && older(extVersion || '1.0.0', b), hasStoreId: !!(cfgExt.chromeId || cfgExt.edgeId) }; });
+  // আগে "Load unpacked" করা ফোল্ডারটা প্রতিবার চালুর সময় নতুন ফাইল দিয়ে হালনাগাদ, যাতে Chrome-এ শুধু Reload চাপলেই হয়
+  try { const src = extDir(), dest = path.join(dataDir, 'browser-extension'); if (src && fs.existsSync(path.join(dest, 'manifest.json'))) fs.cpSync(src, dest, { recursive: true, force: true }); } catch (e) { /* ignore */ }
   ipcMain.handle('dm:freeSpace', async (e, dir) => { try { fs.mkdirSync(dir, { recursive: true }); const st = await fs.promises.statfs(dir); return st.bavail * st.bsize; } catch (err) { return 0; } });
   ipcMain.handle('dm:enableBrowser', async () => {
     if (cfgExt.chromeId || cfgExt.edgeId) {
@@ -129,7 +147,7 @@ app.whenReady().then(async () => {
     if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '', 'chrome', 'chrome://extensions'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
     return { mode: 'manual', path: dest };
   });
-  try { await startApi(manager, { port: 6800, onShow: (item) => openPopup(item.id), onExtension: markExt, onBatch: (b) => toMain('dm:batch', b), onAsk: (d) => { if (!opt.askFirst) return false; toMain('dm:prefill', d); return true; } }); } catch (e) { console.error('port 6800 busy'); }
+  try { await startApi(manager, { port: 6800, onShow: (item) => openPopup(item.id), onExtension: markExt, onBatch: (b) => toMain('dm:batch', b), onAsk: (d) => { if (!opt.askFirst) return false; openAddWindow(d); return true; } }); } catch (e) { console.error('port 6800 busy'); }
 
   // Windows চালু হলে অটো-স্টার্ট (IDM-এর মতো); সেটিংসে বন্ধ করা যায়
   const setAutostart = (on) => { if (process.platform !== 'win32' || !app.isPackaged) return;
@@ -179,7 +197,7 @@ app.whenReady().then(async () => {
     if (t === lastClip) return; lastClip = t;
     if (!opt.clipboard || t.length > 2000 || /\s/.test(t) || !/^https?:\/\//i.test(t) || manager.findByUrl(t)) return;
     let pathname = ''; try { pathname = new URL(t).pathname; } catch (e) { return; }
-    if (CLIP_EXT.test(pathname)) toMain('dm:prefill', { url: t });
+    if (CLIP_EXT.test(pathname)) openAddWindow({ url: t });
   }, 1000).unref();
 
   // নতুন ভার্সন আছে কিনা (দিনে একবার, GitHub Releases থেকে)

@@ -4,6 +4,7 @@ contextBridge.exposeInMainWorld('dm', {
   add: (o) => ipcRenderer.invoke('dm:add', o),
   probe: (u, h) => ipcRenderer.invoke('dm:probe', u, h),
   popup: (id) => ipcRenderer.invoke('dm:popup', id),
+  fitAdd: (h) => ipcRenderer.invoke('dm:fitAdd', h),
   videoInfo: (u) => ipcRenderer.invoke('dm:videoInfo', u),
   redownload: (id) => ipcRenderer.invoke('dm:redownload', id),
   copy: (t) => ipcRenderer.invoke('dm:copy', t),

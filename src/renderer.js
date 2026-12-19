@@ -146,7 +146,13 @@ $('#saveSet').onclick = async () => { await dm.setSettings({ defaultDir: $('#sDi
   applyTheme(o.theme); $('#dlgSet').close(); };
 
 // ব্রাউজার ইন্টিগ্রেশন
-async function refreshExt() { const st = await dm.extStatus(); const dismissed = sessionStorage.getItem('bannerX') === '1'; $('#banner').hidden = st.seen || dismissed; if (!st.seen) setTimeout(refreshExt, 4000); }
+async function refreshExt() {
+  const st = await dm.extStatus(); const dismissed = sessionStorage.getItem('bannerX') === '1';
+  if (st.outdated) { $('#bannerTxt').textContent = `ব্রাউজারে SmartDM এক্সটেনশনের পুরনো ভার্সন (${st.version || '১.০'}) চলছে, তাই ভিডিওর বাটন ঠিকমতো কাজ করবে না। নতুনটা ${st.bundled}।`; $('#btnEnable').textContent = 'ঠিক করুন'; }
+  else { $('#bannerTxt').textContent = '🌐 ব্রাউজার ইন্টিগ্রেশন চালু নেই — চালু করলে Chrome/Edge-এর ডাউনলোড নিজে থেকে SmartDM-এ আসবে।'; $('#btnEnable').textContent = 'এখনই চালু করুন'; }
+  $('#banner').hidden = (st.seen && !st.outdated) || dismissed;
+  setTimeout(refreshExt, st.seen && !st.outdated ? 60000 : 4000);
+}
 async function enableBrowser() { const r = await dm.enableBrowser(); if (r.mode === 'manual') { $('#extPath').textContent = r.path; $('#dlgExt').showModal(); } }
 $('#btnEnable').onclick = enableBrowser; $('#sEnable').onclick = () => { $('#dlgSet').close(); enableBrowser(); };
 $('#btnBannerX').onclick = () => { sessionStorage.setItem('bannerX', '1'); $('#banner').hidden = true; };

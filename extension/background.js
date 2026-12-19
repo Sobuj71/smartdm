@@ -3,7 +3,7 @@ const H = { 'Content-Type': 'application/json', 'X-SmartDM': '1' };
 const VIDEO_SITES = /^https?:\/\/([^/]*\.)?(youtube\.com|youtu\.be|facebook\.com|fb\.watch|vimeo\.com|dailymotion\.com|twitter\.com|x\.com|instagram\.com|tiktok\.com)\//i;
 const SKIP_EXT = /\.(html?|php|aspx?)(\?|$)/i;
 
-async function alive() { try { const r = await fetch(API + '/ping', { headers: H }); return r.ok; } catch (e) { return false; } }
+async function alive() { try { const r = await fetch(API + '/ping?v=' + chrome.runtime.getManifest().version, { headers: H }); return r.ok; } catch (e) { return false; } }
 async function cookieFor(url) { try { const cs = await chrome.cookies.getAll({ url }); return cs.map((c) => c.name + '=' + c.value).join('; '); } catch (e) { return ''; } }
 async function send(payload) {
   if (!payload.cookie) payload.cookie = await cookieFor(payload.url);

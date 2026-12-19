@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' https: data:">
+<title>SmartDM — নতুন ডাউনলোড</title>
+<link rel="icon" href="logo.svg">
+<link rel="stylesheet" href="style.css">
+</head><body class="addwin">
+<div class="wall" aria-hidden="true"><i></i><i></i><i></i></div>
+<div id="dragbar"><img class="tlogo" src="logo.svg" alt=""><span>SmartDM</span></div>
+<div id="panel" class="glass">
+  <div class="dhead">নতুন ডাউনলোড টাস্ক</div>
+  <div class="frow"><div class="ico c-other big" id="addIco"><span>?</span></div>
+    <input id="fname" class="in" placeholder="ফাইলের নাম (লিংক দিলে নিজে আসবে)"><span id="fsize" class="size"></span></div>
+  <div class="frow"><span class="lbl">লিংক</span><input id="url" class="in" placeholder="https://..."><label class="chk"><input type="checkbox" id="isVideo"> ভিডিও</label></div>
+  <div class="warn" id="dupWarn" hidden>⚠ এই লিংক আগে থেকেই তালিকায় আছে। তবুও নামাতে পারেন।</div>
+  <div class="frow"><span class="lbl"></span><label class="chk"><input type="checkbox" id="useAuth"> সাইটে লগইন লাগে (ইউজার/পাসওয়ার্ড)</label></div>
+  <div class="frow" id="authRow" hidden><span class="lbl">লগইন</span><input id="aUser" class="in" placeholder="ইউজার নাম" autocomplete="off"><input id="aPass" class="in" type="password" placeholder="পাসওয়ার্ড" autocomplete="off"></div>
+  <div id="vbox" hidden>
+    <div class="vhead"><img id="vthumb" alt=""><div><div id="vtitle" class="vtitle"></div><div id="vmeta" class="muted"></div></div></div>
+    <div class="muted" style="margin:8px 0 4px">কোয়ালিটি বেছে নিন</div>
+    <div id="vchips" class="chips"></div>
+  </div>
+  <div class="frow two">
+    <div class="col"><span class="lbl2">ক্যাটাগরি</span><select id="cat" class="in"><option value="video">🎬 ভিডিও</option><option value="music">🎵 মিউজিক</option><option value="document">📄 ডকুমেন্ট</option><option value="program">⚙ প্রোগ্রাম</option><option value="compressed">🗜 কমপ্রেসড</option><option value="image">🖼 ছবি</option><option value="other">📁 সাধারণ</option></select></div>
+    <div class="col grow"><span class="lbl2">সেভ করুন <span id="free" class="free"></span></span><div class="row"><input id="dir" class="in" readonly><button class="btn ghost" id="pick">বদলান</button></div></div>
+  </div>
+  <div id="schedRow" hidden>
+    <div class="frow"><span class="lbl">কিউ</span><label class="chk"><input type="checkbox" id="toQueue" checked> কিউতে রাখুন (শিডিউলারের সময়ে বা "কিউ চালু" চাপলে শুরু)</label></div>
+    <div class="frow"><span class="lbl">নির্দিষ্ট সময়</span><input type="datetime-local" id="when" class="in"></div>
+  </div>
+  <div class="err" id="addErr"></div>
+  <div class="dfoot"><button class="btn ghost" id="btnLater">পরে ডাউনলোড</button><div class="grow"></div><button class="btn ghost" id="cancelAdd">বাতিল ✕</button><button class="btn green" id="doAdd">ডাউনলোড ⬇</button></div>
+</div>
+<script src="add.js"></script></body></html>
