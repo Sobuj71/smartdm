@@ -88,7 +88,8 @@ const joinDir = (b, n) => b + (b.includes('\\') ? '\\' : '/') + n;
 async function showFree() { const f = await dm.freeSpace(curDir); $('#free').textContent = f ? 'খালি: ' + fmt(f) : ''; }
 function applyCat() { if (!dirManual) { curDir = joinDir(baseDir, CAT_DIR[$('#cat').value]); $('#dir').value = curDir; showFree(); } }
 function setAddIcon(name, video) { const c = catOf({ filename: name, type: video ? 'video' : 'file' }); const e = (extOf(name) || (video ? 'vid' : '?')).toUpperCase(); $('#addIco').className = 'ico big c-' + c; $('#addIco').innerHTML = `${ICON[c]}<span>${esc(e)}</span>`; }
-async function resetAdd() { const s = await dm.settings(); baseDir = s.defaultDir; dirManual = false; $('#cat').value = 'other'; applyCat(); ['#url', '#fname', '#when', '#aUser', '#aPass'].forEach((k) => ($(k).value = '')); $('#useAuth').checked = false; $('#authRow').hidden = true; $('#dupWarn').hidden = true; $('#toQueue').checked = true; $('#fsize').textContent = ''; $('#isVideo').checked = false; $('#vbox').hidden = true; $('#schedRow').hidden = true; $('#addErr').textContent = ''; fmtSel = null; setAddIcon('', false); }
+let fromBrowser = null; // ব্রাউজার থেকে এলে referrer/cookie মনে রাখা
+async function resetAdd() { fromBrowser = null; const s = await dm.settings(); baseDir = s.defaultDir; dirManual = false; $('#cat').value = 'other'; applyCat(); ['#url', '#fname', '#when', '#aUser', '#aPass'].forEach((k) => ($(k).value = '')); $('#useAuth').checked = false; $('#authRow').hidden = true; $('#dupWarn').hidden = true; $('#toQueue').checked = true; $('#fsize').textContent = ''; $('#isVideo').checked = false; $('#vbox').hidden = true; $('#schedRow').hidden = true; $('#addErr').textContent = ''; fmtSel = null; setAddIcon('', false); }
 $('#btnAdd').onclick = async () => { await resetAdd(); $('#dlgAdd').showModal(); $('#url').focus(); };
 $('#cancelAdd').onclick = () => $('#dlgAdd').close();
 $('#pick').onclick = async () => { const d = await dm.chooseDir(); if (d) { dirManual = true; curDir = d; $('#dir').value = d; showFree(); } };
@@ -110,7 +111,7 @@ async function inspect() {
     const pre = v.options.length > 2 ? 1 : 0; fmtSel = v.options[pre].format; $('#vchips').onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; document.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c)); fmtSel = v.options[+c.dataset.k].format; };
   } else {
     $('#vbox').hidden = true; $('#fsize').textContent = 'যাচাই হচ্ছে…';
-    const r = await dm.probe(url); if (seq !== probeSeq) return;
+    const r = await dm.probe(url, fromBrowser); if (seq !== probeSeq) return;
     if (!r.ok) { $('#fsize').textContent = ''; $('#addErr').textContent = r.error; return; }
     $('#fsize').textContent = r.v.size ? fmt(r.v.size) : 'সাইজ অজানা'; if (!$('#fname').value) $('#fname').value = r.v.name; setAddIcon($('#fname').value, false); $('#cat').value = catOf({ filename: $('#fname').value, type: 'file' }); applyCat();
   }
@@ -123,13 +124,16 @@ $('#doAdd').onclick = async () => {
   if (later && $('#when').value) { at = new Date($('#when').value).getTime(); if (isNaN(at)) { $('#addErr').textContent = 'সময় ঠিক নয়'; return; } }
   const video = $('#isVideo').checked, auth = $('#useAuth').checked;
   const r = await dm.add({ url, filename: video ? '' : $('#fname').value.trim(), dir: curDir, video, scheduledAt: at, format: video ? fmtSel : null,
-    queue: later && !at && $('#toQueue').checked, user: auth ? $('#aUser').value : '', pass: auth ? $('#aPass').value : '' });
-  if (!r.ok) { $('#addErr').textContent = r.error; return; } $('#dlgAdd').close();
+    queue: later && !at && $('#toQueue').checked, user: auth ? $('#aUser').value : '', pass: auth ? $('#aPass').value : '',
+    referrer: fromBrowser && fromBrowser.referrer, cookie: fromBrowser && fromBrowser.cookie });
+  if (!r.ok) { $('#addErr').textContent = r.error; return; }
+  const wasBrowser = !!fromBrowser; $('#dlgAdd').close(); fromBrowser = null;
+  if (wasBrowser && r.v && r.v.status !== 'scheduled') dm.popup(r.v.id); // IDM-এর মতো মাঝখানে প্রোগ্রেস জানালা
 };
 
 // সেটিংস
 $('#btnSet').onclick = async () => { const s = await dm.settings(); $('#sDir').value = s.defaultDir; $('#sMax').value = s.maxActive; $('#sSeg').value = s.maxSegments; $('#sLim').value = Math.round((s.speedLimit || 0) / 1024); $('#ytHint').textContent = s.ytdlpFound ? 'ভিডিও ডাউনলোড: yt-dlp পাওয়া গেছে ✔' : 'ভিডিও ডাউনলোডের জন্য bin ফোল্ডারে yt-dlp.exe দিন।'; $('#sAuto').checked = await dm.getAutostart();
-  const o = s.opt; $('#sTheme').value = o.theme; $('#sClip').checked = o.clipboard; $('#sNotify').checked = o.notify; $('#sAv').checked = o.avScan; $('#sAvPath').value = o.avPath || '';
+  const o = s.opt; $('#sAsk').checked = o.askFirst !== false; $('#sTheme').value = o.theme; $('#sClip').checked = o.clipboard; $('#sNotify').checked = o.notify; $('#sAv').checked = o.avScan; $('#sAvPath').value = o.avPath || '';
   $('#pxOn').checked = o.proxy.enabled; $('#pxHost').value = o.proxy.host; $('#pxPort').value = o.proxy.port; $('#pxUser').value = o.proxy.user; $('#pxPass').value = o.proxy.pass;
   $('#dlgSet').showModal(); };
 $('#sAvPick').onclick = async () => { const f = await dm.pickFile(); if (f) $('#sAvPath').value = f; };
@@ -137,7 +141,7 @@ $('#sAvClr').onclick = () => { $('#sAvPath').value = ''; };
 $('#sPick').onclick = async () => { const d = await dm.chooseDir(); if (d) $('#sDir').value = d; };
 $('#cancelSet').onclick = () => $('#dlgSet').close();
 $('#saveSet').onclick = async () => { await dm.setSettings({ defaultDir: $('#sDir').value, maxActive: $('#sMax').value, maxSegments: $('#sSeg').value, speedLimit: $('#sLim').value }); await dm.setAutostart($('#sAuto').checked);
-  const o = await dm.setOpt({ theme: $('#sTheme').value, clipboard: $('#sClip').checked, notify: $('#sNotify').checked, avScan: $('#sAv').checked, avPath: $('#sAvPath').value,
+  const o = await dm.setOpt({ askFirst: $('#sAsk').checked, theme: $('#sTheme').value, clipboard: $('#sClip').checked, notify: $('#sNotify').checked, avScan: $('#sAv').checked, avPath: $('#sAvPath').value,
     proxy: { enabled: $('#pxOn').checked, host: $('#pxHost').value, port: $('#pxPort').value, user: $('#pxUser').value, pass: $('#pxPass').value } });
   applyTheme(o.theme); $('#dlgSet').close(); };
 
@@ -155,8 +159,13 @@ function applyTheme(t) { document.body.classList.toggle('dark', t === 'dark'); }
 dm.settings().then((s) => applyTheme(s.opt && s.opt.theme)); dm.onTheme(applyTheme);
 
 // ===== ক্লিপবোর্ড / ড্র্যাগ-ড্রপ থেকে লিংক =====
-async function openAddWith(url) { if ($('#dlgAdd').open) return; await resetAdd(); $('#url').value = url; $('#dlgAdd').showModal(); inspect(); }
-dm.onPrefill((v) => openAddWith(v.url));
+async function openAddWith(url, extra) {
+  if ($('#dlgAdd').open && $('#url').value.trim()) return; // কাজ চলা জানালার ওপর লেখা হবে না
+  await resetAdd(); $('#url').value = url;
+  if (extra) { fromBrowser = { referrer: extra.referrer || '', cookie: extra.cookie || '' }; if (extra.filename) $('#fname').value = extra.filename; $('#isVideo').checked = !!extra.video; }
+  if (!$('#dlgAdd').open) $('#dlgAdd').showModal(); inspect();
+}
+dm.onPrefill((v) => openAddWith(v.url, v.referrer !== undefined ? v : null));
 let dragDepth = 0;
 const isOuterDrag = (e) => [...(e.dataTransfer.types || [])].some((t) => t === 'text/uri-list' || t === 'text/plain');
 document.addEventListener('dragenter', (e) => { if (!isOuterDrag(e)) return; dragDepth++; $('#dropHint').hidden = false; });

@@ -21,8 +21,8 @@ function binPath(name) {
 const popups = new Map();
 function openPopup(id) {
   const old = popups.get(id); if (old && !old.isDestroyed()) { old.show(); old.focus(); return; }
-  const { screen } = require('electron'); const wa = screen.getPrimaryDisplay().workArea;
-  const w = new BrowserWindow({ width: 520, height: 280, x: wa.x + wa.width - 540, y: wa.y + wa.height - 300, resizable: false, maximizable: false, minimizable: true, alwaysOnTop: true,
+  const { screen } = require('electron'); const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  const w = new BrowserWindow({ width: 520, height: 280, x: Math.round(wa.x + (wa.width - 520) / 2), y: Math.round(wa.y + (wa.height - 280) / 2), // পর্দার মাঝখানে, IDM-এর মতো resizable: false, maximizable: false, minimizable: true, alwaysOnTop: true,
     title: 'SmartDM ডাউনলোড', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(),
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
@@ -32,7 +32,7 @@ function openPopup(id) {
 
 function overlay() { return currentTheme === 'dark' ? { color: '#172035', symbolColor: '#e7ecf6', height: 34 } : { color: '#dde6f6', symbolColor: '#13203a', height: 34 }; }
 function showWin() { if (!win) createWindow(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
-function toMain(ch, data) { showWin(); const send = () => win && win.webContents.send(ch, data); if (win.webContents.isLoading()) win.webContents.once('did-finish-load', send); else send(); }
+function toMain(ch, data) { showWin(); if (win) { win.setAlwaysOnTop(true); setTimeout(() => win && !win.isDestroyed() && win.setAlwaysOnTop(false), 400); } const send = () => win && win.webContents.send(ch, data); if (win.webContents.isLoading()) win.webContents.once('did-finish-load', send); else send(); }
 
 // ক্লিপবোর্ডে ডাউনলোডযোগ্য লিংক কপি হলে ধরা (IDM-এর মতো)
 const CLIP_EXT = /\.(zip|rar|7z|tar|gz|bz2|xz|iso|exe|msi|apk|dmg|deb|pdf|docx?|xlsx?|pptx?|epub|mp4|mkv|webm|avi|mov|flv|wmv|m4v|mp3|m4a|wav|flac|aac|ogg|opus|torrent|bin|img)(\?|#|$)/i;
@@ -61,7 +61,7 @@ app.whenReady().then(async () => {
   for (const i of manager.items.values()) if (i.type === 'video' && i.status === 'done') manager.resolveFile(i); // পুরনো সম্পন্ন ভিডিওর নাম/সাইজ ঠিক করা
   let extSeenAt = cfg.extSeenAt || 0;
   // অতিরিক্ত সেটিংস: প্রক্সি, ক্লিপবোর্ড, অ্যান্টিভাইরাস, থিম, সম্পন্ন হলে নোটিফিকেশন
-  const opt = { clipboard: true, avScan: false, avPath: '', theme: 'light', notify: true, proxy: { enabled: false, host: '', port: 8080, user: '', pass: '' }, ...(cfg.opt || {}) };
+  const opt = { askFirst: true, clipboard: true, avScan: false, avPath: '', theme: 'light', notify: true, proxy: { enabled: false, host: '', port: 8080, user: '', pass: '' }, ...(cfg.opt || {}) };
   const applyProxy = () => setProxy(opt.proxy && opt.proxy.enabled ? opt.proxy : null);
   applyProxy(); currentTheme = opt.theme;
   const saveCfg = () => { try { Object.assign(cfg, { defaultDir: manager.settings.defaultDir, maxActive: manager.settings.maxActive, maxSegments: manager.settings.maxSegments, speedLimit: manager.settings.speedLimit, scheduler: manager.settings.scheduler, extSeenAt, opt }); fs.writeFileSync(cfgFile, JSON.stringify(cfg)); } catch (e) { /* ignore */ } };
@@ -71,7 +71,8 @@ app.whenReady().then(async () => {
 
   ipcMain.handle('dm:list', () => manager.list());
   ipcMain.handle('dm:add', (e, o) => manager.add(o).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
-  ipcMain.handle('dm:probe', (e, url) => manager.probeUrl(url).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
+  ipcMain.handle('dm:popup', (e, id) => openPopup(id));
+  ipcMain.handle('dm:probe', (e, url, h) => manager.probeUrl(url, h && typeof h === 'object' ? { ...(h.cookie ? { Cookie: String(h.cookie) } : {}), ...(h.referrer ? { Referer: String(h.referrer) } : {}) } : {}).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
   ipcMain.handle('dm:videoInfo', (e, url) => manager.videoInfo(url).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
   ipcMain.handle('dm:redownload', (e, id) => manager.redownload(id));
   ipcMain.handle('dm:copy', (e, t) => { lastClip = String(t || ''); clipboard.writeText(lastClip); });
@@ -83,7 +84,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('dm:settings', () => ({ ...manager.settings, opt, version: app.getVersion(), ytdlpFound: !!binPath('yt-dlp.exe') || !!binPath('yt-dlp') }));
   ipcMain.handle('dm:setOpt', (e, o) => {
     if (!o || typeof o !== 'object') return opt;
-    for (const k of ['clipboard', 'avScan', 'notify']) if (k in o) opt[k] = !!o[k];
+    for (const k of ['askFirst', 'clipboard', 'avScan', 'notify']) if (k in o) opt[k] = !!o[k];
     if (typeof o.avPath === 'string') opt.avPath = o.avPath.trim();
     if (['light', 'dark'].includes(o.theme)) opt.theme = o.theme;
     if (o.proxy) opt.proxy = { enabled: !!o.proxy.enabled, host: String(o.proxy.host || '').trim(), port: Math.max(1, Math.min(65535, +o.proxy.port || 8080)), user: String(o.proxy.user || ''), pass: String(o.proxy.pass || '') };
@@ -128,7 +129,7 @@ app.whenReady().then(async () => {
     if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '', 'chrome', 'chrome://extensions'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
     return { mode: 'manual', path: dest };
   });
-  try { await startApi(manager, { port: 6800, onShow: (item) => openPopup(item.id), onExtension: markExt, onBatch: (b) => toMain('dm:batch', b) }); } catch (e) { console.error('port 6800 busy'); }
+  try { await startApi(manager, { port: 6800, onShow: (item) => openPopup(item.id), onExtension: markExt, onBatch: (b) => toMain('dm:batch', b), onAsk: (d) => { if (!opt.askFirst) return false; toMain('dm:prefill', d); return true; } }); } catch (e) { console.error('port 6800 busy'); }
 
   // Windows চালু হলে অটো-স্টার্ট (IDM-এর মতো); সেটিংসে বন্ধ করা যায়
   const setAutostart = (on) => { if (process.platform !== 'win32' || !app.isPackaged) return;

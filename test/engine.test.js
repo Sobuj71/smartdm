@@ -190,6 +190,14 @@ require('fs').writeFileSync(dir+'/My Video.mp4','x'); console.log('SDMFILE '+dir
   assert.strictEqual(br.code, 200);
   console.log('PASS batch');
 
+  // 17) ব্রাউজার থেকে এলে আগে জিজ্ঞেস (onAsk)
+  let asked = null; const api2 = await startApi(dm2, { port: 0, onAsk: (d) => { asked = d; return true; } }); const ap2 = api2.address().port;
+  const before = dm2.items.size;
+  const ar = await new Promise((r) => { const q = http.request({ host: '127.0.0.1', port: ap2, path: '/add', method: 'POST', headers: { 'x-smartdm': '1', origin: 'chrome-extension://abc' } }, (s) => { let b = ''; s.on('data', (d) => (b += d)); s.on('end', () => r(JSON.parse(b))); }); q.end(JSON.stringify({ url: base + '/file.bin', referrer: 'https://site/', cookie: 'a=1', video: true })); });
+  assert.ok(ar.ok && ar.asked); assert.strictEqual(dm2.items.size, before); assert.strictEqual(asked.cookie, 'a=1'); assert.strictEqual(asked.video, true);
+  api2.close();
+  console.log('PASS ask-first from browser');
+
   dm2.shutdown(); srv.close(); bad.close(); api.close();
   console.log('ALL TESTS PASSED'); process.exit(0);
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

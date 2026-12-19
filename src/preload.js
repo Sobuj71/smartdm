@@ -2,7 +2,8 @@ const { contextBridge, ipcRenderer } = require('electron');
 contextBridge.exposeInMainWorld('dm', {
   list: () => ipcRenderer.invoke('dm:list'),
   add: (o) => ipcRenderer.invoke('dm:add', o),
-  probe: (u) => ipcRenderer.invoke('dm:probe', u),
+  probe: (u, h) => ipcRenderer.invoke('dm:probe', u, h),
+  popup: (id) => ipcRenderer.invoke('dm:popup', id),
   videoInfo: (u) => ipcRenderer.invoke('dm:videoInfo', u),
   redownload: (id) => ipcRenderer.invoke('dm:redownload', id),
   copy: (t) => ipcRenderer.invoke('dm:copy', t),

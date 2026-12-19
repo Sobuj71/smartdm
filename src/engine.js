@@ -498,7 +498,7 @@ class DownloadManager extends EventEmitter {
     return new Promise((resolve, reject) => {
       const tpl = 'download:SDM %(progress._percent_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s';
       const args = ['--no-playlist', '--newline', '--no-colors', '--no-simulate', '-P', it.dir, '-o', '%(title).150B [%(id)s].%(ext)s',
-        '--progress-template', tpl, '--print', 'after_move:SDMFILE %(filepath)s', '--print', 'pre_process:SDMTITLE %(title)s', '--print', 'pre_process:SDMID %(id)s', '--continue'];
+        '--progress-template', tpl, '--print', 'after_move:SDMFILE %(filepath)s', '--print', 'pre_process:SDMTITLE %(title)s', '--print', 'pre_process:SDMID %(id)s', '--continue', '--progress'];  // --print চুপ করিয়ে দেয়, --progress দিলে স্পিড/শতাংশ আসে
       const yb = this._ytBase(); args.push(...yb.args);
       const audioOnly = it.format && /^ba\b/.test(it.format);
       args.push('-f', it.format ? (audioOnly || /\/b$/.test(it.format) ? it.format : it.format + '/b') : this._ytFormat(0));
@@ -580,7 +580,7 @@ function expandBatch(text, max = 5000) {
 }
 
 // ব্রাউজার এক্সটেনশনের জন্য লোকাল API (শুধু chrome-extension:// অরিজিন)
-function startApi(manager, { port = 6800, onShow, onExtension, onBatch } = {}) {
+function startApi(manager, { port = 6800, onShow, onExtension, onBatch, onAsk } = {}) {
   const server = http.createServer((req, res) => {
     const origin = req.headers.origin || '';
     const allowed = origin.startsWith('chrome-extension://') || origin.startsWith('moz-extension://');
@@ -615,6 +615,10 @@ function startApi(manager, { port = 6800, onShow, onExtension, onBatch } = {}) {
       req.on('end', async () => {
         try {
           const d = JSON.parse(body || '{}');
+          // IDM-এর মতো: আগে "নতুন ডাউনলোড" জানালায় নাম/ফোল্ডার/কোয়ালিটি বাছাইয়ের সুযোগ
+          if (onAsk && d.url && onAsk({ url: String(d.url), filename: d.filename || '', video: !!d.video, referrer: d.referrer || '', cookie: d.cookie || '' })) {
+            new URL(d.url); return json(200, { ok: true, asked: true });
+          }
           const item = await manager.add({ url: d.url, filename: d.filename, headers: {}, video: !!d.video, referrer: d.referrer, cookie: d.cookie });
           if (onShow) onShow(item);
           json(200, { ok: true, id: item.id });
