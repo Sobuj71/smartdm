@@ -31,13 +31,15 @@ jobs:
           if ($LASTEXITCODE) { throw 'signing failed' }
           & "$bin\jarsigner.exe" -verify t.jar
           if ($LASTEXITCODE) { throw 'verify failed' }
+          [IO.File]::WriteAllText((Join-Path $env:RUNNER_TEMP 'ks.b64'), [Convert]::ToBase64String([IO.File]::ReadAllBytes("$d\smartdm-signing.pfx")))
+          [IO.File]::WriteAllText((Join-Path $env:RUNNER_TEMP 'ks.pw'), $pw)
           $h1 = (Get-FileHash "$d\smartdm-signing.pfx").Hash
+          $env:SMARTDM_KEY_TEST = '1'
           cmd /c "android\signing\SmartDM-key-setup.bat < NUL"
           $h2 = (Get-FileHash "$d\smartdm-signing.pfx").Hash
           if ($h1 -ne $h2) { throw 'running again made a new key' }
           Write-Host 'Second run kept the same key.'
-          [Convert]::ToBase64String([IO.File]::ReadAllBytes("$d\smartdm-signing.pfx")) | Set-Content -NoNewline "$env:RUNNER_TEMP\ks.b64"
-          Set-Content -NoNewline "$env:RUNNER_TEMP\ks.pw" $pw
+          Get-ChildItem $env:RUNNER_TEMP | Format-Table Name, Length
       - name: Android বিল্ডের মতো করে key খোলা
         shell: bash
         run: |

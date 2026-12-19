@@ -1,6 +1,7 @@
 <# : SmartDM Android signing key setup (double-click this file)
 @echo off
 title SmartDM signing key
+set "PSModulePath="
 powershell -NoProfile -ExecutionPolicy Bypass -Command "$f='%~f0'; iex ([IO.File]::ReadAllText($f))"
 echo.
 pause
