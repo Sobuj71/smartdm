@@ -13,7 +13,8 @@ chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
   chrome.runtime.sendMessage({ type: 'media', tabId: tab.id }, (list) => {
     if (!list || !list.length) return;
     const box = $('#media'); const h = document.createElement('div'); h.className = 's'; h.style.marginTop = '10px'; h.textContent = 'এই পেজে চলা ভিডিও/অডিও:'; box.appendChild(h);
+    const au = list.filter((x) => x.kind === 'audio').sort((a, b) => (b.size || 0) - (a.size || 0))[0];
     list.slice(0, 8).forEach((m) => { const b = document.createElement('button'); b.className = 'm'; b.textContent = (m.kind === 'stream' ? '📡 ' : m.kind === 'audio' ? '🎵 ' : '🎬 ') + m.name + fmt(m.size);
-      b.onclick = () => chrome.runtime.sendMessage(m.kind === 'stream' ? { type: 'video', url: m.url, referrer: tab.url } : { type: 'file', url: m.url, referrer: tab.url }, show); box.appendChild(b); });
+      b.onclick = () => chrome.runtime.sendMessage(m.kind === 'stream' ? { type: 'video', url: m.url, referrer: tab.url } : m.kind === 'video' && au ? { type: 'pair', video: m.url, audio: au.url, referrer: tab.url } : { type: 'file', url: m.url, referrer: tab.url }, show); box.appendChild(b); });
   });
 });

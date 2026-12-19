@@ -54,6 +54,10 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   (async () => {
     if (msg.type === 'status') return reply({ app: await alive(), videoSite: VIDEO_SITES.test(msg.url || '') });
     if (msg.type === 'video') { const r = await send({ url: msg.url, video: true, referrer: msg.referrer }); return reply(r); }
+    if (msg.type === 'pair') { // শব্দহীন ভিডিও আর আলাদা অডিও: দুটোই নামিয়ে অ্যাপ জুড়ে দেয়
+      const a = await send({ url: msg.video, referrer: msg.referrer, pair: true }); const b = await send({ url: msg.audio, referrer: msg.referrer, pair: true });
+      return reply({ ok: !!(a && a.ok && b && b.ok) });
+    }
     if (msg.type === 'file') { const r = await send({ url: msg.url, filename: msg.filename || '', referrer: msg.referrer }); return reply(r); }
     if (msg.type === 'all') return reply(await sendAll(msg.tabId, msg.referrer));
     if (msg.type === 'media') { const tabId = msg.tabId || (sender.tab && sender.tab.id); return reply(await mediaOf(tabId)); }

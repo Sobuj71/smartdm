@@ -385,6 +385,7 @@ class DownloadManager extends EventEmitter {
       if (c.fd) { try { await c.fd.close(); } catch (e) { /* ignore */ } }
       this.ctl.delete(it.id);
       this._emit(it); this.saveNow();
+      if (it.status === 'done' && !c.aborted && it.type !== 'video') { try { await this._pairPieces(it); } catch (e) { /* ignore */ } }
       if (it.status === 'done' && !c.aborted) this.emit('completed', this._view(it), path.join(it.dir, it.filename || ''));
       this._pump();
       if (!c.aborted) this._afterFinish(it);
@@ -502,6 +503,94 @@ class DownloadManager extends EventEmitter {
     if (seg.end < 0) it.size = seg.downloaded;
   }
 
+  // ===== ভিডিও আর অডিও আলাদা হয়ে গেলে জোড়া লাগানো (ffmpeg) =====
+  _ffmpegExe() {
+    const f = this.settings.ffmpegPath; if (!f) return null;
+    if (/ffmpeg(\.exe)?$/i.test(f)) return f;
+    return path.join(f, process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg');
+  }
+  // ফাইলে কী কী আছে (ভিডিও / অডিও) — ffmpeg -i-এর লেখা পড়ে
+  _streams(file) {
+    const ff = this._ffmpegExe(); if (!ff) return Promise.resolve(null);
+    return new Promise((res) => {
+      let err = ''; let p;
+      try { p = spawn(ff, ['-hide_banner', '-i', file], { windowsHide: true }); } catch (e) { return res(null); }
+      p.stderr.on('data', (d) => { err += d; if (err.length > 200000) err = err.slice(-100000); });
+      p.on('error', () => res(null));
+      p.on('close', () => res({ v: /Stream #[^\n]*: Video:(?![^\n]*\(attached pic\))/.test(err), a: /Stream #[^\n]*: Audio:/.test(err) }));
+    });
+  }
+  // ভিডিও-ফাইল আর অডিও-ফাইল এক MP4-এ; প্রথমে কপি, না হলে অডিও AAC করে
+  _mux(videoFile, audioFile, outFile) {
+    const ff = this._ffmpegExe(); if (!ff) return Promise.resolve(false);
+    const tmp = outFile + '.merge-' + Date.now() + '.mp4';
+    const run = (codec) => new Promise((res) => {
+      let p; try { p = spawn(ff, ['-hide_banner', '-loglevel', 'error', '-y', '-i', videoFile, '-i', audioFile, '-map', '0:v:0', '-map', '1:a:0', ...codec, '-movflags', '+faststart', tmp], { windowsHide: true }); } catch (e) { return res(false); }
+      p.on('error', () => res(false)); p.on('close', (code) => res(code === 0 && fs.existsSync(tmp) && fs.statSync(tmp).size > 0));
+    });
+    return (async () => {
+      let ok = await run(['-c', 'copy']);
+      if (!ok) { try { fs.unlinkSync(tmp); } catch (e) { /* ignore */ } ok = await run(['-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k']); }
+      if (!ok) { try { fs.unlinkSync(tmp); } catch (e) { /* ignore */ } return false; }
+      try { fs.rmSync(outFile, { force: true }); fs.renameSync(tmp, outFile); return true; } catch (e) { return false; }
+    })();
+  }
+  // yt-dlp জোড়া লাগাতে না পারলে "নাম [id].f137.mp4" আর "নাম [id].f140.m4a" থেকে যায় — সেগুলো জুড়ে দেওয়া
+  async _fixParts(it, vid) {
+    if (!this._ffmpegExe() || !it.dir) return false;
+    const id = vid || (/\[([\w-]{6,})\]/.exec(it.filename || '') || [])[1]; if (!id) return false;
+    let names; try { names = fs.readdirSync(it.dir); } catch (e) { return false; }
+    const parts = names.filter((n) => n.includes('[' + id + ']') && /\.f[\w-]+\.\w+$/i.test(n) && !/\.(part|ytdl|temp)$/i.test(n));
+    if (parts.length < 2) return false;
+    let vf = null, af = null;
+    for (const n of parts) { const st = await this._streams(path.join(it.dir, n)); if (!st) continue; if (st.v && !vf) vf = n; else if (st.a && !st.v && !af) af = n; }
+    if (!vf || !af) return false;
+    const base = vf.replace(/\.f[\w-]+\.\w+$/i, ''); const out = path.join(it.dir, base + '.mp4');
+    if (!(await this._mux(path.join(it.dir, vf), path.join(it.dir, af), out))) return false;
+    for (const n of [vf, af]) { try { fs.unlinkSync(path.join(it.dir, n)); } catch (e) { /* ignore */ } }
+    it.filename = base + '.mp4'; this.saveNow(); return true;
+  }
+  // ব্রাউজার থেকে একই পেজের শব্দহীন ভিডিও আর শুধু-অডিও আলাদা নামলে দুটো জুড়ে একটা ফাইল
+  async _pairPieces(it) {
+    if (!this._ffmpegExe() || !/\.(mp4|m4v|webm|mov|mkv|m4a|aac|mp3|opus|ogg|weba|m4s)$/i.test(it.filename || '')) return false;
+    const file = path.join(it.dir, it.filename); const st = await this._streams(file);
+    if (!st || st.v === st.a) return false; // দুটোই আছে বা কিছুই নেই
+    const ref = (it.headers && it.headers.Referer) || '';
+    let best = null;
+    for (const o of this.items.values()) {
+      if (o.id === it.id || o.status !== 'done' || o.type === 'video' || !o.filename) continue;
+      if (((o.headers && o.headers.Referer) || '') !== ref || !ref) continue;
+      if (Math.abs((o.finishedAt || 0) - Date.now()) > 30 * 60 * 1000) continue;
+      const of = path.join(o.dir, o.filename); if (!fs.existsSync(of)) continue;
+      const os = await this._streams(of); if (!os || os.v === os.a || os.v === st.v) continue;
+      if (!best || (o.finishedAt || 0) > (best.finishedAt || 0)) best = o;
+    }
+    if (!best) return false;
+    const [vIt, aIt] = st.v ? [it, best] : [best, it];
+    const vFile = path.join(vIt.dir, vIt.filename), aFile = path.join(aIt.dir, aIt.filename);
+    const out = path.join(vIt.dir, vIt.filename.replace(/\.\w+$/, '') + '.mp4');
+    if (!(await this._mux(vFile, aFile, out))) return false;
+    if (path.resolve(out) !== path.resolve(vFile)) { try { fs.unlinkSync(vFile); } catch (e) { /* ignore */ } }
+    try { fs.unlinkSync(aFile); } catch (e) { /* ignore */ }
+    vIt.filename = path.basename(out); try { vIt.size = vIt.downloaded = fs.statSync(out).size; } catch (e) { /* ignore */ }
+    vIt.merged = true; this._emit(vIt);
+    this.items.delete(aIt.id); this.emit('removed', aIt.id); this.saveNow();
+    if (aIt === it) it.status = 'merged';
+    return true;
+  }
+  // আগের ডাউনলোডে আলাদা পড়ে থাকা ভিডিও-অডিও (অ্যাপ চালুর সময় একবার)
+  async mergeLeftovers() {
+    if (!this._ffmpegExe()) return 0; let n = 0;
+    for (const it of [...this.items.values()]) {
+      if (it.status !== 'done') continue;
+      try {
+        if (it.type === 'video') { if (await this._fixParts(it)) { n++; this._emit(it); } }
+        else if (this.items.has(it.id) && await this._pairPieces(it)) n++;
+      } catch (e) { /* ignore */ }
+    }
+    return n;
+  }
+
   _runVideo(it, c, retry = false) {
     return new Promise((resolve, reject) => {
       const tpl = 'download:SDM %(progress._percent_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s';
@@ -533,7 +622,7 @@ class DownloadManager extends EventEmitter {
       proc.stderr.on('data', (d) => { errTxt += d.toString('utf8'); errTxt = errTxt.slice(-600); });
       proc.on('close', (code) => {
         if (c.aborted) return resolve();
-        if (code === 0) { this.resolveFile(it, c.vid); return resolve(); }
+        if (code === 0) { return this._fixParts(it, c.vid).catch(() => {}).then(() => { this.resolveFile(it, c.vid); resolve(); }); }
         if (!retry && /youtu\.?be/.test(it.url)) return resolve(this._runVideo(it, c, true)); // অন্য ক্লায়েন্টে একবার আবার চেষ্টা
         const msg = (errTxt.split('\n').filter((l) => /ERROR/.test(l)).pop() || errTxt || 'ভিডিও ডাউনলোড ব্যর্থ').trim();
         reject(new Error(msg));
@@ -624,7 +713,7 @@ function startApi(manager, { port = 6800, onShow, onExtension, onBatch, onAsk } 
         try {
           const d = JSON.parse(body || '{}');
           // IDM-এর মতো: আগে "নতুন ডাউনলোড" জানালায় নাম/ফোল্ডার/কোয়ালিটি বাছাইয়ের সুযোগ
-          if (onAsk && d.url && onAsk({ url: String(d.url), filename: d.filename || '', video: !!d.video, referrer: d.referrer || '', cookie: d.cookie || '' })) {
+          if (onAsk && d.url && !d.pair && onAsk({ url: String(d.url), filename: d.filename || '', video: !!d.video, referrer: d.referrer || '', cookie: d.cookie || '' })) {
             new URL(d.url); return json(200, { ok: true, asked: true });
           }
           const item = await manager.add({ url: d.url, filename: d.filename, headers: {}, video: !!d.video, referrer: d.referrer, cookie: d.cookie });

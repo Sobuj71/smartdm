@@ -37,8 +37,9 @@
     panel.style.cssText = 'position:fixed;z-index:2147483647;width:320px;max-height:320px;overflow:auto;background:#fff;color:#1d2433;border-radius:12px;box-shadow:0 8px 28px #0006;font:13px "Segoe UI","Nirmala UI",sans-serif;padding:6px';
     const row = (txt, sub, fn) => { const d = document.createElement('div'); d.style.cssText = 'padding:8px 10px;border-radius:8px;cursor:pointer;display:flex;gap:8px;align-items:center'; d.onmouseenter = () => (d.style.background = '#eaf1ff'); d.onmouseleave = () => (d.style.background = ''); const a = document.createElement('span'); a.textContent = txt; a.style.cssText = 'flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap'; const b = document.createElement('span'); b.textContent = sub; b.style.cssText = 'color:#667;font-size:11px;flex:none'; d.append(a, b); d.onclick = () => { closePanel(); fn(); }; panel.appendChild(d); };
     const ICON = { video: '🎬', audio: '🎵', stream: '📡' };
-    list.slice(0, 10).forEach((m) => row(`${ICON[m.kind] || '🎬'} ${m.name}`, m.kind === 'stream' ? 'স্ট্রিম' : fmt(m.size),
-      () => ask(m.kind === 'stream' ? { type: 'video', url: m.url, referrer: location.href } : { type: 'file', url: m.url, filename: '', referrer: location.href }, done)));
+    const au = list.filter((x) => x.kind === 'audio').sort((a, b) => (b.size || 0) - (a.size || 0))[0];
+    list.slice(0, 10).forEach((m) => row(`${ICON[m.kind] || '🎬'} ${m.name}`, m.kind === 'stream' ? 'স্ট্রিম' : fmt(m.size) + (m.kind === 'video' && au ? ' • সাউন্ডসহ' : ''),
+      () => ask(m.kind === 'stream' ? { type: 'video', url: m.url, referrer: location.href } : m.kind === 'video' && au ? { type: 'pair', video: m.url, audio: au.url, referrer: location.href } : { type: 'file', url: m.url, filename: '', referrer: location.href }, done)));
     row('🌐 পুরো পেজ থেকে ভিডিও খুঁজুন (yt-dlp)', '', () => ask({ type: 'video', url: location.href, referrer: location.href }, done));
     (document.fullscreenElement || document.documentElement).appendChild(panel);
     place();
