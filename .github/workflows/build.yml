@@ -25,6 +25,19 @@ jobs:
           Copy-Item (Get-ChildItem ff -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName bin/ffmpeg.exe
           Get-ChildItem bin
       - run: npx electron-builder --win nsis --publish never
+      - name: exe-তে আইকন বসেছে কিনা যাচাই
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          New-Item -ItemType Directory -Force icon-check | Out-Null
+          foreach ($f in @('dist/win-unpacked/SmartDM.exe', 'dist/SmartDM-Setup.exe')) {
+            $ic = [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path $f))
+            $out = Join-Path 'icon-check' ((Split-Path $f -Leaf) + '.png')
+            $ic.ToBitmap().Save($out, [System.Drawing.Imaging.ImageFormat]::Png)
+            Write-Host "$f -> $out"
+          }
+      - uses: actions/upload-artifact@v4
+        with: { name: icon-check, path: icon-check }
       - uses: actions/upload-artifact@v4
         with: { name: SmartDM-Setup, path: dist/SmartDM-Setup.exe }
       - name: Release (শুধু tag push হলে)

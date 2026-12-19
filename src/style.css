@@ -160,3 +160,6 @@ body.addwin{background:var(--panel)}
 .hbtns .btn.icon{height:32px;width:32px}
 .selwrap select{max-width:170px}
 #titlebar .gstat{margin-left:auto}
+
+.brand .dm{color:#f5b800}
+body:not(.dark) .brand .dm{color:#d99a00}

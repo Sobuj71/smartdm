@@ -7,6 +7,10 @@ const { execFile, spawn } = require('child_process');
 const cfgExt = require('./config');
 
 let currentTheme = 'light';
+// Windows-এ .ico (১৬–২৫৬ পিক্সেল) দিলে টাস্কবার, ট্রে আর জানালায় ঠিক মাপের আইকন আসে
+const APP_PNG = path.join(__dirname, '..', 'build', 'icon.png');
+const APP_ICON = process.platform === 'win32' ? path.join(__dirname, '..', 'build', 'icon.ico') : APP_PNG;
+if (process.platform === 'win32') app.setAppUserModelId('com.mohammadia.smartdm');
 let win = null, tray = null, manager = null, quitting = false, lastClip = '', afterAll = 'none';
 const startHidden = process.argv.includes('--hidden');
 const lock = app.requestSingleInstanceLock();
@@ -25,7 +29,7 @@ function openPopup(id) {
   const PW = 820, PH = 660; // পর্দার মাঝখানে, IDM-এর মতো
   const w = new BrowserWindow({ width: PW, height: PH, x: Math.round(wa.x + (wa.width - PW) / 2), y: Math.round(wa.y + (wa.height - PH) / 2), resizable: false, maximizable: false, minimizable: true, alwaysOnTop: true,
     title: 'SmartDM ডাউনলোড', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(),
-    icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    icon: APP_ICON,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
   w.loadFile(path.join(__dirname, 'popup.html'), { query: { id } });
   popups.set(id, w); w.on('closed', () => popups.delete(id));
@@ -39,7 +43,7 @@ function openAddWindow(data) {
   const W = 640, H = 560;
   const w = new BrowserWindow({ width: W, height: H, x: Math.round(wa.x + (wa.width - W) / 2), y: Math.round(wa.y + (wa.height - H) / 2), resizable: false, maximizable: false, minimizable: false,
     alwaysOnTop: true, show: false, skipTaskbar: false, title: 'SmartDM — নতুন ডাউনলোড', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(),
-    icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    icon: APP_ICON,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
   w.loadFile(path.join(__dirname, 'add.html'));
   w.webContents.once('did-finish-load', () => { w.webContents.send('dm:prefill', data); w.show(); w.focus(); });
@@ -55,7 +59,7 @@ const CLIP_EXT = /\.(zip|rar|7z|tar|gz|bz2|xz|iso|exe|msi|apk|dmg|deb|pdf|docx?|
 function createWindow() {
   win = new BrowserWindow({ width: 1320, height: 800, minWidth: 980, minHeight: 600, title: 'SmartDM', autoHideMenuBar: true, show: !startHidden,
     titleBarStyle: 'hidden', titleBarOverlay: overlay(48),
-    icon: path.join(__dirname, '..', 'build', 'icon.png'),
+    icon: APP_ICON,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
   win.loadFile(path.join(__dirname, 'index.html'));
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); win.hide(); } });
@@ -183,7 +187,7 @@ app.whenReady().then(async () => {
   // সম্পন্ন হলে: নোটিফিকেশন + (চালু থাকলে) অ্যান্টিভাইরাস স্ক্যান
   const defender = () => [path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Windows Defender', 'MpCmdRun.exe')].find((p) => fs.existsSync(p));
   manager.on('completed', (v, file) => {
-    if (opt.notify && Notification.isSupported()) { const n = new Notification({ title: 'ডাউনলোড সম্পন্ন', body: v.filename || '', icon: path.join(__dirname, '..', 'build', 'icon.png') }); n.on('click', () => shell.showItemInFolder(file)); n.show(); }
+    if (opt.notify && Notification.isSupported()) { const n = new Notification({ title: 'ডাউনলোড সম্পন্ন', body: v.filename || '', icon: APP_ICON }); n.on('click', () => shell.showItemInFolder(file)); n.show(); }
     if (!opt.avScan || !fs.existsSync(file)) return;
     const it = manager.items.get(v.id); if (!it) return;
     const custom = opt.avPath && fs.existsSync(opt.avPath) ? opt.avPath : null;
@@ -216,7 +220,7 @@ app.whenReady().then(async () => {
   setTimeout(checkUpdate, 15000); setInterval(checkUpdate, 24 * 3600 * 1000).unref();
 
   createWindow();
-  tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'build', 'icon.png')).resize({ width: 16, height: 16 }));
+  tray = new Tray(process.platform === 'win32' ? nativeImage.createFromPath(APP_ICON) : nativeImage.createFromPath(APP_PNG).resize({ width: 16, height: 16 }));
   tray.setToolTip('SmartDM');
   tray.setContextMenu(Menu.buildFromTemplate([{ label: 'খুলুন', click: showWin }, { label: 'কিউ চালু করুন', click: () => manager.startQueue() }, { label: 'কিউ থামান', click: () => manager.stopQueue() }, { type: 'separator' }, { label: 'বন্ধ করুন', click: () => { quitting = true; app.quit(); } }]));
   tray.on('click', showWin);
