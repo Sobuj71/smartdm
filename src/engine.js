@@ -148,10 +148,28 @@ class DownloadManager extends EventEmitter {
   // yt-dlp-র সাধারণ আর্গুমেন্ট ও এনভায়রনমেন্ট: YouTube-এর জন্য JS runtime (Electron-কেই node হিসেবে ব্যবহার) + ffmpeg
   _ytBase() {
     const a = [];
-    const env = { ...process.env };
+    const env = { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' };
     if (this.settings.jsRuntime) { a.push('--js-runtimes', 'node:' + this.settings.jsRuntime, '--remote-components', 'ejs:github'); env.ELECTRON_RUN_AS_NODE = '1'; }
     if (this.settings.ffmpegPath) a.push('--ffmpeg-location', this.settings.ffmpegPath);
     return { args: a, env };
+  }
+
+  // ডিস্কে আসল ফাইলটা খুঁজে বের করা: yt-dlp-র দেওয়া পাথে বিশেষ অক্ষর (｜ ： ইত্যাদি) গোলমাল করলে [ভিডিও-আইডি] দিয়ে মিলিয়ে নেয়
+  resolveFile(it, vid) {
+    try {
+      const full = path.join(it.dir, it.filename || '');
+      if (!it.filename || !fs.existsSync(full)) {
+        const id = vid || (/\[([\w-]{6,})\]\.\w+$/.exec(it.filename || '') || [])[1];
+        if (id) {
+          const hit = fs.readdirSync(it.dir).filter((n) => n.includes('[' + id + ']') && !/\.(part|ytdl|temp)$/i.test(n) && !/\.f\d+\./.test(n))
+            .map((n) => ({ n, t: fs.statSync(path.join(it.dir, n)).mtimeMs })).sort((a, b) => b.t - a.t)[0];
+          if (hit) { it.filename = hit.n; this.saveNow(); }
+        }
+      }
+      const st = fs.statSync(path.join(it.dir, it.filename));
+      if (it.type === 'video') { it.size = st.size; it.downloaded = st.size; }
+      return path.join(it.dir, it.filename);
+    } catch (e) { return null; }
   }
 
   // কোয়ালিটি অনুযায়ী ফরম্যাট: ffmpeg থাকলে ভিডিও+অডিও মার্জ (mp4, সব প্লেয়ারে অডিওসহ চলে), না থাকলে অডিওসহ রেডিমেড ফরম্যাট
@@ -346,7 +364,7 @@ class DownloadManager extends EventEmitter {
     return new Promise((resolve, reject) => {
       const tpl = 'download:SDM %(progress._percent_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s';
       const args = ['--no-playlist', '--newline', '--no-colors', '--no-simulate', '-P', it.dir, '-o', '%(title).150B [%(id)s].%(ext)s',
-        '--progress-template', tpl, '--print', 'after_move:SDMFILE %(filepath)s', '--print', 'pre_process:SDMTITLE %(title)s', '--continue'];
+        '--progress-template', tpl, '--print', 'after_move:SDMFILE %(filepath)s', '--print', 'pre_process:SDMTITLE %(title)s', '--print', 'pre_process:SDMID %(id)s', '--continue'];
       const yb = this._ytBase(); args.push(...yb.args);
       const audioOnly = it.format && /^ba\b/.test(it.format);
       args.push('-f', it.format ? (audioOnly || /\/b$/.test(it.format) ? it.format : it.format + '/b') : this._ytFormat(0));
@@ -366,13 +384,14 @@ class DownloadManager extends EventEmitter {
           const num = (v) => (isNaN(parseFloat(v)) ? 0 : parseFloat(v));
           it.percent = num(pct); it.downloaded = num(dl); it.size = num(tb) || num(te) || it.size; it.speed = num(sp); c.bytesTick = 0;
         } else if (line.startsWith('SDMFILE ')) { const f = line.slice(8).trim(); it.filename = path.basename(f); it.dir = path.dirname(f); }
+        else if (line.startsWith('SDMID ')) { c.vid = line.slice(6).trim(); }
         else if (line.startsWith('SDMTITLE ')) { if (!it.filename) it.filename = line.slice(9).trim(); }
       };
       proc.stdout.on('data', (d) => { buf += d.toString('utf8'); const ls = buf.split(/\r?\n/); buf = ls.pop(); ls.forEach(onLine); });
       proc.stderr.on('data', (d) => { errTxt += d.toString('utf8'); errTxt = errTxt.slice(-600); });
       proc.on('close', (code) => {
         if (c.aborted) return resolve();
-        if (code === 0) return resolve();
+        if (code === 0) { this.resolveFile(it, c.vid); return resolve(); }
         if (!retry && /youtu\.?be/.test(it.url)) return resolve(this._runVideo(it, c, true)); // অন্য ক্লায়েন্টে একবার আবার চেষ্টা
         const msg = (errTxt.split('\n').filter((l) => /ERROR/.test(l)).pop() || errTxt || 'ভিডিও ডাউনলোড ব্যর্থ').trim();
         reject(new Error(msg));
