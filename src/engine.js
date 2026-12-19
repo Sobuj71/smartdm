@@ -109,12 +109,12 @@ class DownloadManager extends EventEmitter {
     const done = i.segments ? i.segments.reduce((s, g) => s + g.downloaded, 0) : i.downloaded || 0;
     return { id: i.id, url: i.url, filename: i.filename, dir: i.dir, size: i.size, type: i.type, status: i.status, error: i.error,
       downloaded: i.type === 'video' ? i.downloaded || 0 : done, percent: i.type === 'video' ? i.percent || 0 : (i.size > 0 ? Math.min(100, (done / i.size) * 100) : 0),
-      speed: i.speed || 0, scheduledAt: i.scheduledAt || null, createdAt: i.createdAt, resumable: i.resumable };
+      speed: i.speed || 0, eta: (i.speed > 0 && i.size > 0) ? Math.max(0, (i.size - (i.type === 'video' ? i.downloaded || 0 : done)) / i.speed) : 0, format: i.format || null, scheduledAt: i.scheduledAt || null, createdAt: i.createdAt, resumable: i.resumable };
   }
 
   _emit(i) { this.emit('update', this._view(i)); this._saveSoon(); }
 
-  async add({ url, filename, dir, headers = {}, video = false, scheduledAt = null, referrer, cookie }) {
+  async add({ url, filename, dir, headers = {}, video = false, scheduledAt = null, referrer, cookie, format }) {
     url = (url || '').trim();
     if (!url) throw new Error('লিংক দিন');
     new URL(url); // validate
@@ -123,13 +123,56 @@ class DownloadManager extends EventEmitter {
     if (referrer) h.Referer = referrer;
     if (cookie) h.Cookie = cookie;
     const it = { id, url, type: video ? 'video' : 'file', dir: dir || this.settings.defaultDir, headers: h, status: 'queued', createdAt: Date.now(),
-      filename: filename ? sanitize(filename) : '', size: 0, segments: null, speed: 0, scheduledAt: scheduledAt || null };
+      filename: filename ? sanitize(filename) : '', format: format || null, size: 0, segments: null, speed: 0, scheduledAt: scheduledAt || null };
     fs.mkdirSync(it.dir, { recursive: true });
     this.items.set(id, it);
     if (scheduledAt && scheduledAt > Date.now()) it.status = 'scheduled';
     this._emit(it);
     this._pump();
     return this._view(it);
+  }
+
+  async probeUrl(url, headers = {}) {
+    const p = await this._probe({ url, headers });
+    return { name: p.name, size: p.size, resumable: p.resumable };
+  }
+
+  redownload(id) {
+    const it = this.items.get(id); if (!it) return;
+    const c = this.ctl.get(id); if (c) this._abort(c);
+    if (it.filename && it.type !== 'video') for (const p of [path.join(it.dir, it.filename), path.join(it.dir, it.filename + '.sdm')]) { try { fs.unlinkSync(p); } catch (e) { /* ignore */ } }
+    it.segments = null; it.downloaded = 0; it.percent = 0; it.speed = 0; it.error = null; it.status = 'queued';
+    this._emit(it); this._pump();
+  }
+
+  // yt-dlp দিয়ে ভিডিওর তথ্য ও কোয়ালিটি তালিকা
+  videoInfo(url) {
+    return new Promise((resolve, reject) => {
+      let proc, out = '', err = '';
+      try { proc = spawn(this.settings.ytdlpPath, ['-J', '--no-playlist', '--no-warnings', url], { windowsHide: true }); } catch (e) { return reject(new Error('yt-dlp চালু করা যায়নি')); }
+      const timer = setTimeout(() => { try { proc.kill(); } catch (e) { /* ignore */ } reject(new Error('সময় শেষ, আবার চেষ্টা করুন')); }, 60000);
+      proc.on('error', () => { clearTimeout(timer); reject(new Error('yt-dlp পাওয়া যায়নি (bin ফোল্ডারে yt-dlp.exe দিন)')); });
+      proc.stdout.on('data', (d) => (out += d)); proc.stderr.on('data', (d) => (err += d));
+      proc.on('close', (code) => {
+        clearTimeout(timer);
+        if (code !== 0) return reject(new Error((err.split('\n').filter((l) => /ERROR/.test(l)).pop() || 'ভিডিওর তথ্য পাওয়া যায়নি').replace(/^ERROR:\s*/, '')));
+        try {
+          const j = JSON.parse(out); const hasFF = !!this.settings.ffmpegPath;
+          const byH = new Map();
+          for (const f of j.formats || []) {
+            if (!f.vcodec || f.vcodec === 'none' || !f.height) continue;
+            if (!hasFF && (!f.acodec || f.acodec === 'none')) continue;
+            const cur = byH.get(f.height);
+            if (!cur || (f.ext === 'mp4' && cur.ext !== 'mp4')) byH.set(f.height, { height: f.height, ext: f.ext });
+          }
+          const options = [...byH.values()].sort((a, b) => b.height - a.height).map((o) => ({ label: o.height + 'p', ext: (o.ext || 'mp4').toUpperCase(),
+            format: hasFF ? `bv*[height<=${o.height}]+ba/b[height<=${o.height}]` : `b[height<=${o.height}]` }));
+          options.push({ label: 'অডিও', ext: 'M4A', format: 'ba[ext=m4a]/ba/b' });
+          if (options.length === 1) options.unshift({ label: 'সেরা', ext: 'MP4', format: 'b' });
+          resolve({ title: j.title, thumbnail: j.thumbnail, duration: j.duration, uploader: j.uploader, options });
+        } catch (e) { reject(new Error('ভিডিওর তথ্য পড়া যায়নি')); }
+      });
+    });
   }
 
   _checkSchedule() {

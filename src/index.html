@@ -1,54 +1,52 @@
 <!doctype html>
 <html lang="bn"><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' https: data:">
 <title>SmartDM</title>
-<style>
-*{box-sizing:border-box}body{margin:0;font-family:"Segoe UI","Nirmala UI",sans-serif;background:#f4f6fa;color:#1d2433}
-header{display:flex;gap:8px;align-items:center;padding:10px 14px;background:#fff;border-bottom:1px solid #dde2ec}
-h1{font-size:18px;margin:0 12px 0 0;color:#1a56db}
-button{font:inherit;border:1px solid #c6cddb;background:#fff;border-radius:6px;padding:6px 12px;cursor:pointer}
-button:hover{background:#eef2ff}button.primary{background:#1a56db;color:#fff;border-color:#1a56db}button.primary:hover{background:#1747b5}
-button.sm{padding:3px 8px;font-size:12px}
-.tabs{display:flex;gap:4px;margin-left:auto}.tabs button.on{background:#1a56db;color:#fff;border-color:#1a56db}
-table{width:100%;border-collapse:collapse;background:#fff}th,td{padding:8px 10px;text-align:left;border-bottom:1px solid #eef0f5;font-size:13px}
-th{background:#f8f9fc;color:#566;position:sticky;top:0}
-.name{max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}.url{color:#7a8396;font-size:11px;max-width:320px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.bar{height:8px;background:#e5e9f2;border-radius:4px;overflow:hidden;min-width:120px}.bar i{display:block;height:100%;background:#1a56db}
-.st-done .bar i{background:#16a34a}.st-error .bar i{background:#dc2626}.st-paused .bar i{background:#f59e0b}
-.badge{font-size:12px}.err{color:#dc2626;font-size:11px}
-#wrap{height:calc(100vh - 54px);overflow:auto}.empty{padding:60px;text-align:center;color:#7a8396}
-dialog{border:none;border-radius:10px;padding:20px;width:480px;box-shadow:0 10px 40px #0004}dialog::backdrop{background:#0006}
-label{display:block;margin:10px 0 4px;font-size:13px;color:#445}input[type=text],input[type=url],input[type=number],input[type=datetime-local]{width:100%;padding:7px 9px;border:1px solid #c6cddb;border-radius:6px;font:inherit}
-.row{display:flex;gap:8px;align-items:center}.row input{flex:1}.actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px}
-.hint{font-size:12px;color:#7a8396;margin-top:4px}
-</style></head><body>
-<header>
-  <h1>SmartDM</h1>
-  <button class="primary" id="btnAdd">＋ নতুন ডাউনলোড</button>
-  <button id="btnSet">⚙ সেটিংস</button>
-  <div class="tabs" id="tabs">
-    <button data-f="all" class="on">সব</button><button data-f="active">চলছে</button><button data-f="done">শেষ</button><button data-f="other">বিরতি/ত্রুটি</button>
+<link rel="stylesheet" href="style.css">
+</head><body>
+<div id="app">
+  <div class="topbar">
+    <div class="brand"><span class="logo">⬇</span> SmartDM</div>
+    <div class="search"><input id="q" placeholder="টাস্ক খুঁজুন…"><span>🔍</span></div>
+    <button class="btn green" id="btnAdd">＋ নতুন টাস্ক</button>
+    <button class="ibtn" id="btnResumeAll" title="সব চালু">▶</button>
+    <button class="ibtn" id="btnPauseAll" title="সব বিরতি">⏸</button>
+    <div class="grow"></div>
+    <button class="ibtn" id="btnSet" title="সেটিংস">⚙</button>
   </div>
-</header>
-<div id="wrap"><table><thead><tr><th>ফাইল</th><th style="width:180px">অগ্রগতি</th><th>সাইজ</th><th>গতি</th><th>অবস্থা</th><th style="width:170px">অ্যাকশন</th></tr></thead><tbody id="rows"></tbody></table><div id="empty" class="empty" hidden>কোনো ডাউনলোড নেই। “নতুন ডাউনলোড” চাপুন বা Chrome এক্সটেনশন ব্যবহার করুন।</div></div>
+  <div class="body">
+    <nav id="side"></nav>
+    <main id="list"></main>
+  </div>
+</div>
 
-<dialog id="dlgAdd"><h3 style="margin:0 0 4px">নতুন ডাউনলোড</h3>
-  <label>লিংক (URL)</label><input type="url" id="url" placeholder="https://...">
-  <label><input type="checkbox" id="isVideo"> এটি ভিডিও পেজের লিংক (YouTube, Facebook ইত্যাদি)</label>
-  <label>ফাইলের নাম (ঐচ্ছিক)</label><input type="text" id="fname">
-  <label>সেভ ফোল্ডার</label><div class="row"><input type="text" id="dir" readonly><button id="pick">বদলান</button></div>
-  <label><input type="checkbox" id="useSched"> শিডিউল করুন</label>
-  <input type="datetime-local" id="when" disabled>
+<div id="ctx" class="ctx" hidden></div>
+
+<dialog id="dlgAdd" class="glass">
+  <div class="dhead">নতুন ডাউনলোড টাস্ক</div>
+  <div class="frow"><div class="ico c-other big" id="addIco"><span>?</span></div>
+    <input id="fname" class="in" placeholder="ফাইলের নাম (লিংক দিলে নিজে আসবে)"><span id="fsize" class="size"></span></div>
+  <div class="frow"><span class="lbl">লিংক</span><input id="url" class="in" placeholder="https://..."><label class="chk"><input type="checkbox" id="isVideo"> ভিডিও</label></div>
+  <div id="vbox" hidden>
+    <div class="vhead"><img id="vthumb" alt=""><div><div id="vtitle" class="vtitle"></div><div id="vmeta" class="muted"></div></div></div>
+    <div class="muted" style="margin:8px 0 4px">কোয়ালিটি বেছে নিন</div>
+    <div id="vchips" class="chips"></div>
+  </div>
+  <div class="frow"><span class="lbl">সেভ করুন</span><input id="dir" class="in" readonly><button class="btn ghost" id="pick">বদলান</button></div>
+  <div class="frow" id="schedRow" hidden><span class="lbl">সময়</span><input type="datetime-local" id="when" class="in"></div>
   <div class="err" id="addErr"></div>
-  <div class="actions"><button id="cancelAdd">বাতিল</button><button class="primary" id="doAdd">ডাউনলোড শুরু</button></div>
+  <div class="dfoot"><button class="btn ghost" id="btnLater">পরে ডাউনলোড</button><div class="grow"></div><button class="btn ghost" id="cancelAdd">বাতিল ✕</button><button class="btn green" id="doAdd">ডাউনলোড ⬇</button></div>
 </dialog>
 
-<dialog id="dlgSet"><h3 style="margin:0 0 4px">সেটিংস</h3>
-  <label>ডিফল্ট ফোল্ডার</label><div class="row"><input type="text" id="sDir" readonly><button id="sPick">বদলান</button></div>
-  <label>একসাথে সর্বোচ্চ ডাউনলোড</label><input type="number" id="sMax" min="1" max="10">
-  <label>প্রতি ফাইলে সেগমেন্ট (গতির জন্য)</label><input type="number" id="sSeg" min="1" max="16">
-  <label>স্পিড লিমিট (KB/s, 0 = সীমাহীন)</label><input type="number" id="sLim" min="0">
-  <div class="hint" id="ytHint"></div>
-  <div class="actions"><button id="cancelSet">বন্ধ</button><button class="primary" id="saveSet">সেভ</button></div>
+<dialog id="dlgSet" class="glass">
+  <div class="dhead">সেটিংস</div>
+  <div class="frow"><span class="lbl">ডিফল্ট ফোল্ডার</span><input id="sDir" class="in" readonly><button class="btn ghost" id="sPick">বদলান</button></div>
+  <div class="frow"><span class="lbl">একসাথে ডাউনলোড</span><input id="sMax" type="number" min="1" max="10" class="in"></div>
+  <div class="frow"><span class="lbl">সেগমেন্ট সংখ্যা</span><input id="sSeg" type="number" min="1" max="16" class="in"></div>
+  <div class="frow"><span class="lbl">স্পিড লিমিট (KB/s)</span><input id="sLim" type="number" min="0" class="in"></div>
+  <div class="muted" id="ytHint"></div>
+  <div class="dfoot"><div class="grow"></div><button class="btn ghost" id="cancelSet">বন্ধ</button><button class="btn green" id="saveSet">সেভ</button></div>
 </dialog>
+
+<dialog id="dlgProp" class="glass"><div class="dhead">প্রপার্টিজ</div><pre id="propTxt"></pre><div class="dfoot"><div class="grow"></div><button class="btn green" id="closeProp">ঠিক আছে</button></div></dialog>
 <script src="renderer.js"></script></body></html>

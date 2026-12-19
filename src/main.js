@@ -1,5 +1,5 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, clipboard } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const { DownloadManager, startApi } = require('./engine');
@@ -16,7 +16,7 @@ function binPath(name) {
 function showWin() { if (!win) createWindow(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 
 function createWindow() {
-  win = new BrowserWindow({ width: 1100, height: 680, minWidth: 820, minHeight: 480, title: 'SmartDM', autoHideMenuBar: true,
+  win = new BrowserWindow({ width: 1180, height: 720, minWidth: 900, minHeight: 540, title: 'SmartDM', autoHideMenuBar: true,
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
   win.loadFile(path.join(__dirname, 'index.html'));
@@ -33,7 +33,7 @@ app.whenReady().then(async () => {
   try { cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8')); } catch (e) { /* defaults */ }
   const defaultDir = cfg.defaultDir || path.join(app.getPath('downloads'), 'SmartDM');
   manager = new DownloadManager({ dataDir, defaultDir, maxActive: cfg.maxActive || 3, maxSegments: cfg.maxSegments || 8, speedLimit: cfg.speedLimit || 0,
-    ytdlpPath: binPath('yt-dlp.exe') || binPath('yt-dlp') || 'yt-dlp', ffmpegPath: binPath('ffmpeg.exe') ? path.dirname(binPath('ffmpeg.exe')) : null });
+    ytdlpPath: process.env.SMARTDM_YTDLP || binPath('yt-dlp.exe') || binPath('yt-dlp') || 'yt-dlp', ffmpegPath: binPath('ffmpeg.exe') ? path.dirname(binPath('ffmpeg.exe')) : null });
   const saveCfg = () => fs.writeFileSync(cfgFile, JSON.stringify({ defaultDir: manager.settings.defaultDir, maxActive: manager.settings.maxActive, maxSegments: manager.settings.maxSegments, speedLimit: manager.settings.speedLimit }));
 
   manager.on('update', (v) => win && !win.isDestroyed() && win.webContents.send('dm:update', v));
@@ -41,6 +41,10 @@ app.whenReady().then(async () => {
 
   ipcMain.handle('dm:list', () => manager.list());
   ipcMain.handle('dm:add', (e, o) => manager.add(o).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
+  ipcMain.handle('dm:probe', (e, url) => manager.probeUrl(url).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
+  ipcMain.handle('dm:videoInfo', (e, url) => manager.videoInfo(url).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
+  ipcMain.handle('dm:redownload', (e, id) => manager.redownload(id));
+  ipcMain.handle('dm:copy', (e, t) => clipboard.writeText(String(t || '')));
   ipcMain.handle('dm:pause', (e, id) => manager.pause(id));
   ipcMain.handle('dm:resume', (e, id) => manager.resume(id));
   ipcMain.handle('dm:remove', (e, id, del) => manager.remove(id, del));

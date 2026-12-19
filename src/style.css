@@ -1,0 +1,66 @@
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{font-family:"Segoe UI","Nirmala UI",system-ui,sans-serif;color:#1f2a3c;font-size:13px;
+ background:linear-gradient(135deg,#7b7cf0 0%,#4f9cf5 30%,#5fd3a8 65%,#62e0e6 100%);overflow:hidden}
+#app{position:absolute;inset:18px;border-radius:20px;background:rgba(255,255,255,.55);backdrop-filter:blur(24px);
+ box-shadow:0 18px 50px rgba(20,40,90,.28);display:flex;flex-direction:column;overflow:hidden;border:1px solid rgba(255,255,255,.7)}
+.topbar{display:flex;align-items:center;gap:10px;padding:14px 18px}
+.brand{font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px;margin-right:6px}
+.logo{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:8px;background:linear-gradient(135deg,#2f6fe4,#3cc48f);color:#fff;font-size:14px}
+.search{position:relative;width:210px}.search input{width:100%;padding:8px 30px 8px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.8);background:rgba(255,255,255,.6);font:inherit;outline:none}
+.search span{position:absolute;right:10px;top:7px;opacity:.5;font-size:12px}
+.grow{flex:1}
+.btn{font:inherit;border:0;border-radius:10px;padding:8px 16px;cursor:pointer;font-weight:600}
+.btn.green{background:linear-gradient(135deg,#3cc48f,#34b97f);color:#fff;box-shadow:0 4px 12px rgba(52,185,127,.4)}
+.btn.green:hover{filter:brightness(1.07)}
+.btn.ghost{background:rgba(255,255,255,.7);color:#4a5568;border:1px solid rgba(160,174,192,.35)}.btn.ghost:hover{background:#fff}
+.ibtn{width:32px;height:32px;border:0;border-radius:9px;background:rgba(255,255,255,.55);cursor:pointer;font-size:13px;color:#4a5568}.ibtn:hover{background:#fff}
+.body{display:flex;flex:1;min-height:0;padding:0 18px 18px;gap:14px}
+nav{width:200px;flex:none;overflow:auto}
+.sec{font-size:11px;color:#6b7a90;margin:14px 8px 6px;letter-spacing:.3px}
+.nav{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:12px;cursor:pointer;color:#34445c;margin-bottom:3px;border:1.5px solid transparent}
+.nav:hover{background:rgba(255,255,255,.5)}
+.nav.on{background:rgba(255,255,255,.75);border-color:#3cc48f;color:#16794f;font-weight:600}
+.nav .n{margin-left:auto;font-size:11px;background:rgba(60,196,143,.18);color:#16794f;padding:1px 7px;border-radius:10px}
+.nav .n.z{opacity:.35}
+main{flex:1;overflow:auto;padding-right:4px}
+.empty{text-align:center;color:#6b7a90;padding:70px 20px;line-height:1.8}
+.card{display:flex;align-items:center;gap:14px;padding:12px 14px;margin-bottom:10px;border-radius:14px;background:rgba(255,255,255,.62);border:1.5px solid rgba(255,255,255,.8);cursor:default;user-select:none}
+.card.sel{border-color:#4a90f5;background:rgba(255,255,255,.85)}
+.mid{flex:1;min-width:0}
+.top{display:flex;justify-content:space-between;gap:10px;margin-bottom:6px}
+.nm{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pct{font-weight:600;color:#34445c}
+.bar{height:5px;background:rgba(120,135,160,.25);border-radius:3px;overflow:hidden}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,#3cc48f,#34b97f);border-radius:3px;transition:width .3s}
+.st-paused .bar i,.st-scheduled .bar i{background:#9aa5b5}.st-error .bar i{background:#e5484d}
+.meta{display:flex;gap:18px;margin-top:6px;font-size:11px;color:#6b7a90}
+.meta .spd{margin-left:auto;color:#2f80ed;font-weight:600}.meta .bad{color:#e5484d;margin-left:auto}.meta .ok{color:#16a06a;margin-left:auto;font-weight:600}
+.btns{display:flex;gap:6px}
+.btns button{width:28px;height:28px;border:0;background:transparent;border-radius:8px;cursor:pointer;color:#4a5568;font-size:13px}.btns button:hover{background:rgba(120,135,160,.2)}
+.ico{position:relative;width:44px;height:44px;border-radius:11px;flex:none;display:grid;place-items:center;color:#fff;font-size:20px}
+.ico.big{width:40px;height:40px}
+.ico span{position:absolute;right:-5px;bottom:-5px;background:#37404f;color:#fff;font-size:8.5px;font-weight:700;padding:1px 4px;border-radius:4px;letter-spacing:.3px}
+.c-video{background:linear-gradient(135deg,#7aa7ff,#4b7be8)}.c-program{background:linear-gradient(135deg,#b58cf0,#8b5cd6)}
+.c-music{background:linear-gradient(135deg,#ff8aa0,#f0526e)}.c-compressed{background:linear-gradient(135deg,#ffd36b,#f0a928)}
+.c-document{background:linear-gradient(135deg,#ffab6b,#ef7c33)}.c-image{background:linear-gradient(135deg,#5fd9c8,#2bb5a3)}.c-other{background:linear-gradient(135deg,#a3b1c6,#7d8ca3)}
+.ctx{position:fixed;z-index:50;min-width:190px;background:rgba(255,255,255,.96);border-radius:12px;box-shadow:0 10px 30px rgba(20,40,90,.3);padding:6px;backdrop-filter:blur(12px)}
+.ctx div{padding:8px 12px;border-radius:8px;cursor:pointer}.ctx div:hover{background:#eaf3ff}.ctx div.dis{opacity:.35;pointer-events:none}.ctx hr{border:0;border-top:1px solid #e3e8f0;margin:4px 6px}
+dialog.glass{border:1px solid rgba(255,255,255,.8);border-radius:18px;padding:20px;width:560px;max-width:92vw;background:rgba(255,255,255,.88);backdrop-filter:blur(24px);box-shadow:0 20px 60px rgba(20,40,90,.35);color:#1f2a3c}
+dialog::backdrop{background:rgba(20,35,70,.35)}
+.dhead{font-size:15px;font-weight:700;margin-bottom:14px}
+.frow{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.lbl{width:104px;flex:none;color:#6b7a90;font-size:12px}
+.in{flex:1;min-width:0;padding:9px 12px;border:1px solid rgba(160,174,192,.45);border-radius:10px;background:rgba(255,255,255,.8);font:inherit;outline:none}
+.in:focus{border-color:#3cc48f}
+.size{font-weight:600;color:#34445c;white-space:nowrap}.muted{color:#6b7a90;font-size:12px}.chk{display:flex;gap:5px;align-items:center;white-space:nowrap;font-size:12px}
+.vhead{display:flex;gap:12px;align-items:center;margin-bottom:6px}.vhead img{width:120px;height:68px;object-fit:cover;border-radius:10px;background:#cdd5e2}
+.vtitle{font-weight:600}
+.chips{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-height:150px;overflow:auto}
+.chip{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:rgba(255,255,255,.75);border:1.5px solid transparent;cursor:pointer;font-weight:600}
+.chip b{background:#8a93a3;color:#fff;font-size:10px;padding:2px 6px;border-radius:5px}.chip.on{border-color:#3cc48f;background:#fff}
+.err{color:#e5484d;font-size:12px;min-height:16px}
+.dfoot{display:flex;gap:10px;align-items:center;margin-top:10px}
+pre{background:rgba(255,255,255,.6);padding:12px;border-radius:10px;white-space:pre-wrap;word-break:break-all;font:12px/1.7 "Segoe UI","Nirmala UI",monospace;margin:0}
+::-webkit-scrollbar{width:8px}::-webkit-scrollbar-thumb{background:rgba(100,120,150,.35);border-radius:4px}
+[hidden]{display:none!important}
