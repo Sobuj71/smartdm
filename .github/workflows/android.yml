@@ -27,14 +27,28 @@ jobs:
           KS_B64: ${{ secrets.SMARTDM_KEYSTORE_B64 }}
           KS_PASS: ${{ secrets.SMARTDM_KEYSTORE_PASSWORD }}
         run: |
-          if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/smartdm.jks"
-            echo "SMARTDM_KEYSTORE=$RUNNER_TEMP/smartdm.jks" >> $GITHUB_ENV
-            echo "SMARTDM_KEYSTORE_PASSWORD=$KS_PASS" >> $GITHUB_ENV
-            echo "::notice::Signing with the release key from secrets"
-          else
+          if [ -z "$KS_B64" ]; then
             echo "::warning::SMARTDM_KEYSTORE_B64 secret is not set; the APK is signed with a temporary debug key, so a later build will not install over it"
+            exit 0
           fi
+          KS="$RUNNER_TEMP/smartdm-signing.ks"
+          echo "$KS_B64" | tr -d ' \r\n' | base64 -d > "$KS" || { echo "::error::SMARTDM_KEYSTORE_B64 is not valid base64 text"; exit 1; }
+          TYPE=""; ALIAS=""
+          for t in PKCS12 JKS; do
+            if OUT=$(keytool -list -v -keystore "$KS" -storetype $t -storepass "$KS_PASS" 2>/dev/null); then
+              TYPE=$t
+              ALIAS=$(echo "$OUT" | awk -F': ' '/^Alias name:/{a=$2} /^Entry type: PrivateKeyEntry/{print a; exit}')
+              break
+            fi
+          done
+          if [ -z "$ALIAS" ]; then echo "::error::The keystore could not be opened with SMARTDM_KEYSTORE_PASSWORD"; exit 1; fi
+          {
+            echo "SMARTDM_KEYSTORE=$KS"
+            echo "SMARTDM_STORE_TYPE=$TYPE"
+            echo "SMARTDM_KEY_ALIAS=$ALIAS"
+            echo "SMARTDM_KEYSTORE_PASSWORD=$KS_PASS"
+          } >> $GITHUB_ENV
+          echo "::notice::Signing with the permanent SmartDM key ($TYPE)"
       - name: APK বানানো
         working-directory: android
         run: ./gradlew --no-daemon assembleRelease assembleDebug

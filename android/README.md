@@ -18,6 +18,8 @@ GitHub Actions (`.github/workflows/android.yml`) প্রতিবার `andro
 নিজের কম্পিউটারে: `cd android && ./gradlew assembleRelease` (Android SDK লাগবে)।
 
 ### সাইনিং key
-`SMARTDM_KEYSTORE_B64` (keystore ফাইলের base64) আর `SMARTDM_KEYSTORE_PASSWORD` নামে দুটো repository secret
-থাকলে Release APK সেই স্থায়ী key দিয়ে সাইন হয় (alias `smartdm`)। না থাকলে অস্থায়ী debug key দিয়ে সাইন হয়,
-তখন পরের বিল্ড আগেরটার ওপর আপডেট হিসেবে বসবে না।
+Windows-এ `android/signing/SmartDM-key-setup.bat`-এ দুবার ক্লিক করলে একটা স্থায়ী key বানায়
+(Documents\SmartDM-signing-key ফোল্ডারে) আর GitHub-এর দুটো secret বসাতে সাহায্য করে:
+`SMARTDM_KEYSTORE_B64` (key ফাইলের base64) আর `SMARTDM_KEYSTORE_PASSWORD`। বিল্ড নিজেই key-এর ধরন (PKCS12/JKS)
+আর alias খুঁজে নেয়। secret না থাকলে অস্থায়ী debug key দিয়ে সাইন হয়, তখন পরের বিল্ড আগেরটার ওপর আপডেট হিসেবে বসবে না।
+key-এর ফোল্ডারটা Google Drive বা USB-তে রেখে দিন; কাউকে পাঠাবেন না।
