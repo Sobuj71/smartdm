@@ -46,3 +46,9 @@ details{max-width:720px;margin:0 auto 10px;background:rgba(255,255,255,.6);backd
 .gpic svg{display:block;width:100%;height:auto;border-radius:10px}
 .gtxt b{font-size:18px}.gtxt p{margin:6px 0 0;line-height:1.7}.gtxt code{background:#fff;padding:1px 6px;border-radius:5px}
 @media(max-width:700px){.guide li{grid-template-columns:1fr}}
+
+.btn.dark{background:#11161f;color:#f5b800;box-shadow:0 4px 14px rgba(0,0,0,.3)}.btn.dark:hover{filter:brightness(1.15)}.btn.off{opacity:.65;cursor:default}
+.phones{display:flex;gap:22px;justify-content:center;flex-wrap:wrap;margin:10px 0 26px}.phones figure{margin:0;text-align:center}
+.phones img{display:block;width:min(260px,42vw);height:auto;border-radius:26px;border:6px solid #0c111a;box-shadow:0 22px 50px rgba(10,20,50,.4)}
+.phones figcaption{margin-top:8px;font-weight:600;color:#fff}
+.small.c a{color:#fff;font-weight:600}

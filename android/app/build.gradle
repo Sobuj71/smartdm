@@ -4,6 +4,7 @@ plugins { id 'com.android.application' }
 def vCode = (System.getenv('SMARTDM_VERSION_CODE') ?: '1').toInteger()
 def vName = System.getenv('SMARTDM_VERSION_NAME') ?: '1.0.0'
 def ks = System.getenv('SMARTDM_KEYSTORE')
+def hasKs = ks != null && new File(ks).exists()
 
 android {
     namespace 'com.mohammadia.smartdm'
@@ -19,7 +20,7 @@ android {
 
     signingConfigs {
         release {
-            if (ks && file(ks).exists()) {
+            if (hasKs) {
                 storeFile file(ks)
                 storePassword System.getenv('SMARTDM_KEYSTORE_PASSWORD')
                 keyAlias System.getenv('SMARTDM_KEY_ALIAS') ?: 'smartdm'
@@ -31,7 +32,7 @@ android {
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig (ks && file(ks).exists()) ? signingConfigs.release : signingConfigs.debug
+            signingConfig = hasKs ? signingConfigs.release : signingConfigs.debug
         }
     }
 

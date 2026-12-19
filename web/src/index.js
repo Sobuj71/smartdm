@@ -67,9 +67,39 @@ async function proxy(req, target, nameOverride) {
   return new Response(up.body, { status: up.status, headers: out });
 }
 
+// Android APK: GitHub Release-এর ফাইল নিজের সাইটের ঠিকানা দিয়ে দেওয়া হয়, যাতে ফোনে GitHub লিংক না খুললেও নামে
+export const APK = {
+  '/api/android': { file: 'SmartDM-Android.apk' },
+  '/api/android32': { file: 'SmartDM-Android-32bit.apk' },
+};
+export const RELEASE_BASE = 'https://github.com/Sobuj71/smartdm/releases/latest/download/';
+
+async function android(req, u) {
+  const a = APK[u.pathname];
+  const target = new URL(RELEASE_BASE + a.file);
+  if (u.searchParams.has('check')) {
+    try {
+      const r = await fetch(target.href, { method: 'HEAD', headers: { 'User-Agent': UA }, redirect: 'follow' });
+      return json({ ok: r.ok, size: +r.headers.get('content-length') || 0 });
+    } catch (e) { return json({ ok: false, size: 0 }); }
+  }
+  const res = await proxy(req, target, a.file);
+  if (res.status === 404) {
+    await res.body?.cancel();
+    return new Response(null, { status: 302, headers: { Location: '/#android', 'Cache-Control': 'no-store' } });
+  }
+  const h = new Headers(res.headers);
+  h.set('Content-Type', 'application/vnd.android.package-archive');
+  return new Response(res.body, { status: res.status, headers: h });
+}
+
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
+    if (APK[u.pathname]) {
+      if (!['GET', 'HEAD'].includes(req.method)) return json({ error: 'method' }, 405);
+      try { return await android(req, u); } catch (e) { return json({ error: 'সংযোগ ব্যর্থ: ' + (e.message || e) }, 502); }
+    }
     if (u.pathname === '/api/probe' || u.pathname === '/api/dl') {
       if (!['GET', 'HEAD'].includes(req.method)) return json({ error: 'method' }, 405);
       if (crossSite(req)) return json({ error: 'অন্য সাইট থেকে ব্যবহার করা যাবে না' }, 403);

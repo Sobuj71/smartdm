@@ -2,16 +2,16 @@
 <html lang="bn"><head>
 <link rel="icon" type="image/svg+xml" href="logo.svg"><link rel="icon" href="favicon.ico" sizes="any"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SmartDM — দ্রুত ডাউনলোড ম্যানেজার</title>
-<meta name="description" content="SmartDM: মাল্টি-কানেকশনে দ্রুত ডাউনলোড, Pause/Resume, ভিডিও ডাউনলোড, ব্রাউজার ইন্টিগ্রেশন। Windows-এর জন্য।">
+<meta name="description" content="SmartDM: মাল্টি-কানেকশনে দ্রুত ডাউনলোড, Pause/Resume, ভিডিও ডাউনলোড, ব্রাউজার ইন্টিগ্রেশন। Windows আর Android-এর জন্য।">
 <link rel="stylesheet" href="style.css"></head><body>
 <header class="nav"><div class="brand"><img class="logo" src="logo.svg" alt=""> Smart<b style="color:#f5b800">DM</b></div>
-  <nav class="links"><a href="#features">ফিচার</a><a href="#browser">ব্রাউজার</a><a href="#online">অনলাইন</a><a href="#faq">প্রশ্নোত্তর</a><a class="pill" href="#" data-installer>ডাউনলোড</a></nav></header>
+  <nav class="links"><a href="#features">ফিচার</a><a href="#android">Android</a><a href="#browser">ব্রাউজার</a><a href="#online">অনলাইন</a><a href="#faq">প্রশ্নোত্তর</a><a class="pill" href="#" data-installer>ডাউনলোড</a></nav></header>
 
 <section class="hero">
   <h1>ডাউনলোড হোক<br>সহজে ও দ্রুত</h1>
   <p class="sub">একটি ফাইল ৮ ভাগে ভেঙে একসাথে নামায়। থামান, আবার চালু করুন। ব্রাউজারের ডাউনলোড নিজে থেকেই ধরে নেয়।</p>
-  <div class="cta"><a class="btn green big" href="#" data-installer>⬇ Windows-এর জন্য ডাউনলোড</a><a class="btn ghost big" href="#online">ইনস্টল ছাড়া অনলাইনে নামান</a></div>
-  <div class="small">Windows 10 / 11 (64-bit) • ইনস্টলার SmartDM-Setup.exe</div>
+  <div class="cta"><a class="btn green big" href="#" data-installer>⬇ Windows-এর জন্য ডাউনলোড</a><a class="btn dark big" href="#android">📱 Android APK ডাউনলোড</a><a class="btn ghost big" href="#online">ইনস্টল ছাড়া অনলাইনে নামান</a></div>
+  <div class="small">Windows 10 / 11 (64-bit) • Android 7.0 বা নতুন</div>
   <div class="shot"><img src="img/app-main.jpg" alt="SmartDM অ্যাপের স্ক্রিন" width="1100"></div>
 </section>
 
@@ -25,6 +25,26 @@
     <div class="f"><b>🚦 স্পিড লিমিট</b><span>ইন্টারনেটের গতি সীমা দিয়ে অন্য কাজের জন্য রাখুন।</span></div>
   </div>
   <div class="shot small"><img src="img/app-add.jpg" alt="নতুন টাস্ক" width="900" loading="lazy"></div>
+</section>
+
+<section class="sec" id="android"><h2>Android ফোনের জন্য SmartDM</h2>
+  <p class="muted">ফোনেও একই রকম দ্রুত ডাউনলোড। Facebook, Instagram, TikTok বা YouTube-এ ভিডিওর Share চেপে SmartDM বাছলেই নামা শুরু।</p>
+  <div class="phones"><figure><img src="img/android-dark.png" alt="SmartDM Android ডার্ক মোড" loading="lazy"><figcaption>ডার্ক মোড</figcaption></figure><figure><img src="img/android-light.png" alt="SmartDM Android লাইট মোড" loading="lazy"><figcaption>লাইট মোড</figcaption></figure></div>
+  <div class="grid">
+    <div class="f"><b>🎬 Facebook, Instagram, TikTok</b><span>পাবলিক ভিডিও মান বেছে নামান, শুধু অডিওও নেওয়া যায়।</span></div>
+    <div class="f"><b>⚡ ১৬ কানেকশন পর্যন্ত</b><span>প্রতিটা কানেকশনের স্পিড আর অগ্রগতি আলাদা দেখা যায়।</span></div>
+    <div class="f"><b>⏯ থামান, আবার চালান</b><span>নেট চলে গেলে বা ফোন বন্ধ হলেও যেখানে থেমেছিল সেখান থেকে চলে।</span></div>
+    <div class="f"><b>🌓 ডার্ক ও লাইট মোড</b><span>বাংলা আর English দুই ভাষাতেই।</span></div>
+  </div>
+  <div class="cta"><a class="btn green big" id="apkBtn" href="/api/android">📱 Android APK ডাউনলোড</a></div>
+  <div class="small c" id="apkInfo">বেশিরভাগ ফোনের জন্য (৬৪-বিট)। পুরনো ফোন হলে <a href="/api/android32" id="apk32">৩২-বিট APK</a> নিন।</div>
+  <ol class="steps big">
+    <li>ওপরের বোতাম চেপে <b>SmartDM-Android.apk</b> নামান।</li>
+    <li>নামা শেষ হলে নোটিফিকেশন বা Download ফোল্ডার থেকে ফাইলটা চাপুন।</li>
+    <li>ফোন “Install unknown apps” অনুমতি চাইলে <b>Settings</b> চেপে যে ব্রাউজার দিয়ে নামালেন (যেমন Chrome) তার জন্য <b>Allow from this source</b> চালু করুন, তারপর ফিরে আসুন।</li>
+    <li><b>Install</b> চাপুন। Play Protect সতর্ক করলে “More details → Install anyway” চাপুন।</li>
+    <li>অ্যাপ খুলে নোটিফিকেশনের অনুমতি দিন, যাতে ডাউনলোড চলার খবর দেখা যায়।</li>
+  </ol>
 </section>
 
 <section class="sec" id="browser"><h2>ব্রাউজারে SmartDM যুক্ত করুন</h2>
@@ -61,9 +81,13 @@
   <details><summary>Windows “SmartScreen” সতর্কতা দিলে?</summary><p>ইনস্টলারে এখনো ডিজিটাল সিগনেচার নেই, তাই প্রথমবার সতর্কতা আসতে পারে। “More info → Run anyway” চাপুন।</p></details>
   <details><summary>অনলাইন ভার্সনে YouTube ভিডিও নামে না কেন?</summary><p>ভিডিও সাইট থেকে নামাতে বিশেষ টুল লাগে, যা শুধু Windows অ্যাপে আছে।</p></details>
   <details><summary>আমার ফাইল কি সার্ভারে জমা থাকে?</summary><p>না। অনলাইন ভার্সনে ফাইল শুধু স্ট্রিম হয়ে আপনার কম্পিউটারে সেভ হয়।</p></details>
-  <details><summary>ফোনে চলে?</summary><p>অ্যাপ এখন Windows-এর জন্য। অনলাইন ভার্সন ফোনে সাধারণ ডাউনলোড হিসেবে চলে।</p></details>
+  <details><summary>ফোনে চলে?</summary><p>হ্যাঁ। Android 7.0 বা নতুন ফোনের জন্য আলাদা অ্যাপ আছে, ওপরের “Android APK ডাউনলোড” বোতাম দেখুন।</p></details>
+  <details><summary>Android অ্যাপে কোন ভিডিও নামে না?</summary><p>প্রাইভেট পোস্ট, শুধু বন্ধুদের জন্য রাখা ভিডিও, বা লগইন ছাড়া দেখা যায় না এমন ভিডিও নামে না। পাবলিক ভিডিওই নামানো যায়।</p></details>
 </section>
 <footer>© SmartDM — শুধু আপনার নিজের বা অনুমোদিত ফাইল ডাউনলোড করুন।</footer>
 <script src="site-config.js"></script><script src="dl.js"></script><script src="app.js"></script><script src="extguide.js"></script><script src="guide.js"></script>
-<script>document.querySelectorAll('[data-installer]').forEach(function(a){a.href=SMARTDM.installer});if(SMARTDM.chromeStore){var b=document.getElementById('storeBtn');b.href=SMARTDM.chromeStore;b.hidden=false}</script>
+<script>document.querySelectorAll('[data-installer]').forEach(function(a){a.href=SMARTDM.installer});if(SMARTDM.chromeStore){var b=document.getElementById('storeBtn');b.href=SMARTDM.chromeStore;b.hidden=false}
+document.querySelectorAll('a[href="#android"].btn').forEach(function(a){if(/Android/i.test(navigator.userAgent))a.href=SMARTDM.android});
+var ab=document.getElementById('apkBtn');ab.href=SMARTDM.android;document.getElementById('apk32').href=SMARTDM.android32;
+fetch(SMARTDM.android+'?check=1').then(function(r){return r.json()}).then(function(j){if(j.ok){if(j.size)ab.textContent='📱 Android APK ডাউনলোড ('+Math.round(j.size/1048576)+' MB)'}else{ab.textContent='Android অ্যাপ শীঘ্রই আসছে';ab.removeAttribute('href');ab.classList.add('off');document.getElementById('apkInfo').textContent='নতুন ভার্সন প্রকাশ হলেই এখান থেকে নামানো যাবে।'}}).catch(function(){});</script>
 </body></html>
