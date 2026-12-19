@@ -110,10 +110,26 @@
   <div class="dfoot"><div class="grow"></div><button class="btn ghost" id="cancelSet">বন্ধ</button><button class="btn green" id="saveSet">সেভ</button></div>
 </dialog>
 
-<dialog id="dlgExt" class="glass"><div class="dhead">ব্রাউজারে SmartDM চালু করুন</div>
-  <ol class="steps"><li>খুলে যাওয়া <b>chrome://extensions</b> পেজে আগের <b>SmartDM Integration</b> থাকলে তার <b>Remove</b> চাপুন।</li><li>ডান-উপরে <b>Developer mode</b> চালু করুন।</li><li><b>Load unpacked</b> চাপুন।</li><li>ফোল্ডার বাছাইয়ে নিচের পাথ পেস্ট করুন (কপি করা আছে) → <b>Select Folder</b>।</li><li>খোলা YouTube বা অন্য পেজগুলো একবার রিফ্রেশ করুন।</li></ol>
-  <pre id="extPath"></pre><div class="muted">একবার করলেই হবে। চালু হলে এই বার্তা নিজে সরে যাবে।</div>
-  <div class="dfoot"><button class="btn ghost" id="copyPath">পাথ কপি</button><div class="grow"></div><button class="btn green" id="closeExt">ঠিক আছে</button></div></dialog>
+<dialog id="dlgExt" class="glass wide wiz"><div class="dhead">ব্রাউজারে SmartDM যুক্ত করুন</div>
+  <div class="wz-sub">মাত্র ৪টা ছোট ধাপ, একবারই করতে হবে। প্রতিটা ধাপের পাশের বোতাম চাপুন আর ছবির হলুদ দাগ দেওয়া জায়গাটা খুঁজুন।</div>
+  <div class="wz-tabs"><button class="wz-tab on" data-b="chrome">Google Chrome</button><button class="wz-tab" data-b="edge">Microsoft Edge</button></div>
+  <div class="wz-body">
+    <ol class="wz-steps" id="wzSteps">
+      <li data-s="0" id="wzOld" hidden><b class="wz-n">!</b><div><b>আগের SmartDM থাকলে সরান</b><p>এক্সটেনশন পাতায় পুরনো "SmartDM Integration"-এর <b>Remove</b> চাপুন, তারপর নিচের ধাপগুলো করুন।</p></div></li>
+      <li data-s="1"><b class="wz-n">1</b><div><b>এক্সটেনশন পাতা খুলুন</b><p>বোতাম চাপলে ব্রাউজারে এক্সটেনশন পাতা খুলবে। না খুললে ঠিকানার ঘরে <code id="wzUrl">chrome://extensions</code> লিখে Enter চাপুন (ঠিকানাটা কপি করা আছে, Ctrl+V দিলেই হবে)।</p>
+        <div class="wz-act"><button class="btn primary sm" id="wzOpen">এক্সটেনশন পাতা খুলুন</button></div></div></li>
+      <li data-s="2"><b class="wz-n">2</b><div><b>Developer mode চালু করুন</b><p id="wzDevTxt">পাতার ডান-উপরে <b>Developer mode</b> সুইচটা চালু করুন।</p>
+        <div class="wz-act"><button class="btn sm" data-done="2">করেছি ✓</button></div></div></li>
+      <li data-s="3"><b class="wz-n">3</b><div><b>Load unpacked চাপুন</b><p>সুইচ চালু করলে উপরে <b>Load unpacked</b> বোতাম আসবে, সেটা চাপুন। একটা ফোল্ডার বাছাইয়ের জানালা খুলবে।</p>
+        <div class="wz-act"><button class="btn sm" data-done="3">করেছি ✓</button></div></div></li>
+      <li data-s="4"><b class="wz-n">4</b><div><b>SmartDM-এর ফোল্ডার বাছুন</b><p>ফোল্ডার বাছাইয়ের জানালার উপরের ঠিকানার ঘরে ক্লিক করে <b>Ctrl+V</b> চাপুন, তারপর <b>Select Folder</b> চাপুন। ফোল্ডারের ঠিকানা কপি করা আছে:</p>
+        <pre id="extPath"></pre>
+        <div class="wz-act"><button class="btn sm" id="copyPath">ঠিকানা আবার কপি</button><button class="btn sm" id="wzFolder">ফোল্ডারটা দেখুন</button></div></div></li>
+    </ol>
+    <div class="wz-pic"><div id="wzPic"></div><div class="wz-cap" id="wzCap">ধাপ ১</div><div class="wz-nav"><button class="btn sm" id="wzPrev">‹ আগের ধাপ</button><button class="btn sm" id="wzNext">পরের ধাপ ›</button></div></div>
+  </div>
+  <div class="wz-live" id="wzLive"><i class="spin"></i><span id="wzLiveTxt">এক্সটেনশন চালু হওয়ার অপেক্ষায়… হয়ে গেলে এখানে নিজে থেকে সবুজ হয়ে যাবে।</span></div>
+  <div class="dfoot"><span class="muted" id="wzHelp">কোনো ধাপে আটকে গেলে ছবির সাথে মিলিয়ে দেখুন।</span><div class="grow"></div><button class="btn" id="closeExt">পরে করব</button></div></dialog>
 <dialog id="dlgBatch" class="glass wide"><div class="dhead">ব্যাচ ডাউনলোড</div>
   <div id="bInput"><div class="muted">প্রতি লাইনে একটা লিংক দিন। ক্রমিক ফাইলের জন্য [01-20] বা [a-z] লিখুন, যেমন: https://site.com/photo[001-050].jpg</div>
     <textarea id="bText" class="in ta" rows="5" placeholder="https://..."></textarea><div class="dfoot"><div class="grow"></div><button class="btn ghost" id="bMake">তালিকা বানান</button></div></div>
@@ -147,4 +163,5 @@
   <div class="dfoot"><div class="grow"></div><button class="btn" id="limCancel">বাতিল</button><button class="btn primary" id="limOk">ঠিক আছে</button></div></dialog>
 <div id="dropHint" class="drop" hidden>এখানে লিংক ছেড়ে দিন</div>
 <dialog id="dlgProp" class="glass"><div class="dhead">প্রপার্টিজ</div><pre id="propTxt"></pre><div class="dfoot"><div class="grow"></div><button class="btn green" id="closeProp">ঠিক আছে</button></div></dialog>
+<script src="extguide.js"></script>
 <script src="renderer.js"></script></body></html>

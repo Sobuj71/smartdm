@@ -152,3 +152,11 @@ body.t-brutal .dot{order:0}
 body.t-brutal #cSize2{display:none}
 body.t-brutal.addwin{background:var(--panel)}
 body.t-brutal .brand .dm{color:#1a3cff}
+body.t-brutal .wz-steps li,body.t-brutal .wz-pic,body.t-brutal .wz-tab{border:2px solid #111;border-radius:3px}
+body.t-brutal .wz-steps li.on{box-shadow:4px 4px 0 #111;background:#fff}
+body.t-brutal .wz-tab.on{background:var(--lime);color:#111}
+body.t-brutal .wz-n{border:2px solid #111;border-radius:0}
+body.t-brutal .wz-steps li.on .wz-n{background:#1a3cff}
+body.t-brutal .wz-live{border:2px dashed #111;border-radius:0}body.t-brutal .wz-live.ok{border:2px solid #111;background:var(--lime)}
+body.t-mac .wz-steps li,body.t-mac .wz-pic{background:rgba(255,255,255,.6);border-radius:12px}
+body.t-mac .wz-tab{border-radius:16px}

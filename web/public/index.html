@@ -27,14 +27,17 @@
   <div class="shot small"><img src="img/app-add.jpg" alt="নতুন টাস্ক" width="900" loading="lazy"></div>
 </section>
 
-<section class="sec" id="browser"><h2>ব্রাউজারে চালু করুন — আলাদা এক্সটেনশন খুঁজতে হবে না</h2>
-  <ol class="steps big">
-    <li><b>SmartDM ইনস্টল করুন</b> এবং অ্যাপটি খুলুন।</li>
-    <li>উপরের হলুদ ব্যানারে <b>“এখনই চালু করুন”</b> চাপুন (বা সেটিংস → ব্রাউজারে এক্সটেনশন চালু করুন)।</li>
-    <li>ব্রাউজারে যে পেজ খুলবে সেখানে <b>চালু/Add</b> চাপুন। এরপর থেকে সব ডাউনলোড SmartDM-এ আসবে।</li>
+<section class="sec" id="browser"><h2>ব্রাউজারে SmartDM যুক্ত করুন</h2>
+  <p class="muted">SmartDM ইনস্টল করে প্রথমবার খুললে অ্যাপ নিজেই এই ধাপগুলো ছবিসহ দেখাবে, প্রতিটা ধাপে একটা বোতাম থাকবে, আর কাজ হয়ে গেলে নিজে থেকে সবুজ হয়ে যাবে। একবারই করতে হয়, ২ মিনিটের কাজ।</p>
+  <div class="gtabs"><button class="gtab on" data-gb="chrome">Google Chrome</button><button class="gtab" data-gb="edge">Microsoft Edge</button></div>
+  <ol class="guide">
+    <li><div class="gpic" data-step="1"></div><div class="gtxt"><b>১. এক্সটেনশন পাতা খুলুন</b><p>অ্যাপের "এক্সটেনশন পাতা খুলুন" বোতাম চাপুন। অথবা ব্রাউজারের ঠিকানার ঘরে <code class="gurl">chrome://extensions</code> লিখে Enter চাপুন।</p></div></li>
+    <li><div class="gpic" data-step="2"></div><div class="gtxt"><b>২. Developer mode চালু করুন</b><p class="gdev">পাতার ডান-উপরে Developer mode সুইচটা চালু করুন।</p></div></li>
+    <li><div class="gpic" data-step="3"></div><div class="gtxt"><b>৩. Load unpacked চাপুন</b><p>সুইচ চালু করলে উপরে Load unpacked বোতাম আসবে, সেটা চাপুন।</p></div></li>
+    <li><div class="gpic" data-step="4"></div><div class="gtxt"><b>৪. SmartDM-এর ফোল্ডার বাছুন</b><p>অ্যাপ ফোল্ডারের ঠিকানা আগেই কপি করে রাখে। ফোল্ডার বাছাইয়ের জানালার উপরের ঠিকানার ঘরে Ctrl+V চাপুন, তারপর Select Folder চাপুন।</p></div></li>
+    <li><div class="gpic" data-step="5"></div><div class="gtxt"><b>হয়ে গেছে</b><p>এক্সটেনশন তালিকায় SmartDM Integration দেখা যাবে আর অ্যাপে সবুজ "হয়ে গেছে" লেখা আসবে। এখন থেকে ডাউনলোড আর ভিডিওর বাটন SmartDM-এ আসবে।</p></div></li>
   </ol>
-  <div class="cta"><a class="btn green" id="storeBtn" href="#" target="_blank" rel="noopener" hidden>Chrome-এ যোগ করুন</a><a class="btn ghost" href="downloads/SmartDM-Chrome-Extension.zip" download>এক্সটেনশন ZIP (ম্যানুয়াল)</a></div>
-  <p class="muted">ভিডিও পেজে ভাসমান “SmartDM দিয়ে নামান” বাটনও আসবে।</p>
+  <div class="cta"><a class="btn green" id="storeBtn" href="#" target="_blank" rel="noopener" hidden>Chrome-এ যোগ করুন</a><a class="btn ghost" href="downloads/SmartDM-Chrome-Extension.zip" download>এক্সটেনশন ZIP (অ্যাপ ছাড়া আলাদা দরকার হলে)</a></div>
 </section>
 
 <section class="sec" id="online"><h2>ইনস্টল ছাড়া অনলাইনে ডাউনলোড</h2>
@@ -61,6 +64,6 @@
   <details><summary>ফোনে চলে?</summary><p>অ্যাপ এখন Windows-এর জন্য। অনলাইন ভার্সন ফোনে সাধারণ ডাউনলোড হিসেবে চলে।</p></details>
 </section>
 <footer>© SmartDM — শুধু আপনার নিজের বা অনুমোদিত ফাইল ডাউনলোড করুন।</footer>
-<script src="site-config.js"></script><script src="dl.js"></script><script src="app.js"></script>
+<script src="site-config.js"></script><script src="dl.js"></script><script src="app.js"></script><script src="extguide.js"></script><script src="guide.js"></script>
 <script>document.querySelectorAll('[data-installer]').forEach(function(a){a.href=SMARTDM.installer});if(SMARTDM.chromeStore){var b=document.getElementById('storeBtn');b.href=SMARTDM.chromeStore;b.hidden=false}</script>
 </body></html>

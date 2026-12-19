@@ -215,12 +215,56 @@ async function refreshExt() {
   if (st.outdated) { $('#bannerTxt').textContent = `ব্রাউজারে SmartDM এক্সটেনশনের পুরনো ভার্সন (${st.version || '১.০'}) চলছে, তাই ভিডিওর বাটন ঠিকমতো কাজ করবে না। নতুনটা ${st.bundled}।`; $('#btnEnable').textContent = 'ঠিক করুন'; }
   else { $('#bannerTxt').textContent = '🌐 ব্রাউজার ইন্টিগ্রেশন চালু নেই — চালু করলে Chrome/Edge-এর ডাউনলোড নিজে থেকে SmartDM-এ আসবে।'; $('#btnEnable').textContent = 'এখনই চালু করুন'; }
   $('#banner').hidden = (st.seen && !st.outdated) || dismissed;
+  if (!st.seen && !localStorage.getItem('wizShown') && !refreshExt.first) { refreshExt.first = true; setTimeout(() => { if (!document.querySelector('dialog[open]')) openWizard(); }, 1500); }
+  refreshExt.first = true;
   setTimeout(refreshExt, st.seen && !st.outdated ? 60000 : 4000);
 }
-async function enableBrowser() { const r = await dm.enableBrowser(); if (r.mode === 'manual') { $('#extPath').textContent = r.path; $('#dlgExt').showModal(); } }
+// ধাপে ধাপে সাহায্য: ব্রাউজারে এক্সটেনশন বসানো
+const WZ_TITLE = { 1: 'এক্সটেনশন পাতা খুলুন', 2: 'Developer mode চালু করুন', 3: 'Load unpacked চাপুন', 4: 'SmartDM-এর ফোল্ডার বাছুন', 5: 'হয়ে গেছে' };
+const BN_NUM = ['০', '১', '২', '৩', '৪', '৫'];
+const wz = { b: 'chrome', step: 1, done: new Set(), ok: false, timer: null };
+function wzSet(n) {
+  wz.step = Math.max(1, Math.min(wz.ok ? 5 : 4, n));
+  document.querySelectorAll('#wzSteps li[data-s]').forEach((li) => { const k = +li.dataset.s; li.classList.toggle('on', k === wz.step); li.classList.toggle('done', wz.ok || wz.done.has(k)); });
+  document.querySelectorAll('.wz-tab').forEach((t) => t.classList.toggle('on', t.dataset.b === wz.b));
+  $('#wzUrl').textContent = wz.b === 'edge' ? 'edge://extensions' : 'chrome://extensions';
+  $('#wzDevTxt').innerHTML = wz.b === 'edge' ? 'পাতার বাঁ পাশে, একেবারে নিচে <b>Developer mode</b> সুইচটা চালু করুন।' : 'পাতার ডান-উপরে <b>Developer mode</b> সুইচটা চালু করুন।';
+  $('#wzPic').innerHTML = ExtGuide.mock(wz.b, wz.step);
+  $('#wzCap').textContent = `ধাপ ${BN_NUM[Math.min(wz.step, 4)]}: ${WZ_TITLE[wz.step]}`;
+  if (wz.step === 5) $('#wzCap').textContent = 'SmartDM Integration চালু হয়েছে';
+  $('#wzPrev').disabled = wz.step <= 1; $('#wzNext').disabled = wz.step >= (wz.ok ? 5 : 4);
+  if (wz.step === 4) dm.copy($('#extPath').textContent);
+}
+function wzSuccess() {
+  wz.ok = true; [1, 2, 3, 4].forEach((k) => wz.done.add(k)); wzSet(5);
+  $('#wzLive').classList.add('ok'); $('#wzLiveTxt').textContent = 'হয়ে গেছে! ব্রাউজারের সাথে SmartDM যুক্ত হয়েছে। এখন থেকে Chrome/Edge-এর ডাউনলোড আর ভিডিওর বাটন SmartDM-এ আসবে।';
+  $('#closeExt').textContent = 'শেষ'; $('#closeExt').classList.add('primary'); $('#banner').hidden = true;
+}
+async function wzPoll() {
+  clearTimeout(wz.timer); if (!$('#dlgExt').open || wz.ok) return;
+  const st = await dm.extStatus(); if (st.seen && !st.outdated) return wzSuccess();
+  wz.timer = setTimeout(wzPoll, 1500);
+}
+async function openWizard() {
+  const st = await dm.extStatus();
+  if (st.hasStoreId) { await dm.enableBrowser(); return; }
+  const r = await dm.extPrepare(); $('#extPath').textContent = r.path;
+  wz.b = !r.chrome && r.edge ? 'edge' : 'chrome'; wz.done = new Set(); wz.ok = false;
+  $('#wzOld').hidden = !st.outdated; $('#wzLive').classList.remove('ok'); $('#closeExt').textContent = 'পরে করব'; $('#closeExt').classList.remove('primary');
+  $('#wzLiveTxt').textContent = 'এক্সটেনশন চালু হওয়ার অপেক্ষায়… হয়ে গেলে এখানে নিজে থেকে সবুজ হয়ে যাবে।';
+  wzSet(1); if (!$('#dlgExt').open) $('#dlgExt').showModal(); localStorage.setItem('wizShown', '1');
+  if (st.seen && !st.outdated) wzSuccess(); else wzPoll();
+}
+document.querySelectorAll('.wz-tab').forEach((t) => (t.onclick = () => { wz.b = t.dataset.b; wzSet(wz.step); }));
+document.querySelectorAll('#wzSteps li[data-s]').forEach((li) => li.addEventListener('click', (e) => { if (e.target.closest('button')) return; if (+li.dataset.s > 0) wzSet(+li.dataset.s); }));
+document.querySelectorAll('[data-done]').forEach((x) => (x.onclick = () => { const k = +x.dataset.done; wz.done.add(k); wzSet(k + 1); }));
+$('#wzOpen').onclick = async () => { await dm.extOpenPage(wz.b); wz.done.add(1); wzSet(2); };
+$('#wzFolder').onclick = () => dm.extOpenFolder();
+$('#wzPrev').onclick = () => wzSet(wz.step - 1); $('#wzNext').onclick = () => wzSet(wz.step + 1);
+const enableBrowser = openWizard;
 $('#btnEnable').onclick = enableBrowser; $('#sEnable').onclick = () => { $('#dlgSet').close(); enableBrowser(); };
 $('#btnBannerX').onclick = () => { sessionStorage.setItem('bannerX', '1'); $('#banner').hidden = true; };
-$('#closeExt').onclick = () => $('#dlgExt').close(); $('#copyPath').onclick = () => dm.copy($('#extPath').textContent);
+$('#closeExt').onclick = () => { clearTimeout(wz.timer); $('#dlgExt').close(); }; $('#copyPath').onclick = () => dm.copy($('#extPath').textContent);
 refreshExt();
 
 

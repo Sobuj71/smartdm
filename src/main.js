@@ -142,6 +142,23 @@ app.whenReady().then(async () => {
   // আগে "Load unpacked" করা ফোল্ডারটা প্রতিবার চালুর সময় নতুন ফাইল দিয়ে হালনাগাদ, যাতে Chrome-এ শুধু Reload চাপলেই হয়
   try { const src = extDir(), dest = path.join(dataDir, 'browser-extension'); if (src && fs.existsSync(path.join(dest, 'manifest.json'))) fs.cpSync(src, dest, { recursive: true, force: true }); } catch (e) { /* ignore */ }
   ipcMain.handle('dm:freeSpace', async (e, dir) => { try { fs.mkdirSync(dir, { recursive: true }); const st = await fs.promises.statfs(dir); return st.bavail * st.bsize; } catch (err) { return 0; } });
+  // ধাপে ধাপে সাহায্যের জানালার জন্য
+  const extDest = () => path.join(dataDir, 'browser-extension');
+  const prepExt = () => { const src = extDir(), dest = extDest(); if (src) { fs.rmSync(dest, { recursive: true, force: true }); fs.cpSync(src, dest, { recursive: true }); } return dest; };
+  const browserExe = (b) => { const e = process.env; const c = b === 'edge'
+      ? [path.join(e['ProgramFiles(x86)'] || '', 'Microsoft', 'Edge', 'Application', 'msedge.exe'), path.join(e.ProgramFiles || '', 'Microsoft', 'Edge', 'Application', 'msedge.exe')]
+      : [path.join(e.ProgramFiles || '', 'Google', 'Chrome', 'Application', 'chrome.exe'), path.join(e['ProgramFiles(x86)'] || '', 'Google', 'Chrome', 'Application', 'chrome.exe'), path.join(e.LOCALAPPDATA || '', 'Google', 'Chrome', 'Application', 'chrome.exe')];
+    return c.find((p) => { try { return p && fs.existsSync(p); } catch (err) { return false; } }) || null; };
+  ipcMain.handle('dm:extPrepare', () => { const dest = prepExt(); return { path: dest, chrome: !!browserExe('chrome'), edge: !!browserExe('edge') }; });
+  ipcMain.handle('dm:extOpenPage', (e, b) => {
+    const url = b === 'edge' ? 'edge://extensions' : 'chrome://extensions'; clipboard.writeText(url);
+    if (process.platform !== 'win32') return { ok: false, url };
+    const exe = browserExe(b);
+    if (exe) spawn(exe, [url], { detached: true, stdio: 'ignore' }).unref();
+    else spawn('cmd', ['/c', 'start', '', b === 'edge' ? 'msedge' : 'chrome', url], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    return { ok: true, url };
+  });
+  ipcMain.handle('dm:extOpenFolder', () => { const dest = fs.existsSync(path.join(extDest(), 'manifest.json')) ? extDest() : prepExt(); shell.openPath(dest); return dest; });
   ipcMain.handle('dm:enableBrowser', async () => {
     if (cfgExt.chromeId || cfgExt.edgeId) {
       // এক ক্লিকে চালু: রেজিস্ট্রিতে external extension যোগ + স্টোর পেজ খোলা
