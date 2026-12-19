@@ -17,7 +17,7 @@ jobs:
       - name: yt-dlp ডাউনলোড
         shell: bash
         run: mkdir -p bin && curl -L -o bin/yt-dlp.exe https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe
-      - run: npx electron-builder --win nsis
+      - run: npx electron-builder --win nsis --publish never
       - uses: actions/upload-artifact@v4
         with: { name: SmartDM-Setup, path: dist/SmartDM-Setup.exe }
       - name: Release (শুধু tag push হলে)
