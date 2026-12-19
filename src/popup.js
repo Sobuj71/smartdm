@@ -16,6 +16,9 @@ function render(v) {
   const active = v.status === 'downloading';
   $('sp').textContent = active && v.speed ? fmt(v.speed) + '/s' : '';
   $('eta').textContent = active && v.eta ? 'বাকি ' + hms(v.eta) : '';
+  const sg = $('segs');
+  if (v.segs && v.segs.length > 1 && v.status !== 'done') { sg.hidden = false; sg.innerHTML = v.segs.map(([a, w, d]) => `<i class="${d >= 1 ? 'd' : ''}" style="left:${(a * 100).toFixed(2)}%;width:${(w * d * 100).toFixed(2)}%"></i>`).join(''); } else sg.hidden = true;
+  if (active && v.conns > 1) $('sp').textContent += ` • ${v.conns} কানেকশন`;
   const msg = $('msg'); msg.className = 'msg';
   const done = v.status === 'completed' || v.status === 'done';
   if (done) { msg.textContent = 'সম্পন্ন ✓ — ' + (v.dir || ''); msg.classList.add('ok'); $('ttl').textContent = 'SmartDM — ডাউনলোড সম্পন্ন'; }
@@ -37,3 +40,5 @@ $('auto').onchange = () => { if (!$('auto').checked) closing = false; };
 dm.onUpdate((v) => { if (v.id === id) render(v); });
 dm.onRemoved((rid) => { if (rid === id) window.close(); });
 dm.list().then((l) => { const v = l.find((x) => x.id === id); if (v) render(v); });
+
+dm.settings().then((s) => document.body.classList.toggle('dark', !!(s.opt && s.opt.theme === 'dark')));

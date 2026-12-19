@@ -16,3 +16,9 @@ body{font-family:"Segoe UI","Nirmala UI",system-ui,sans-serif;font-size:13px;col
 .b{font:inherit;border:1px solid rgba(160,174,192,.4);background:rgba(255,255,255,.8);border-radius:9px;padding:6px 12px;cursor:pointer}.b:hover{background:#fff}
 .b.green{background:linear-gradient(135deg,#3cc48f,#34b97f);color:#fff;border:0;font-weight:600}
 [hidden]{display:none!important}
+
+.segs{position:relative;height:10px;border-radius:5px;background:rgba(255,255,255,.8);border:1px solid rgba(160,174,192,.35);overflow:hidden}
+.segs i{position:absolute;top:0;bottom:0;background:#2f80ed;opacity:.85}.segs i.d{background:#3cc48f}
+body.dark{color:#e3e8f2;background:linear-gradient(135deg,#1d1f3a 0%,#132a46 40%,#123a35 75%,#10343a 100%)}
+body.dark #tb{background:#161b26;color:#e3e8f2}body.dark .wrap{background:rgba(22,27,38,.85);border-color:rgba(255,255,255,.08)}
+body.dark .stats,body.dark .chk{color:#c9d2e2}body.dark .stats b{color:#fff}body.dark .b{background:rgba(40,48,64,.85);color:#e3e8f2}

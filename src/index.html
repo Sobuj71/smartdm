@@ -13,10 +13,16 @@
     <button class="btn green" id="btnAdd">＋ নতুন টাস্ক</button>
     <button class="ibtn" id="btnResumeAll" title="সব চালু">▶</button>
     <button class="ibtn" id="btnPauseAll" title="সব বিরতি">⏸</button>
+    <button class="btn ghost sm" id="btnBatch" title="অনেক লিংক একসাথে / [1-20] প্যাটার্ন">⧉ ব্যাচ</button>
+    <button class="btn ghost sm" id="btnSched" title="কিউ ও শিডিউলার">🕒 শিডিউলার</button>
+    <button class="ibtn" id="btnQStart" title="কিউ চালু">▶Q</button>
+    <button class="ibtn" id="btnQStop" title="কিউ থামান">⏹Q</button>
     <div class="grow"></div>
+    <select id="afterAll" class="in mini" title="সব ডাউনলোড শেষ হলে"><option value="none">শেষ হলে: কিছু না</option><option value="exit">শেষ হলে: অ্যাপ বন্ধ</option><option value="sleep">শেষ হলে: স্লিপ</option><option value="shutdown">শেষ হলে: কম্পিউটার বন্ধ</option></select>
     <button class="ibtn" id="btnSet" title="সেটিংস">⚙</button>
   </div>
   <div id="banner" class="banner" hidden><span>🌐 ব্রাউজার ইন্টিগ্রেশন চালু নেই — চালু করলে Chrome/Edge-এর ডাউনলোড নিজে থেকে SmartDM-এ আসবে।</span><button class="btn green sm" id="btnEnable">এখনই চালু করুন</button><button class="x" id="btnBannerX" title="বন্ধ">✕</button></div>
+  <div id="upd" class="banner info" hidden><span id="updTxt"></span><button class="btn green sm" id="btnUpd">নামান</button><button class="x" id="btnUpdX" title="বন্ধ">✕</button></div>
   <div class="body">
     <nav id="side"></nav>
     <main id="list"></main>
@@ -30,6 +36,9 @@
   <div class="frow"><div class="ico c-other big" id="addIco"><span>?</span></div>
     <input id="fname" class="in" placeholder="ফাইলের নাম (লিংক দিলে নিজে আসবে)"><span id="fsize" class="size"></span></div>
   <div class="frow"><span class="lbl">লিংক</span><input id="url" class="in" placeholder="https://..."><label class="chk"><input type="checkbox" id="isVideo"> ভিডিও</label></div>
+  <div class="warn" id="dupWarn" hidden>⚠ এই লিংক আগে থেকেই তালিকায় আছে। তবুও নামাতে পারেন।</div>
+  <div class="frow"><span class="lbl"></span><label class="chk"><input type="checkbox" id="useAuth"> সাইটে লগইন লাগে (ইউজার/পাসওয়ার্ড)</label></div>
+  <div class="frow" id="authRow" hidden><span class="lbl">লগইন</span><input id="aUser" class="in" placeholder="ইউজার নাম" autocomplete="off"><input id="aPass" class="in" type="password" placeholder="পাসওয়ার্ড" autocomplete="off"></div>
   <div id="vbox" hidden>
     <div class="vhead"><img id="vthumb" alt=""><div><div id="vtitle" class="vtitle"></div><div id="vmeta" class="muted"></div></div></div>
     <div class="muted" style="margin:8px 0 4px">কোয়ালিটি বেছে নিন</div>
@@ -39,7 +48,10 @@
     <div class="col"><span class="lbl2">ক্যাটাগরি</span><select id="cat" class="in"><option value="video">🎬 ভিডিও</option><option value="music">🎵 মিউজিক</option><option value="document">📄 ডকুমেন্ট</option><option value="program">⚙ প্রোগ্রাম</option><option value="compressed">🗜 কমপ্রেসড</option><option value="image">🖼 ছবি</option><option value="other">📁 সাধারণ</option></select></div>
     <div class="col grow"><span class="lbl2">সেভ করুন <span id="free" class="free"></span></span><div class="row"><input id="dir" class="in" readonly><button class="btn ghost" id="pick">বদলান</button></div></div>
   </div>
-  <div class="frow" id="schedRow" hidden><span class="lbl">সময়</span><input type="datetime-local" id="when" class="in"></div>
+  <div id="schedRow" hidden>
+    <div class="frow"><span class="lbl">কিউ</span><label class="chk"><input type="checkbox" id="toQueue" checked> কিউতে রাখুন (শিডিউলারের সময়ে বা "কিউ চালু" চাপলে শুরু)</label></div>
+    <div class="frow"><span class="lbl">নির্দিষ্ট সময়</span><input type="datetime-local" id="when" class="in"></div>
+  </div>
   <div class="err" id="addErr"></div>
   <div class="dfoot"><button class="btn ghost" id="btnLater">পরে ডাউনলোড</button><div class="grow"></div><button class="btn ghost" id="cancelAdd">বাতিল ✕</button><button class="btn green" id="doAdd">ডাউনলোড ⬇</button></div>
 </dialog>
@@ -50,6 +62,13 @@
   <div class="frow"><span class="lbl">একসাথে ডাউনলোড</span><input id="sMax" type="number" min="1" max="10" class="in"></div>
   <div class="frow"><span class="lbl">সেগমেন্ট সংখ্যা</span><input id="sSeg" type="number" min="1" max="16" class="in"></div>
   <div class="frow"><span class="lbl">স্পিড লিমিট (KB/s)</span><input id="sLim" type="number" min="0" class="in"></div>
+  <div class="frow"><span class="lbl">থিম</span><select id="sTheme" class="in"><option value="light">আলো (লাইট)</option><option value="dark">অন্ধকার (ডার্ক)</option></select></div>
+  <div class="frow"><span class="lbl">ক্লিপবোর্ড</span><label class="chk"><input type="checkbox" id="sClip"> ডাউনলোড লিংক কপি করলে নিজে ধরবে</label></div>
+  <div class="frow"><span class="lbl">নোটিফিকেশন</span><label class="chk"><input type="checkbox" id="sNotify"> ডাউনলোড শেষ হলে জানাবে</label></div>
+  <div class="frow"><span class="lbl">অ্যান্টিভাইরাস</span><label class="chk"><input type="checkbox" id="sAv"> শেষ হলে ফাইল স্ক্যান (Windows Defender)</label></div>
+  <div class="frow"><span class="lbl">অন্য স্ক্যানার</span><input id="sAvPath" class="in" placeholder="খালি রাখলে Windows Defender" readonly><button class="btn ghost" id="sAvPick">বাছুন</button><button class="btn ghost" id="sAvClr">✕</button></div>
+  <div class="frow"><span class="lbl">প্রক্সি</span><label class="chk"><input type="checkbox" id="pxOn"> চালু</label><input id="pxHost" class="in" placeholder="হোস্ট/IP"><input id="pxPort" class="in w80" type="number" placeholder="পোর্ট"></div>
+  <div class="frow"><span class="lbl"></span><input id="pxUser" class="in" placeholder="প্রক্সি ইউজার (ঐচ্ছিক)" autocomplete="off"><input id="pxPass" class="in" type="password" placeholder="পাসওয়ার্ড" autocomplete="off"></div>
   <div class="frow"><span class="lbl">স্টার্টআপ</span><label class="chk"><input type="checkbox" id="sAuto"> Windows চালু হলে SmartDM নিজে চালু হোক</label></div>
   <div class="muted" id="ytHint"></div>
   <div class="frow" style="margin-top:12px"><span class="lbl">ব্রাউজার</span><button class="btn ghost" id="sEnable">🌐 ব্রাউজারে এক্সটেনশন চালু করুন</button></div>
@@ -60,5 +79,32 @@
   <ol class="steps"><li>খুলে যাওয়া <b>chrome://extensions</b> পেজে ডান-উপরে <b>Developer mode</b> চালু করুন।</li><li><b>Load unpacked</b> চাপুন।</li><li>ফোল্ডার বাছাইয়ে নিচের পাথ পেস্ট করুন (কপি করা আছে) → <b>Select Folder</b>।</li></ol>
   <pre id="extPath"></pre><div class="muted">একবার করলেই হবে। চালু হলে এই বার্তা নিজে সরে যাবে।</div>
   <div class="dfoot"><button class="btn ghost" id="copyPath">পাথ কপি</button><div class="grow"></div><button class="btn green" id="closeExt">ঠিক আছে</button></div></dialog>
+<dialog id="dlgBatch" class="glass wide"><div class="dhead">ব্যাচ ডাউনলোড</div>
+  <div id="bInput"><div class="muted">প্রতি লাইনে একটা লিংক দিন। ক্রমিক ফাইলের জন্য [01-20] বা [a-z] লিখুন, যেমন: https://site.com/photo[001-050].jpg</div>
+    <textarea id="bText" class="in ta" rows="5" placeholder="https://..."></textarea><div class="dfoot"><div class="grow"></div><button class="btn ghost" id="bMake">তালিকা বানান</button></div></div>
+  <div class="frow"><span class="lbl">ফিল্টার</span><input id="bFilter" class="in" placeholder="যেমন: zip,pdf,mp4 (খালি = সব)"><button class="btn ghost" id="bAll">সব বাছুন</button><button class="btn ghost" id="bNone">কিছুই না</button></div>
+  <div id="bList" class="blist"></div>
+  <div class="frow"><span class="lbl">ফোল্ডার</span><input id="bDir" class="in" readonly><button class="btn ghost" id="bPick">বদলান</button></div>
+  <div class="frow"><span class="lbl"></span><label class="chk"><input type="checkbox" id="bQueue"> কিউতে রাখুন, এখনই শুরু নয়</label><span class="grow"></span><span class="muted" id="bCount"></span></div>
+  <div class="err" id="bErr"></div>
+  <div class="dfoot"><div class="grow"></div><button class="btn ghost" id="bCancel">বাতিল</button><button class="btn green" id="bAdd">যোগ করুন ⬇</button></div></dialog>
+
+<dialog id="dlgSched" class="glass"><div class="dhead">কিউ ও শিডিউলার</div>
+  <div class="frow"><span class="lbl">কিউ</span><span id="qInfo" class="muted grow"></span><button class="btn ghost" id="qStart">▶ এখনই চালু</button><button class="btn ghost" id="qStop">⏹ থামান</button></div>
+  <div class="frow"><span class="lbl">শিডিউলার</span><label class="chk"><input type="checkbox" id="scOn"> প্রতিদিন নির্দিষ্ট সময়ে কিউ চালু হবে</label></div>
+  <div class="frow"><span class="lbl">শুরু</span><input type="time" id="scStart" class="in"><span class="lbl" style="width:auto">থামবে</span><input type="time" id="scStop" class="in"></div>
+  <div class="frow"><span class="lbl">দিন</span><div id="scDays" class="days"></div></div>
+  <div class="frow"><span class="lbl">কিউ শেষ হলে</span><select id="scAfter" class="in"><option value="none">কিছু না</option><option value="exit">SmartDM বন্ধ</option><option value="sleep">কম্পিউটার স্লিপ</option><option value="shutdown">কম্পিউটার বন্ধ</option></select></div>
+  <div class="muted">শিডিউলার কাজ করতে SmartDM চালু থাকতে হবে (ট্রেতে থাকলেও চলবে)। থামার সময় খালি রাখলে কিউ শেষ না হওয়া পর্যন্ত চলবে।</div>
+  <div class="dfoot"><div class="grow"></div><button class="btn ghost" id="scCancel">বন্ধ</button><button class="btn green" id="scSave">সেভ</button></div></dialog>
+
+<dialog id="dlgAfter" class="glass"><div class="dhead" id="afTitle"></div><div id="afTxt" class="big-count"></div>
+  <div class="dfoot"><div class="grow"></div><button class="btn ghost" id="afNow">এখনই</button><button class="btn green" id="afCancel">বাতিল করুন</button></div></dialog>
+
+<dialog id="dlgUrl" class="glass"><div class="dhead">নতুন লিংক বসান</div>
+  <div class="muted">লিংকের মেয়াদ শেষ হলে সাইট থেকে আবার লিংক কপি করে এখানে দিন। আগে যতটুকু নেমেছে তা থেকে চলবে।</div>
+  <div class="frow" style="margin-top:10px"><input id="nuUrl" class="in" placeholder="https://..."></div><div class="err" id="nuErr"></div>
+  <div class="dfoot"><div class="grow"></div><button class="btn ghost" id="nuCancel">বাতিল</button><button class="btn green" id="nuOk">বসান</button></div></dialog>
+<div id="dropHint" class="drop" hidden>এখানে লিংক ছেড়ে দিন</div>
 <dialog id="dlgProp" class="glass"><div class="dhead">প্রপার্টিজ</div><pre id="propTxt"></pre><div class="dfoot"><div class="grow"></div><button class="btn green" id="closeProp">ঠিক আছে</button></div></dialog>
 <script src="renderer.js"></script></body></html>

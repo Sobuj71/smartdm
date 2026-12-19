@@ -4,6 +4,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const https = require('https');
+const tls = require('tls');
 const { URL } = require('url');
 const { EventEmitter } = require('events');
 const { spawn } = require('child_process');
@@ -11,25 +12,59 @@ const crypto = require('crypto');
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 const MIN_SEG = 1024 * 1024;
+const SPLIT_MIN = 2 * MIN_SEG; // এর চেয়ে বেশি বাকি থাকলে খালি হওয়া কানেকশন সেটাকে ভাগ করে নেয় (ডায়নামিক সেগমেন্টেশন)
+const DAYS = [0, 1, 2, 3, 4, 5, 6];
 
-function open(url, { method = 'GET', headers = {} } = {}, left = 8) {
+// প্রক্সি (IDM-এর মতো): { host, port, user, pass } — http লিংক সরাসরি প্রক্সিতে, https লিংক CONNECT টানেলে
+let PROXY = null;
+function setProxy(p) { PROXY = p && p.host ? { host: String(p.host).trim(), port: +p.port || 8080, user: p.user || '', pass: p.pass || '' } : null; }
+function getProxy() { return PROXY; }
+function proxyAuth() { return PROXY && PROXY.user ? { 'Proxy-Authorization': 'Basic ' + Buffer.from(PROXY.user + ':' + PROXY.pass).toString('base64') } : {}; }
+const bare = (h) => h.replace(/^\[|\]$/g, '');
+function tunnel(u) {
   return new Promise((resolve, reject) => {
-    let u;
-    try { u = new URL(url); } catch (e) { return reject(new Error('অবৈধ লিংক')); }
-    if (!/^https?:$/.test(u.protocol)) return reject(new Error('শুধু http/https লিংক চলবে'));
-    const lib = u.protocol === 'https:' ? https : http;
-    const req = lib.request(u, { method, headers: { 'User-Agent': UA, Accept: '*/*', ...headers } }, (res) => {
-      if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && left > 0) {
-        res.resume();
-        return resolve(open(new URL(res.headers.location, u).href, { method, headers }, left - 1));
-      }
-      res.finalUrl = u.href;
-      resolve(res);
-    });
+    const port = u.port || 443;
+    const r = http.request({ host: PROXY.host, port: PROXY.port, method: 'CONNECT', path: `${u.hostname}:${port}`, headers: { Host: `${u.hostname}:${port}`, ...proxyAuth() } });
+    r.on('connect', (res, sock) => { if (res.statusCode !== 200) { sock.destroy(); return reject(new Error('প্রক্সি সংযোগ ব্যর্থ: HTTP ' + res.statusCode)); } resolve(sock); });
+    r.on('error', (e) => reject(new Error('প্রক্সি পাওয়া যায়নি: ' + e.message)));
+    r.setTimeout(30000, () => r.destroy(new Error('প্রক্সির সময় শেষ')));
+    r.end();
+  });
+}
+const basic = (user, pass) => 'Basic ' + Buffer.from(user + ':' + (pass || '')).toString('base64');
+
+async function open(url, { method = 'GET', headers = {} } = {}, left = 8) {
+  let u;
+  try { u = new URL(url); } catch (e) { throw new Error('অবৈধ লিংক'); }
+  if (!/^https?:$/.test(u.protocol)) throw new Error('শুধু http/https লিংক চলবে');
+  const h = { 'User-Agent': UA, Accept: '*/*', ...headers };
+  if (u.username && !h.Authorization) h.Authorization = basic(decodeURIComponent(u.username), decodeURIComponent(u.password));
+  const clean = new URL(u.href); clean.username = ''; clean.password = '';
+  let lib, opts;
+  if (PROXY && u.protocol === 'http:') {
+    lib = http; opts = { host: PROXY.host, port: PROXY.port, path: clean.href, method, headers: { ...h, Host: u.host, ...proxyAuth() } };
+  } else if (PROXY) {
+    const sock = await tunnel(u);
+    lib = https; opts = { host: bare(u.hostname), port: u.port || 443, path: u.pathname + u.search, method, headers: { ...h, Host: u.host }, createConnection: () => tls.connect({ socket: sock, servername: bare(u.hostname) }) };
+  } else {
+    lib = u.protocol === 'https:' ? https : http;
+    opts = { protocol: u.protocol, hostname: bare(u.hostname), port: u.port, path: u.pathname + u.search, method, headers: h };
+  }
+  const res = await new Promise((resolve, reject) => {
+    const req = lib.request(opts, resolve);
     req.on('error', reject);
     req.setTimeout(30000, () => req.destroy(new Error('সংযোগের সময় শেষ')));
     req.end();
   });
+  if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && left > 0) {
+    res.resume();
+    const next = new URL(res.headers.location, u);
+    const nh = { ...headers };
+    if (next.host !== u.host) delete nh.Authorization; // অন্য সাইটে পাসওয়ার্ড পাঠানো হবে না
+    return open(next.href, { method, headers: nh }, left - 1);
+  }
+  res.finalUrl = u.href;
+  return res;
 }
 
 function sanitize(name) {
@@ -62,11 +97,13 @@ function uniquePath(dir, name) {
 }
 
 class DownloadManager extends EventEmitter {
-  constructor({ dataDir, defaultDir, maxActive = 3, maxSegments = 8, speedLimit = 0, ytdlpPath = 'yt-dlp', ffmpegPath = null, jsRuntime = null }) {
+  constructor({ dataDir, defaultDir, maxActive = 3, maxSegments = 8, speedLimit = 0, ytdlpPath = 'yt-dlp', ffmpegPath = null, jsRuntime = null, scheduler = null }) {
     super();
     this.dataDir = dataDir;
     this.stateFile = path.join(dataDir, 'downloads.json');
-    this.settings = { defaultDir, maxActive, maxSegments, speedLimit, ytdlpPath, ffmpegPath, jsRuntime };
+    this.settings = { defaultDir, maxActive, maxSegments, speedLimit, ytdlpPath, ffmpegPath, jsRuntime,
+      scheduler: { enabled: false, start: '02:00', stop: '', days: DAYS.slice(), afterDone: 'none', ...(scheduler || {}) } };
+    this.queueRunning = false; this._lastSchedKey = '';
     this._next = 0;
     this.items = new Map();
     this.ctl = new Map(); // id -> runtime control
@@ -109,12 +146,15 @@ class DownloadManager extends EventEmitter {
     const done = i.segments ? i.segments.reduce((s, g) => s + g.downloaded, 0) : i.downloaded || 0;
     return { id: i.id, url: i.url, filename: i.filename, dir: i.dir, size: i.size, type: i.type, status: i.status, error: i.error,
       downloaded: i.type === 'video' ? i.downloaded || 0 : done, percent: i.type === 'video' ? i.percent || 0 : (i.size > 0 ? Math.min(100, (done / i.size) * 100) : 0),
-      speed: i.speed || 0, eta: (i.speed > 0 && i.size > 0) ? Math.max(0, (i.size - (i.type === 'video' ? i.downloaded || 0 : done)) / i.speed) : 0, format: i.format || null, scheduledAt: i.scheduledAt || null, createdAt: i.createdAt, resumable: i.resumable };
+      speed: i.speed || 0, eta: (i.speed > 0 && i.size > 0) ? Math.max(0, (i.size - (i.type === 'video' ? i.downloaded || 0 : done)) / i.speed) : 0, format: i.format || null, scheduledAt: i.scheduledAt || null, createdAt: i.createdAt, resumable: i.resumable,
+      inQueue: !!i.inQueue, scan: i.scan || null, finishedAt: i.finishedAt || null,
+      conns: i.status === 'downloading' && i.segments ? i.segments.filter((g) => g.end >= 0 && g.downloaded < g.end - g.start + 1).length : 0,
+      segs: i.type !== 'video' && i.segments && i.size > 0 ? i.segments.map((g) => [g.start / i.size, (g.end - g.start + 1) / i.size, Math.min(1, g.downloaded / (g.end - g.start + 1))]) : null };
   }
 
   _emit(i) { this.emit('update', this._view(i)); this._saveSoon(); }
 
-  async add({ url, filename, dir, headers = {}, video = false, scheduledAt = null, referrer, cookie, format }) {
+  async add({ url, filename, dir, headers = {}, video = false, scheduledAt = null, referrer, cookie, format, user, pass, queue = false }) {
     url = (url || '').trim();
     if (!url) throw new Error('লিংক দিন');
     new URL(url); // validate
@@ -122,13 +162,33 @@ class DownloadManager extends EventEmitter {
     const h = { ...headers };
     if (referrer) h.Referer = referrer;
     if (cookie) h.Cookie = cookie;
+    if (user) h.Authorization = basic(user, pass);
     const it = { id, url, type: video ? 'video' : 'file', dir: dir || this.settings.defaultDir, headers: h, status: 'queued', createdAt: Date.now(),
       filename: filename ? sanitize(filename) : '', format: format || null, size: 0, segments: null, speed: 0, scheduledAt: scheduledAt || null };
     fs.mkdirSync(it.dir, { recursive: true });
     this.items.set(id, it);
     if (scheduledAt && scheduledAt > Date.now()) it.status = 'scheduled';
+    else if (queue) { it.status = 'scheduled'; it.scheduledAt = null; it.inQueue = true; } // কিউতে: শিডিউলার বা "কিউ চালু" চাপলে শুরু হবে
     this._emit(it);
     this._pump();
+    return this._view(it);
+  }
+
+  // একই লিংক আগে থেকে তালিকায় আছে কিনা (IDM-এর ডুপ্লিকেট সতর্কতা)
+  findByUrl(url) {
+    url = (url || '').trim();
+    for (const i of this.items.values()) if (i.url === url) return this._view(i);
+    return null;
+  }
+
+  // লিংকের মেয়াদ শেষ হলে নতুন লিংক বসানো (IDM-এর "Refresh download address"); আগের নামানো অংশ থাকে
+  updateUrl(id, url) {
+    const it = this.items.get(id); if (!it) throw new Error('পাওয়া যায়নি');
+    url = (url || '').trim(); new URL(url);
+    const c = this.ctl.get(id); if (c) this._abort(c);
+    it.url = url; it.finalUrl = null; it.recheck = !!it.segments; it.error = null;
+    if (['downloading', 'queued', 'error'].includes(it.status)) it.status = 'queued'; else if (it.status !== 'done') it.status = 'paused';
+    this._emit(it); setTimeout(() => this._pump(), 50);
     return this._view(it);
   }
 
@@ -151,6 +211,7 @@ class DownloadManager extends EventEmitter {
     const env = { ...process.env, PYTHONUTF8: '1', PYTHONIOENCODING: 'utf-8' };
     if (this.settings.jsRuntime) { a.push('--js-runtimes', 'node:' + this.settings.jsRuntime, '--remote-components', 'ejs:github'); env.ELECTRON_RUN_AS_NODE = '1'; }
     if (this.settings.ffmpegPath) a.push('--ffmpeg-location', this.settings.ffmpegPath);
+    if (PROXY) a.push('--proxy', `http://${PROXY.user ? encodeURIComponent(PROXY.user) + ':' + encodeURIComponent(PROXY.pass) + '@' : ''}${PROXY.host}:${PROXY.port}`);
     return { args: a, env };
   }
 
@@ -209,12 +270,57 @@ class DownloadManager extends EventEmitter {
     });
   }
 
-  _checkSchedule() {
-    const now = Date.now();
+  _checkSchedule(now = new Date()) {
+    const t = now.getTime();
     for (const it of this.items.values()) {
-      if (it.status === 'scheduled' && it.scheduledAt && it.scheduledAt <= now) { it.status = 'queued'; it.scheduledAt = null; this._emit(it); }
+      if (it.status === 'scheduled' && it.scheduledAt && it.scheduledAt <= t) { it.status = 'queued'; it.scheduledAt = null; this._emit(it); }
+    }
+    // দৈনিক কিউ শিডিউলার: নির্দিষ্ট দিনে শুরুর সময়ে কিউ চালু, থামার সময়ে বিরতি
+    const sc = this.settings.scheduler;
+    if (sc && sc.enabled && (sc.days || DAYS).includes(now.getDay())) {
+      const hm = String(now.getHours()).padStart(2, '0') + ':' + String(now.getMinutes()).padStart(2, '0');
+      const key = now.toDateString() + ' ' + hm;
+      if (key !== this._lastSchedKey) {
+        if (hm === sc.start) { this._lastSchedKey = key; this.startQueue(); }
+        else if (sc.stop && hm === sc.stop) { this._lastSchedKey = key; this.stopQueue(); }
+      }
     }
     this._pump();
+  }
+
+  queueCount() { return [...this.items.values()].filter((i) => i.inQueue && i.status !== 'done').length; }
+
+  startQueue() {
+    let n = 0;
+    for (const it of this.items.values()) if (it.inQueue && ['scheduled', 'paused', 'error'].includes(it.status) && !it.scheduledAt) { it.status = 'queued'; it.error = null; this._emit(it); n++; }
+    this.queueRunning = n > 0 || this._queueBusy();
+    this._pump();
+    return n;
+  }
+
+  stopQueue() {
+    this.queueRunning = false;
+    for (const it of this.items.values()) {
+      if (!it.inQueue || !['downloading', 'queued'].includes(it.status)) continue;
+      const c = this.ctl.get(it.id); if (c) this._abort(c);
+      it.status = 'scheduled'; it.speed = 0; this._emit(it);
+    }
+  }
+
+  setQueue(id, on) {
+    const it = this.items.get(id); if (!it || it.status === 'done') return;
+    it.inQueue = !!on;
+    if (on && ['paused', 'error'].includes(it.status)) { it.status = 'scheduled'; it.scheduledAt = null; }
+    else if (!on && it.status === 'scheduled' && !it.scheduledAt) it.status = 'paused';
+    this._emit(it);
+  }
+
+  _queueBusy() { return [...this.items.values()].some((i) => i.inQueue && ['downloading', 'queued'].includes(i.status)); }
+
+  // সব কাজ শেষ হলে: কিউ শেষ হলে 'queueDone', আর কোনো ডাউনলোড চলমান/অপেক্ষায় না থাকলে 'idle'
+  _afterFinish(it) {
+    if (this.queueRunning && !this._queueBusy()) { this.queueRunning = false; this.emit('queueDone'); }
+    if (![...this.items.values()].some((i) => ['downloading', 'queued'].includes(i.status))) this.emit('idle', it);
   }
 
   _activeCount() { return [...this.items.values()].filter((i) => i.status === 'downloading').length; }
@@ -264,14 +370,16 @@ class DownloadManager extends EventEmitter {
     it.status = 'downloading'; it.error = null; this._emit(it);
     try {
       if (it.type === 'video') await this._runVideo(it, c); else await this._runFile(it, c);
-      if (!c.aborted) { it.status = 'done'; it.speed = 0; it.percent = 100; }
+      if (!c.aborted) { it.status = 'done'; it.speed = 0; it.percent = 100; it.finishedAt = Date.now(); }
     } catch (e) {
       if (!c.aborted) { it.status = 'error'; it.error = e.message || String(e); it.speed = 0; }
     } finally {
       if (c.fd) { try { await c.fd.close(); } catch (e) { /* ignore */ } }
       this.ctl.delete(it.id);
       this._emit(it); this.saveNow();
+      if (it.status === 'done' && !c.aborted) this.emit('completed', this._view(it), path.join(it.dir, it.filename || ''));
       this._pump();
+      if (!c.aborted) this._afterFinish(it);
     }
   }
 
@@ -294,6 +402,12 @@ class DownloadManager extends EventEmitter {
   }
 
   async _runFile(it, c) {
+    if (it.segments && it.recheck) { // নতুন লিংক বসানো হয়েছে: একই ফাইল কিনা সাইজ মিলিয়ে দেখা
+      const p = await this._probe(it);
+      if (c.aborted) return;
+      if (it.size > 0 && p.size !== it.size) throw new Error(`নতুন লিংকের ফাইল সাইজ (${p.size}) আগের (${it.size}) সাথে মেলে না`);
+      it.finalUrl = p.finalUrl; it.resumable = p.resumable; it.recheck = false;
+    }
     if (!it.segments) {
       const p = await this._probe(it);
       if (c.aborted) return;
@@ -313,7 +427,9 @@ class DownloadManager extends EventEmitter {
     if (!exists) for (const s of it.segments) s.downloaded = 0;
     c.fd = await fs.promises.open(tmp, exists ? 'r+' : 'w+');
     if (!exists && it.size > 0) await c.fd.truncate(it.size);
-    const results = await Promise.allSettled(it.segments.map((s) => this._runSegment(it, c, s)));
+    // প্রতিটা কানেকশন নিজের অংশ শেষ করে সবচেয়ে বড় বাকি অংশ অর্ধেক ভাগ করে নেয় (IDM-এর ডায়নামিক সেগমেন্টেশন)
+    const launch = (seg) => this._runSegment(it, c, seg).then(() => { if (c.aborted) return; const ns = this._split(it); if (ns) return launch(ns); });
+    const results = await Promise.allSettled(it.segments.slice().map(launch));
     if (c.aborted) return;
     const bad = results.find((r) => r.status === 'rejected');
     if (bad) throw bad.reason;
@@ -321,10 +437,27 @@ class DownloadManager extends EventEmitter {
     fs.renameSync(tmp, final);
   }
 
+  _split(it) {
+    if (!it.resumable || !(it.size > 0)) return null;
+    const left = (g) => g.end - g.start + 1 - g.downloaded;
+    const live = it.segments.filter((g) => left(g) > 0);
+    if (live.length >= this.settings.maxSegments) return null;
+    let big = null;
+    for (const g of live) if (!big || left(g) > left(big)) big = g;
+    if (!big || left(big) < SPLIT_MIN) return null;
+    const cur = big.start + big.downloaded;
+    const mid = cur + Math.floor(left(big) / 2);
+    const ns = { start: mid, end: big.end, downloaded: 0 };
+    big.end = mid - 1;
+    it.segments.push(ns);
+    this._saveSoon();
+    return ns;
+  }
+
   async _runSegment(it, c, seg) {
-    const total = seg.end >= 0 ? seg.end - seg.start + 1 : Infinity;
+    const total = () => (seg.end >= 0 ? seg.end - seg.start + 1 : Infinity); // ভাগ হলে seg.end কমে যায়, তাই প্রতিবার নতুন করে হিসাব
     let fails = 0;
-    while (!c.aborted && seg.downloaded < total) {
+    while (!c.aborted && seg.downloaded < total()) {
       try {
         const pos0 = seg.start + seg.downloaded;
         const headers = { ...it.headers };
@@ -337,12 +470,13 @@ class DownloadManager extends EventEmitter {
           res.on('data', (chunk) => {
             if (c.aborted) return;
             let buf = chunk;
-            const remain = total - seg.downloaded;
+            const remain = total() - seg.downloaded;
+            if (remain <= 0) { res.destroy(); return resolve(); }
             if (buf.length > remain) buf = buf.subarray(0, remain);
             res.pause();
             c.fd.write(buf, 0, buf.length, seg.start + seg.downloaded).then(() => this._throttle(buf.length)).then(() => {
-              seg.downloaded += buf.length; c.bytesTick += buf.length; fails = 0;
-              if (seg.downloaded >= total) { res.destroy(); resolve(); } else res.resume();
+              seg.downloaded = Math.min(seg.downloaded + buf.length, total()); c.bytesTick += buf.length; fails = 0;
+              if (seg.downloaded >= total()) { res.destroy(); resolve(); } else res.resume();
             }).catch(reject);
           });
           res.on('end', () => resolve());
@@ -425,8 +559,28 @@ class DownloadManager extends EventEmitter {
   }
 }
 
+// IDM-এর "Batch download": লিংকে [01-20] বা [a-z] থাকলে সব লিংক বানানো; একাধিক লাইনে লিংক দিলেও চলে
+function expandBatch(text, max = 5000) {
+  const out = [];
+  for (const raw of String(text || '').split(/\r?\n/)) {
+    const line = raw.trim(); if (!line) continue;
+    const m = /\[(\d+)-(\d+)\]|\[([a-zA-Z])-([a-zA-Z])\]/.exec(line);
+    if (!m) { if (/^https?:\/\//i.test(line)) out.push(line); continue; }
+    const pre = line.slice(0, m.index), post = line.slice(m.index + m[0].length);
+    if (m[1] !== undefined) {
+      const a = +m[1], b = +m[2], w = m[1].length === m[2].length && m[1].startsWith('0') ? m[1].length : 0;
+      for (let k = Math.min(a, b); k <= Math.max(a, b) && out.length < max; k++) out.push(...expandBatch(pre + String(k).padStart(w, '0') + post, max - out.length));
+    } else {
+      const a = m[3].charCodeAt(0), b = m[4].charCodeAt(0);
+      for (let k = Math.min(a, b); k <= Math.max(a, b) && out.length < max; k++) out.push(...expandBatch(pre + String.fromCharCode(k) + post, max - out.length));
+    }
+    if (out.length >= max) break;
+  }
+  return [...new Set(out)].slice(0, max);
+}
+
 // ব্রাউজার এক্সটেনশনের জন্য লোকাল API (শুধু chrome-extension:// অরিজিন)
-function startApi(manager, { port = 6800, onShow, onExtension } = {}) {
+function startApi(manager, { port = 6800, onShow, onExtension, onBatch } = {}) {
   const server = http.createServer((req, res) => {
     const origin = req.headers.origin || '';
     const allowed = origin.startsWith('chrome-extension://') || origin.startsWith('moz-extension://');
@@ -440,6 +594,21 @@ function startApi(manager, { port = 6800, onShow, onExtension } = {}) {
     if (req.headers['x-smartdm'] !== '1' || (origin && !allowed)) return json(403, { ok: false, error: 'forbidden' });
     if (allowed && onExtension) onExtension();
     if (req.method === 'GET' && req.url === '/ping') return json(200, { ok: true, app: 'SmartDM' });
+    if (req.method === 'POST' && req.url === '/batch') { // পেজের সব লিংক (IDM-এর "Download All")
+      let body = '';
+      req.on('data', (d) => { body += d; if (body.length > 4e6) req.destroy(); });
+      req.on('end', () => {
+        try {
+          const d = JSON.parse(body || '{}');
+          const links = (Array.isArray(d.links) ? d.links : []).filter((l) => l && /^https?:\/\//i.test(l.url || '')).slice(0, 5000)
+            .map((l) => ({ url: String(l.url), text: String(l.text || '').slice(0, 200) }));
+          if (!links.length) return json(400, { ok: false, error: 'কোনো লিংক নেই' });
+          if (onBatch) onBatch({ links, referrer: d.referrer || '', cookie: d.cookie || '' });
+          json(200, { ok: true, count: links.length });
+        } catch (e) { json(400, { ok: false, error: e.message }); }
+      });
+      return;
+    }
     if (req.method === 'POST' && req.url === '/add') {
       let body = '';
       req.on('data', (d) => { body += d; if (body.length > 1e6) req.destroy(); });
@@ -461,4 +630,4 @@ function startApi(manager, { port = 6800, onShow, onExtension } = {}) {
   });
 }
 
-module.exports = { DownloadManager, startApi, open, sanitize };
+module.exports = { DownloadManager, startApi, open, sanitize, setProxy, getProxy, expandBatch };

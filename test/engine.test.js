@@ -1,5 +1,5 @@
 const http = require('http'), fs = require('fs'), os = require('os'), path = require('path'), crypto = require('crypto');
-const { DownloadManager, startApi } = require('../src/engine');
+const { DownloadManager, startApi, setProxy, expandBatch } = require('../src/engine');
 const assert = require('assert');
 
 const SIZE = 12 * 1024 * 1024 + 345;
@@ -8,6 +8,8 @@ const hash = (b) => crypto.createHash('sha256').update(b).digest('hex');
 let hits = 0;
 const srv = http.createServer((req, res) => {
   if (req.url.startsWith('/redir')) { res.writeHead(302, { Location: '/file.bin' }); return res.end(); }
+  if (req.url.startsWith('/auth')) { if (req.headers.authorization !== 'Basic ' + Buffer.from('sobuj:pw').toString('base64')) { res.writeHead(401); return res.end(); } res.writeHead(200, { 'Content-Length': 1000 }); return res.end(data.subarray(0, 1000)); }
+  if (req.url.startsWith('/gone')) { res.writeHead(403); return res.end(); }
   if (req.url.startsWith('/norange')) { res.writeHead(200, { 'Content-Length': 500000 }); return res.end(data.subarray(0, 500000)); }
   hits++;
   const m = /bytes=(\d+)-(\d*)/.exec(req.headers.range || '');
@@ -15,9 +17,10 @@ const srv = http.createServer((req, res) => {
   const send = (s, e, code) => {
     const h = { ...hdr, 'Content-Length': e - s + 1 }; if (code === 206) h['Content-Range'] = `bytes ${s}-${e}/${SIZE}`;
     res.writeHead(code, h);
+    const slow = req.url.startsWith('/slow') && s === 0; // প্রথম অংশ ধীর: ডায়নামিক ভাগ পরীক্ষার জন্য
     let off = s; const iv = setInterval(() => { // থ্রটল: পজ টেস্টের জন্য
       if (off > e) { clearInterval(iv); return res.end(); }
-      const n = Math.min(256 * 1024, e - off + 1); res.write(data.subarray(off, off + n)); off += n;
+      const n = Math.min(slow ? 16 * 1024 : 256 * 1024, e - off + 1); res.write(data.subarray(off, off + n)); off += n;
     }, 20);
     res.on('close', () => clearInterval(iv));
   };
@@ -129,6 +132,63 @@ require('fs').writeFileSync(dir+'/My Video.mp4','x'); console.log('SDMFILE '+dir
   assert.ok(dt > 2.5, 'limited, took ' + dt);
   assert.strictEqual(hash(fs.readFileSync(path.join(tmp, 'dl', 'lim.bin'))), hash(data));
   console.log('PASS speed limit, 12MB at 4MB/s took', dt.toFixed(1) + 's');
+
+
+  // 11) ডায়নামিক সেগমেন্টেশন: ধীর অংশ ভাগ হয়ে নতুন কানেকশন পায়
+  dm2.settings.speedLimit = 0; dm2.settings.maxSegments = 4;
+  it = await dm2.add({ url: base + '/slow.bin', filename: 'dyn.bin' });
+  await wait(() => dm2.items.get(it.id).status === 'done', 60000);
+  assert.strictEqual(hash(fs.readFileSync(path.join(tmp, 'dl', 'dyn.bin'))), hash(data));
+  assert.ok(dm2.items.get(it.id).segments.length > 4, 'split happened: ' + dm2.items.get(it.id).segments.length);
+  console.log('PASS dynamic segmentation, segments =', dm2.items.get(it.id).segments.length);
+
+  // 12) Basic লগইন (ইউজার/পাসওয়ার্ড)
+  it = await dm2.add({ url: base + '/auth', filename: 'auth.bin', user: 'sobuj', pass: 'pw' });
+  await wait(() => ['done', 'error'].includes(dm2.items.get(it.id).status));
+  assert.strictEqual(dm2.items.get(it.id).status, 'done');
+  it = await dm2.add({ url: base.replace('http://', 'http://sobuj:pw@') + '/auth', filename: 'auth2.bin' });
+  await wait(() => ['done', 'error'].includes(dm2.items.get(it.id).status));
+  assert.strictEqual(dm2.items.get(it.id).status, 'done');
+  console.log('PASS basic auth');
+
+  // 13) HTTP প্রক্সি
+  let proxied = 0;
+  const px = http.createServer((q, s) => { proxied++; const u = new URL(q.url); const up = http.request({ host: u.hostname, port: u.port, path: u.pathname + u.search, headers: q.headers, method: q.method }, (r) => { s.writeHead(r.statusCode, r.headers); r.pipe(s); }); up.on('error', () => s.end()); up.end(); });
+  await new Promise((r) => px.listen(0, '127.0.0.1', r));
+  setProxy({ host: '127.0.0.1', port: px.address().port });
+  it = await dm2.add({ url: base + '/norange', filename: 'px.bin' });
+  await wait(() => ['done', 'error'].includes(dm2.items.get(it.id).status));
+  assert.strictEqual(dm2.items.get(it.id).status, 'done'); assert.ok(proxied > 0, 'went through proxy');
+  setProxy(null); px.close();
+  console.log('PASS http proxy, requests =', proxied);
+
+  // 14) কিউ: কিউতে রাখা, শিডিউলারের সময়ে শুরু, শেষ হলে queueDone
+  let qDone = 0; dm2.on('queueDone', () => qDone++);
+  const q1 = await dm2.add({ url: base + '/norange', filename: 'q1.bin', queue: true });
+  const q2 = await dm2.add({ url: base + '/norange', filename: 'q2.bin', queue: true });
+  assert.strictEqual(dm2.items.get(q1.id).status, 'scheduled'); assert.strictEqual(dm2.queueCount(), 2);
+  dm2.settings.scheduler = { enabled: true, start: '03:15', stop: '', days: [0, 1, 2, 3, 4, 5, 6], afterDone: 'none' };
+  dm2._checkSchedule(new Date(2026, 0, 5, 3, 14)); assert.strictEqual(dm2.items.get(q1.id).status, 'scheduled');
+  dm2._checkSchedule(new Date(2026, 0, 5, 3, 15));
+  await wait(() => dm2.items.get(q1.id).status === 'done' && dm2.items.get(q2.id).status === 'done');
+  await wait(() => qDone === 1);
+  console.log('PASS queue scheduler + queueDone');
+
+  // 15) লিংক বদলানো (মেয়াদ শেষ হলে)
+  it = await dm2.add({ url: base + '/gone', filename: 'ref.bin' });
+  await wait(() => dm2.items.get(it.id).status === 'error');
+  dm2.updateUrl(it.id, base + '/file.bin');
+  await wait(() => dm2.items.get(it.id).status === 'done');
+  assert.strictEqual(hash(fs.readFileSync(path.join(tmp, 'dl', 'ref.bin'))), hash(data));
+  assert.ok(dm2.findByUrl(base + '/file.bin'), 'duplicate check');
+  console.log('PASS refresh link + duplicate check');
+
+  // 16) ব্যাচ লিংক
+  assert.deepStrictEqual(expandBatch('http://a/f[1-3].zip'), ['http://a/f1.zip', 'http://a/f2.zip', 'http://a/f3.zip']);
+  assert.deepStrictEqual(expandBatch('http://a/p[08-10].jpg\nhttp://b/x[a-b]\nnot a link'), ['http://a/p08.jpg', 'http://a/p09.jpg', 'http://a/p10.jpg', 'http://b/xa', 'http://b/xb']);
+  const br = await call({ path: '/batch', method: 'POST', headers: { 'x-smartdm': '1', origin: 'chrome-extension://abc' } }, JSON.stringify({ links: [{ url: base + '/a' }, { url: 'javascript:x' }] }));
+  assert.strictEqual(br.code, 200);
+  console.log('PASS batch');
 
   dm2.shutdown(); srv.close(); bad.close(); api.close();
   console.log('ALL TESTS PASSED'); process.exit(0);

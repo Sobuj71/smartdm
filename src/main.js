@@ -1,12 +1,13 @@
 'use strict';
-const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, clipboard } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, clipboard, Notification, net, powerSaveBlocker } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { DownloadManager, startApi } = require('./engine');
+const { DownloadManager, startApi, setProxy, expandBatch } = require('./engine');
 const { execFile, spawn } = require('child_process');
 const cfgExt = require('./config');
 
-let win = null, tray = null, manager = null, quitting = false;
+let currentTheme = 'light';
+let win = null, tray = null, manager = null, quitting = false, lastClip = '', afterAll = 'none';
 const startHidden = process.argv.includes('--hidden');
 const lock = app.requestSingleInstanceLock();
 if (!lock) { app.quit(); }
@@ -22,18 +23,24 @@ function openPopup(id) {
   const old = popups.get(id); if (old && !old.isDestroyed()) { old.show(); old.focus(); return; }
   const { screen } = require('electron'); const wa = screen.getPrimaryDisplay().workArea;
   const w = new BrowserWindow({ width: 520, height: 280, x: wa.x + wa.width - 540, y: wa.y + wa.height - 300, resizable: false, maximizable: false, minimizable: true, alwaysOnTop: true,
-    title: 'SmartDM ডাউনলোড', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: { color: '#eef2f9', symbolColor: '#1f2a3c', height: 34 },
+    title: 'SmartDM ডাউনলোড', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(),
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
   w.loadFile(path.join(__dirname, 'popup.html'), { query: { id } });
   popups.set(id, w); w.on('closed', () => popups.delete(id));
 }
 
+function overlay() { return currentTheme === 'dark' ? { color: '#161b26', symbolColor: '#e3e8f2', height: 34 } : { color: '#eef2f9', symbolColor: '#1f2a3c', height: 34 }; }
 function showWin() { if (!win) createWindow(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
+function toMain(ch, data) { showWin(); const send = () => win && win.webContents.send(ch, data); if (win.webContents.isLoading()) win.webContents.once('did-finish-load', send); else send(); }
+
+// ক্লিপবোর্ডে ডাউনলোডযোগ্য লিংক কপি হলে ধরা (IDM-এর মতো)
+const CLIP_EXT = /\.(zip|rar|7z|tar|gz|bz2|xz|iso|exe|msi|apk|dmg|deb|pdf|docx?|xlsx?|pptx?|epub|mp4|mkv|webm|avi|mov|flv|wmv|m4v|mp3|m4a|wav|flac|aac|ogg|opus|torrent|bin|img)(\?|#|$)/i;
+
 
 function createWindow() {
   win = new BrowserWindow({ width: 1180, height: 720, minWidth: 900, minHeight: 540, title: 'SmartDM', autoHideMenuBar: true, show: !startHidden,
-    titleBarStyle: 'hidden', titleBarOverlay: { color: '#eef2f9', symbolColor: '#1f2a3c', height: 34 },
+    titleBarStyle: 'hidden', titleBarOverlay: overlay(),
     icon: path.join(__dirname, '..', 'build', 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
   win.loadFile(path.join(__dirname, 'index.html'));
@@ -49,11 +56,15 @@ app.whenReady().then(async () => {
   let cfg = {};
   try { cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8')); } catch (e) { /* defaults */ }
   const defaultDir = cfg.defaultDir || path.join(app.getPath('downloads'), 'SmartDM');
-  manager = new DownloadManager({ dataDir, defaultDir, maxActive: cfg.maxActive || 3, maxSegments: cfg.maxSegments || 8, speedLimit: cfg.speedLimit || 0,
+  manager = new DownloadManager({ dataDir, defaultDir, maxActive: cfg.maxActive || 3, maxSegments: cfg.maxSegments || 8, speedLimit: cfg.speedLimit || 0, scheduler: cfg.scheduler,
     ytdlpPath: process.env.SMARTDM_YTDLP || binPath('yt-dlp.exe') || binPath('yt-dlp') || 'yt-dlp', ffmpegPath: binPath('ffmpeg.exe') ? path.dirname(binPath('ffmpeg.exe')) : null, jsRuntime: process.execPath });
   for (const i of manager.items.values()) if (i.type === 'video' && i.status === 'done') manager.resolveFile(i); // পুরনো সম্পন্ন ভিডিওর নাম/সাইজ ঠিক করা
   let extSeenAt = cfg.extSeenAt || 0;
-  const saveCfg = () => fs.writeFileSync(cfgFile, JSON.stringify({ defaultDir: manager.settings.defaultDir, maxActive: manager.settings.maxActive, maxSegments: manager.settings.maxSegments, speedLimit: manager.settings.speedLimit, extSeenAt, autostart: cfg.autostart }));
+  // অতিরিক্ত সেটিংস: প্রক্সি, ক্লিপবোর্ড, অ্যান্টিভাইরাস, থিম, সম্পন্ন হলে নোটিফিকেশন
+  const opt = { clipboard: true, avScan: false, avPath: '', theme: 'light', notify: true, proxy: { enabled: false, host: '', port: 8080, user: '', pass: '' }, ...(cfg.opt || {}) };
+  const applyProxy = () => setProxy(opt.proxy && opt.proxy.enabled ? opt.proxy : null);
+  applyProxy(); currentTheme = opt.theme;
+  const saveCfg = () => { try { Object.assign(cfg, { defaultDir: manager.settings.defaultDir, maxActive: manager.settings.maxActive, maxSegments: manager.settings.maxSegments, speedLimit: manager.settings.speedLimit, scheduler: manager.settings.scheduler, extSeenAt, opt }); fs.writeFileSync(cfgFile, JSON.stringify(cfg)); } catch (e) { /* ignore */ } };
 
   manager.on('update', (v) => BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('dm:update', v)));
   manager.on('removed', (id) => BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('dm:removed', id)));
@@ -63,13 +74,37 @@ app.whenReady().then(async () => {
   ipcMain.handle('dm:probe', (e, url) => manager.probeUrl(url).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
   ipcMain.handle('dm:videoInfo', (e, url) => manager.videoInfo(url).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
   ipcMain.handle('dm:redownload', (e, id) => manager.redownload(id));
-  ipcMain.handle('dm:copy', (e, t) => clipboard.writeText(String(t || '')));
+  ipcMain.handle('dm:copy', (e, t) => { lastClip = String(t || ''); clipboard.writeText(lastClip); });
   ipcMain.handle('dm:pause', (e, id) => manager.pause(id));
   ipcMain.handle('dm:resume', (e, id) => manager.resume(id));
   ipcMain.handle('dm:remove', (e, id, del) => manager.remove(id, del));
   ipcMain.handle('dm:openFile', (e, id) => { const i = manager.items.get(id); if (i) shell.openPath(manager.resolveFile(i) || path.join(i.dir, i.filename)); });
   ipcMain.handle('dm:openFolder', (e, id) => { const i = manager.items.get(id); if (!i) return; const f = manager.resolveFile(i) || path.join(i.dir, i.filename); fs.existsSync(f) ? shell.showItemInFolder(f) : shell.openPath(i.dir); });
-  ipcMain.handle('dm:settings', () => ({ ...manager.settings, ytdlpFound: !!binPath('yt-dlp.exe') || !!binPath('yt-dlp') }));
+  ipcMain.handle('dm:settings', () => ({ ...manager.settings, opt, version: app.getVersion(), ytdlpFound: !!binPath('yt-dlp.exe') || !!binPath('yt-dlp') }));
+  ipcMain.handle('dm:setOpt', (e, o) => {
+    if (!o || typeof o !== 'object') return opt;
+    for (const k of ['clipboard', 'avScan', 'notify']) if (k in o) opt[k] = !!o[k];
+    if (typeof o.avPath === 'string') opt.avPath = o.avPath.trim();
+    if (['light', 'dark'].includes(o.theme)) opt.theme = o.theme;
+    if (o.proxy) opt.proxy = { enabled: !!o.proxy.enabled, host: String(o.proxy.host || '').trim(), port: Math.max(1, Math.min(65535, +o.proxy.port || 8080)), user: String(o.proxy.user || ''), pass: String(o.proxy.pass || '') };
+    if (o.scheduler) { const sc = o.scheduler; const hm = (v) => (/^\d{2}:\d{2}$/.test(v || '') ? v : ''); manager.settings.scheduler = { enabled: !!sc.enabled, start: hm(sc.start) || '02:00', stop: hm(sc.stop), days: (sc.days || []).map(Number).filter((d) => d >= 0 && d <= 6), afterDone: ['none', 'exit', 'sleep', 'shutdown'].includes(sc.afterDone) ? sc.afterDone : 'none' }; }
+    applyProxy(); currentTheme = opt.theme; saveCfg();
+    BrowserWindow.getAllWindows().forEach((w) => { if (w.isDestroyed()) return; w.webContents.send('dm:theme', opt.theme); try { w.setTitleBarOverlay(overlay()); } catch (e) { /* ignore */ } });
+    return opt;
+  });
+  ipcMain.handle('dm:findUrl', (e, url) => manager.findByUrl(url));
+  ipcMain.handle('dm:updateUrl', (e, id, url) => { try { return { ok: true, v: manager.updateUrl(id, url) }; } catch (err) { return { ok: false, error: err.message }; } });
+  ipcMain.handle('dm:expandBatch', (e, text) => expandBatch(text));
+  ipcMain.handle('dm:addMany', async (e, list, common) => { let n = 0; const errs = []; for (const l of (list || []).slice(0, 5000)) { try { await manager.add({ ...common, url: l.url, filename: l.filename || '' }); n++; } catch (err) { errs.push(l.url + ': ' + err.message); } } return { ok: true, n, errs }; });
+  ipcMain.handle('dm:startQueue', () => manager.startQueue());
+  ipcMain.handle('dm:stopQueue', () => manager.stopQueue());
+  ipcMain.handle('dm:setQueue', (e, id, on) => manager.setQueue(id, on));
+  ipcMain.handle('dm:queueState', () => ({ running: manager.queueRunning, count: manager.queueCount() }));
+  ipcMain.handle('dm:setAfterAll', (e, a) => { afterAll = ['none', 'exit', 'sleep', 'shutdown'].includes(a) ? a : 'none'; return afterAll; });
+  ipcMain.handle('dm:getAfterAll', () => afterAll);
+  ipcMain.handle('dm:doAfter', (e, a) => doAfter(a));
+  ipcMain.on('dm:drag', (e, id) => { const i = manager.items.get(id); if (!i || i.status !== 'done') return; const f = manager.resolveFile(i); if (f && fs.existsSync(f)) e.sender.startDrag({ file: f, icon: nativeImage.createFromPath(path.join(__dirname, '..', 'build', 'icon.png')).resize({ width: 32, height: 32 }) }); });
+  ipcMain.handle('dm:pickFile', async () => { const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Program', extensions: ['exe', 'bat', 'cmd'] }] }); return r.canceled ? null : r.filePaths[0]; });
   ipcMain.handle('dm:setSettings', (e, s) => { if (s.defaultDir) manager.settings.defaultDir = s.defaultDir; if (s.maxActive) manager.settings.maxActive = Math.max(1, Math.min(10, +s.maxActive)); if (s.speedLimit !== undefined) manager.settings.speedLimit = Math.max(0, +s.speedLimit || 0) * 1024; if (s.maxSegments) manager.settings.maxSegments = Math.max(1, Math.min(16, +s.maxSegments)); saveCfg(); return true; });
   ipcMain.handle('dm:chooseDir', async () => { const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
 
@@ -89,11 +124,11 @@ app.whenReady().then(async () => {
     }
     // স্টোরে প্রকাশ না হলে: এক্সটেনশন ফোল্ডার তৈরি রেখে chrome://extensions খোলা
     const src = extDir(); const dest = path.join(dataDir, 'browser-extension');
-    if (src) { fs.rmSync(dest, { recursive: true, force: true }); fs.cpSync(src, dest, { recursive: true }); clipboard.writeText(dest); }
+    if (src) { fs.rmSync(dest, { recursive: true, force: true }); fs.cpSync(src, dest, { recursive: true }); lastClip = dest; clipboard.writeText(dest); }
     if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '', 'chrome', 'chrome://extensions'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
     return { mode: 'manual', path: dest };
   });
-  try { await startApi(manager, { port: 6800, onShow: (item) => openPopup(item.id), onExtension: markExt }); } catch (e) { console.error('port 6800 busy'); }
+  try { await startApi(manager, { port: 6800, onShow: (item) => openPopup(item.id), onExtension: markExt, onBatch: (b) => toMain('dm:batch', b) }); } catch (e) { console.error('port 6800 busy'); }
 
   // Windows চালু হলে অটো-স্টার্ট (IDM-এর মতো); সেটিংসে বন্ধ করা যায়
   const setAutostart = (on) => { if (process.platform !== 'win32' || !app.isPackaged) return;
@@ -102,12 +137,62 @@ app.whenReady().then(async () => {
   let autostart = cfg.autostart !== false;
   setAutostart(autostart);
   ipcMain.handle('dm:getAutostart', () => autostart);
-  ipcMain.handle('dm:setAutostart', (e, on) => { autostart = !!on; cfg.autostart = autostart; setAutostart(autostart); try { fs.writeFileSync(cfgFile, JSON.stringify({ ...cfg, defaultDir: manager.settings.defaultDir, maxActive: manager.settings.maxActive, maxSegments: manager.settings.maxSegments, speedLimit: manager.settings.speedLimit, extSeenAt, autostart })); } catch (err) { /* ignore */ } return autostart; });
+  ipcMain.handle('dm:setAutostart', (e, on) => { autostart = !!on; cfg.autostart = autostart; setAutostart(autostart); saveCfg(); return autostart; });
+
+  // সব শেষ হলে: অ্যাপ বন্ধ / স্লিপ / কম্পিউটার বন্ধ (IDM-এর মতো) — ৩০ সেকেন্ডের সুযোগে বাতিল করা যায়
+  function doAfter(a) {
+    if (a === 'exit') { quitting = true; app.quit(); }
+    else if (a === 'sleep' && process.platform === 'win32') execFile('rundll32.exe', ['powrprof.dll,SetSuspendState', '0,1,0'], () => {});
+    else if (a === 'shutdown' && process.platform === 'win32') { manager.shutdown(); execFile('shutdown', ['/s', '/t', '0'], () => {}); }
+    return true;
+  }
+  const askAfter = (a, why) => { if (a && a !== 'none') toMain('dm:afterAction', { action: a, why }); };
+  manager.on('queueDone', () => askAfter(manager.settings.scheduler.afterDone, 'queue'));
+  manager.on('idle', () => { if (afterAll !== 'none') { const a = afterAll; afterAll = 'none'; askAfter(a, 'all'); } });
+
+  // ডাউনলোড চলার সময় কম্পিউটার যেন নিজে স্লিপে না যায়
+  let psb = null;
+  setInterval(() => { const busy = [...manager.items.values()].some((i) => i.status === 'downloading'); if (busy && psb === null) psb = powerSaveBlocker.start('prevent-app-suspension'); else if (!busy && psb !== null) { powerSaveBlocker.stop(psb); psb = null; } }, 5000).unref();
+
+  // সম্পন্ন হলে: নোটিফিকেশন + (চালু থাকলে) অ্যান্টিভাইরাস স্ক্যান
+  const defender = () => [path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Windows Defender', 'MpCmdRun.exe')].find((p) => fs.existsSync(p));
+  manager.on('completed', (v, file) => {
+    if (opt.notify && Notification.isSupported()) { const n = new Notification({ title: 'ডাউনলোড সম্পন্ন', body: v.filename || '', icon: path.join(__dirname, '..', 'build', 'icon.png') }); n.on('click', () => shell.showItemInFolder(file)); n.show(); }
+    if (!opt.avScan || !fs.existsSync(file)) return;
+    const it = manager.items.get(v.id); if (!it) return;
+    const custom = opt.avPath && fs.existsSync(opt.avPath) ? opt.avPath : null;
+    const exe = custom || defender(); if (!exe) { it.scan = 'error'; manager._emit(it); return; }
+    const args = custom ? [file] : ['-Scan', '-ScanType', '3', '-File', file];
+    it.scan = 'scanning'; manager._emit(it);
+    execFile(exe, args, { windowsHide: true, timeout: 10 * 60 * 1000 }, (err) => {
+      const code = err ? (typeof err.code === 'number' ? err.code : -1) : 0;
+      it.scan = code === 0 ? 'clean' : (!custom && code === 2) ? 'threat' : custom ? 'done' : 'error'; manager._emit(it);
+      if (it.scan === 'threat' && Notification.isSupported()) new Notification({ title: '⚠ ভাইরাস পাওয়া গেছে', body: (v.filename || '') + ' — Windows Defender ব্যবস্থা নিয়েছে' }).show();
+    });
+  });
+
+  // ক্লিপবোর্ড মনিটর
+  lastClip = clipboard.readText();
+  setInterval(() => {
+    let t = ''; try { t = clipboard.readText().trim(); } catch (e) { return; }
+    if (t === lastClip) return; lastClip = t;
+    if (!opt.clipboard || t.length > 2000 || /\s/.test(t) || !/^https?:\/\//i.test(t) || manager.findByUrl(t)) return;
+    let pathname = ''; try { pathname = new URL(t).pathname; } catch (e) { return; }
+    if (CLIP_EXT.test(pathname)) toMain('dm:prefill', { url: t });
+  }, 1000).unref();
+
+  // নতুন ভার্সন আছে কিনা (দিনে একবার, GitHub Releases থেকে)
+  const newer = (a, b) => { const x = a.replace(/^v/, '').split('.').map(Number), y = b.replace(/^v/, '').split('.').map(Number); for (let k = 0; k < 3; k++) { if ((x[k] || 0) > (y[k] || 0)) return true; if ((x[k] || 0) < (y[k] || 0)) return false; } return false; };
+  let latest = null;
+  const checkUpdate = async () => { try { const r = await net.fetch('https://api.github.com/repos/Sobuj71/smartdm/releases/latest', { headers: { 'User-Agent': 'SmartDM', Accept: 'application/vnd.github+json' } }); if (!r.ok) return; const j = await r.json(); if (j && j.tag_name && newer(j.tag_name, app.getVersion())) { latest = j.tag_name; BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('dm:newVersion', latest)); } } catch (e) { /* অফলাইন */ } };
+  ipcMain.handle('dm:latest', () => latest);
+  ipcMain.handle('dm:openReleases', () => shell.openExternal('https://github.com/Sobuj71/smartdm/releases/latest'));
+  setTimeout(checkUpdate, 15000); setInterval(checkUpdate, 24 * 3600 * 1000).unref();
 
   createWindow();
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'build', 'icon.png')).resize({ width: 16, height: 16 }));
   tray.setToolTip('SmartDM');
-  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'খুলুন', click: showWin }, { label: 'বন্ধ করুন', click: () => { quitting = true; app.quit(); } }]));
+  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'খুলুন', click: showWin }, { label: 'কিউ চালু করুন', click: () => manager.startQueue() }, { label: 'কিউ থামান', click: () => manager.stopQueue() }, { type: 'separator' }, { label: 'বন্ধ করুন', click: () => { quitting = true; app.quit(); } }]));
   tray.on('click', showWin);
 });
 

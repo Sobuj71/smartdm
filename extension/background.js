@@ -16,10 +16,19 @@ chrome.runtime.onInstalled.addListener(() => {
   chrome.storage.local.get({ capture: true }, (v) => chrome.storage.local.set(v));
   chrome.contextMenus.create({ id: 'sdm-link', title: 'SmartDM দিয়ে ডাউনলোড', contexts: ['link', 'video', 'audio'] });
   chrome.contextMenus.create({ id: 'sdm-video', title: 'SmartDM দিয়ে এই পেজের ভিডিও ডাউনলোড', contexts: ['page'] });
+  chrome.contextMenus.create({ id: 'sdm-all', title: 'SmartDM দিয়ে এই পেজের সব লিংক নামান', contexts: ['page'] });
 });
+
+async function sendAll(tabId, referrer) {
+  const links = await chrome.tabs.sendMessage(tabId, { type: 'links' });
+  if (!links || !links.length) return { ok: false, error: 'এই পেজে কোনো লিংক পাওয়া যায়নি' };
+  const r = await fetch(API + '/batch', { method: 'POST', headers: H, body: JSON.stringify({ links, referrer, cookie: await cookieFor(referrer) }) });
+  return r.json();
+}
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   try {
+    if (info.menuItemId === 'sdm-all') { const r = await sendAll(tab.id, info.pageUrl || tab.url); return badge(r.ok ? '✔' : '!', r.ok ? '#16a34a' : '#dc2626'); }
     const isVideoPage = info.menuItemId === 'sdm-video';
     const url = isVideoPage ? (info.pageUrl || tab.url) : (info.linkUrl || info.srcUrl);
     const r = await send({ url, video: isVideoPage, referrer: info.pageUrl });
@@ -45,6 +54,9 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   (async () => {
     if (msg.type === 'status') return reply({ app: await alive(), videoSite: VIDEO_SITES.test(msg.url || '') });
     if (msg.type === 'video') { const r = await send({ url: msg.url, video: true, referrer: msg.referrer }); return reply(r); }
+    if (msg.type === 'file') { const r = await send({ url: msg.url, filename: msg.filename || '', referrer: msg.referrer }); return reply(r); }
+    if (msg.type === 'all') return reply(await sendAll(msg.tabId, msg.referrer));
+    if (msg.type === 'media') { const tabId = msg.tabId || (sender.tab && sender.tab.id); return reply(await mediaOf(tabId)); }
   })().catch((e) => reply({ ok: false, error: e.message }));
   return true;
 });
@@ -52,3 +64,34 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
 chrome.runtime.onStartup.addListener(() => { alive(); });
 chrome.runtime.onInstalled.addListener(() => { alive(); });
 alive();
+
+// ===== পেজে চলা ভিডিও/অডিও ধরা (IDM-এর "Download this video" প্যানেলের মতো) =====
+const MEDIA_CT = /^(video\/|audio\/|application\/(vnd\.apple\.mpegurl|x-mpegurl|dash\+xml))/i;
+const MEDIA_EXT = /\.(m3u8|mpd|mp4|webm|mkv|mov|flv|m4v|mp3|m4a|aac|ogg|opus|wav)(\?|$)/i;
+const SKIP_HOST = /(googlevideo\.com|youtube\.com|ytimg\.com|fbcdn\.net|doubleclick\.net|googlesyndication\.com)$/i;
+async function mediaOf(tabId) { const k = 'm' + tabId; const v = await chrome.storage.session.get(k); return v[k] || []; }
+async function saveMedia(tabId, list) { await chrome.storage.session.set({ ['m' + tabId]: list }); }
+chrome.webRequest.onHeadersReceived.addListener((d) => {
+  if (d.tabId < 0 || d.statusCode >= 400 || !/^https?:/i.test(d.url)) return;
+  let host = ''; try { host = new URL(d.url).hostname; } catch (e) { return; }
+  if (SKIP_HOST.test(host)) return;
+  const hv = (n) => ((d.responseHeaders || []).find((h) => h.name.toLowerCase() === n) || {}).value || '';
+  const ct = hv('content-type'), cr = /\/(\d+)$/.exec(hv('content-range'));
+  const size = cr ? +cr[1] : +hv('content-length') || 0;
+  const path = (() => { try { return new URL(d.url).pathname; } catch (e) { return ''; } })();
+  const isList = /mpegurl|dash\+xml/i.test(ct) || /\.(m3u8|mpd)$/i.test(path);
+  if (!isList && !MEDIA_CT.test(ct) && !MEDIA_EXT.test(path)) return;
+  if (/\.(ts|m4s)$/i.test(path) || (!isList && size && size < 300 * 1024)) return; // ছোট টুকরা বাদ
+  (async () => {
+    const list = await mediaOf(d.tabId);
+    const key = d.url.split('?')[0];
+    if (list.some((x) => x.url.split('?')[0] === key)) return;
+    list.unshift({ url: d.url, size, kind: isList ? 'stream' : (/^audio\//i.test(ct) || /\.(mp3|m4a|aac|ogg|opus|wav)/i.test(path) ? 'audio' : 'video'), name: decodeURIComponent(path.split('/').pop() || 'media') });
+    await saveMedia(d.tabId, list.slice(0, 20));
+    chrome.action.setBadgeText({ tabId: d.tabId, text: String(Math.min(list.length, 99)) }); chrome.action.setBadgeBackgroundColor({ tabId: d.tabId, color: '#1a56db' });
+    chrome.tabs.sendMessage(d.tabId, { type: 'mediaFound', count: list.length }).catch(() => {});
+  })();
+}, { urls: ['<all_urls>'], types: ['media', 'xmlhttprequest', 'other'] }, ['responseHeaders']);
+// পেজ বদলালে পুরনো তালিকা মুছে ফেলা
+chrome.tabs.onUpdated.addListener((tabId, info) => { if (info.status === 'loading' && info.url) { saveMedia(tabId, []); chrome.action.setBadgeText({ tabId, text: '' }); } });
+chrome.tabs.onRemoved.addListener((tabId) => chrome.storage.session.remove('m' + tabId));

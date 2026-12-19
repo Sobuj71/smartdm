@@ -73,3 +73,32 @@ pre{background:rgba(255,255,255,.6);padding:12px;border-radius:10px;white-space:
 .lbl2{font-size:12px;color:#6b7a90}.free{float:right;color:#34445c;font-weight:600}
 select.in{appearance:auto}
 .steps{padding-left:20px;line-height:1.9;margin:0 0 10px}
+
+/* নতুন অংশ: ব্যাচ, শিডিউলার, ড্রপ, ডার্ক থিম */
+.in.mini{flex:none;width:auto;padding:6px 8px;font-size:12px}.in.w80{flex:none;width:90px}
+.warn{background:rgba(255,236,200,.9);border:1px solid #f3c46a;color:#7a5200;border-radius:9px;padding:6px 10px;font-size:12px;margin:-4px 0 10px}
+.banner.info{background:rgba(220,235,255,.9);border-color:#9cc3f5;color:#1d4f91}
+dialog.wide{width:720px}
+.ta{width:100%;margin-top:8px;resize:vertical;font-family:Consolas,monospace;font-size:12px}
+.blist{max-height:260px;overflow:auto;border:1px solid rgba(160,174,192,.35);border-radius:10px;background:rgba(255,255,255,.55);margin-bottom:12px}
+.blist label{display:flex;gap:8px;align-items:center;padding:6px 10px;border-bottom:1px solid rgba(160,174,192,.2);font-size:12px}
+.blist label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.blist label em{margin-left:auto;color:#6b7a90;font-style:normal;flex:none}
+.days{display:flex;gap:6px;flex-wrap:wrap}.days label{display:flex;gap:4px;align-items:center;font-size:12px;background:rgba(255,255,255,.7);padding:4px 8px;border-radius:8px}
+.big-count{font-size:15px;margin:6px 0 4px}
+.drop{position:fixed;inset:0;z-index:100;display:grid;place-items:center;background:rgba(47,128,237,.25);color:#fff;font-size:22px;font-weight:700;border:4px dashed #fff;pointer-events:none}
+.tag{font-size:10px;padding:1px 6px;border-radius:6px;background:rgba(120,135,160,.2);color:#4a5568}.tag.ok{background:#d7f5e6;color:#15784b}.tag.bad{background:#fde0e0;color:#b42323}.tag.q{background:#e5e9ff;color:#3946a8}
+.card[draggable=true]{cursor:grab}
+body.dark{color:#e3e8f2;background:linear-gradient(135deg,#1d1f3a 0%,#132a46 40%,#123a35 75%,#10343a 100%)}
+body.dark #titlebar{background:#161b26;color:#e3e8f2}
+body.dark #app{background:rgba(22,27,38,.72);border-color:rgba(255,255,255,.08)}
+body.dark .search input,body.dark .in,body.dark .ibtn,body.dark .btn.ghost,body.dark .chip,body.dark .days label{background:rgba(40,48,64,.85);color:#e3e8f2;border-color:rgba(255,255,255,.12)}
+body.dark .btn.ghost:hover,body.dark .ibtn:hover{background:#2c3547}
+body.dark .card{background:rgba(35,42,57,.8);border-color:rgba(255,255,255,.06)}body.dark .card.sel{background:rgba(45,55,75,.95)}
+body.dark .nav{color:#c9d2e2}body.dark .nav:hover{background:rgba(255,255,255,.06)}body.dark .nav.on{background:rgba(60,196,143,.15);color:#7ce3b4}
+body.dark .pct,body.dark .size,body.dark .free{color:#e3e8f2}body.dark .muted,body.dark .meta,body.dark .sec,body.dark .lbl,body.dark .lbl2,body.dark .empty{color:#97a3b8}
+body.dark dialog.glass{background:rgba(26,31,44,.96);color:#e3e8f2;border-color:rgba(255,255,255,.1)}
+body.dark pre,body.dark .blist{background:rgba(15,19,28,.6);color:#e3e8f2}
+body.dark .ctx{background:rgba(30,36,50,.98);color:#e3e8f2}body.dark .ctx div:hover{background:#2c3a55}body.dark .ctx hr{border-color:#3a4458}
+body.dark .btns button{color:#c9d2e2}body.dark .tag{background:rgba(255,255,255,.1);color:#c9d2e2}
+body.dark .banner{background:rgba(80,64,20,.55);border-color:#8a6d1a;color:#f3dc9a}body.dark .banner.info{background:rgba(30,60,110,.55);border-color:#3e6fb5;color:#bcd6ff}body.dark .warn{background:rgba(80,64,20,.55);color:#f3dc9a}
+dialog.glass{max-height:92vh;overflow:auto}
