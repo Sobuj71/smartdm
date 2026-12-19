@@ -387,7 +387,7 @@ class DownloadManager extends EventEmitter {
 }
 
 // ব্রাউজার এক্সটেনশনের জন্য লোকাল API (শুধু chrome-extension:// অরিজিন)
-function startApi(manager, { port = 6800, onShow } = {}) {
+function startApi(manager, { port = 6800, onShow, onExtension } = {}) {
   const server = http.createServer((req, res) => {
     const origin = req.headers.origin || '';
     const allowed = origin.startsWith('chrome-extension://') || origin.startsWith('moz-extension://');
@@ -399,6 +399,7 @@ function startApi(manager, { port = 6800, onShow } = {}) {
     if (req.method === 'OPTIONS') { res.writeHead(allowed ? 204 : 403); return res.end(); }
     const json = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
     if (req.headers['x-smartdm'] !== '1' || (origin && !allowed)) return json(403, { ok: false, error: 'forbidden' });
+    if (allowed && onExtension) onExtension();
     if (req.method === 'GET' && req.url === '/ping') return json(200, { ok: true, app: 'SmartDM' });
     if (req.method === 'POST' && req.url === '/add') {
       let body = '';

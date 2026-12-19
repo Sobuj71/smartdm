@@ -14,6 +14,7 @@
     <div class="grow"></div>
     <button class="ibtn" id="btnSet" title="সেটিংস">⚙</button>
   </div>
+  <div id="banner" class="banner" hidden><span>🌐 ব্রাউজার ইন্টিগ্রেশন চালু নেই — চালু করলে Chrome/Edge-এর ডাউনলোড নিজে থেকে SmartDM-এ আসবে।</span><button class="btn green sm" id="btnEnable">এখনই চালু করুন</button><button class="x" id="btnBannerX" title="বন্ধ">✕</button></div>
   <div class="body">
     <nav id="side"></nav>
     <main id="list"></main>
@@ -32,7 +33,10 @@
     <div class="muted" style="margin:8px 0 4px">কোয়ালিটি বেছে নিন</div>
     <div id="vchips" class="chips"></div>
   </div>
-  <div class="frow"><span class="lbl">সেভ করুন</span><input id="dir" class="in" readonly><button class="btn ghost" id="pick">বদলান</button></div>
+  <div class="frow two">
+    <div class="col"><span class="lbl2">ক্যাটাগরি</span><select id="cat" class="in"><option value="video">🎬 ভিডিও</option><option value="music">🎵 মিউজিক</option><option value="document">📄 ডকুমেন্ট</option><option value="program">⚙ প্রোগ্রাম</option><option value="compressed">🗜 কমপ্রেসড</option><option value="image">🖼 ছবি</option><option value="other">📁 সাধারণ</option></select></div>
+    <div class="col grow"><span class="lbl2">সেভ করুন <span id="free" class="free"></span></span><div class="row"><input id="dir" class="in" readonly><button class="btn ghost" id="pick">বদলান</button></div></div>
+  </div>
   <div class="frow" id="schedRow" hidden><span class="lbl">সময়</span><input type="datetime-local" id="when" class="in"></div>
   <div class="err" id="addErr"></div>
   <div class="dfoot"><button class="btn ghost" id="btnLater">পরে ডাউনলোড</button><div class="grow"></div><button class="btn ghost" id="cancelAdd">বাতিল ✕</button><button class="btn green" id="doAdd">ডাউনলোড ⬇</button></div>
@@ -45,8 +49,13 @@
   <div class="frow"><span class="lbl">সেগমেন্ট সংখ্যা</span><input id="sSeg" type="number" min="1" max="16" class="in"></div>
   <div class="frow"><span class="lbl">স্পিড লিমিট (KB/s)</span><input id="sLim" type="number" min="0" class="in"></div>
   <div class="muted" id="ytHint"></div>
+  <div class="frow" style="margin-top:12px"><span class="lbl">ব্রাউজার</span><button class="btn ghost" id="sEnable">🌐 ব্রাউজারে এক্সটেনশন চালু করুন</button></div>
   <div class="dfoot"><div class="grow"></div><button class="btn ghost" id="cancelSet">বন্ধ</button><button class="btn green" id="saveSet">সেভ</button></div>
 </dialog>
 
+<dialog id="dlgExt" class="glass"><div class="dhead">ব্রাউজারে SmartDM চালু করুন</div>
+  <ol class="steps"><li>খুলে যাওয়া <b>chrome://extensions</b> পেজে ডান-উপরে <b>Developer mode</b> চালু করুন।</li><li><b>Load unpacked</b> চাপুন।</li><li>ফোল্ডার বাছাইয়ে নিচের পাথ পেস্ট করুন (কপি করা আছে) → <b>Select Folder</b>।</li></ol>
+  <pre id="extPath"></pre><div class="muted">একবার করলেই হবে। চালু হলে এই বার্তা নিজে সরে যাবে।</div>
+  <div class="dfoot"><button class="btn ghost" id="copyPath">পাথ কপি</button><div class="grow"></div><button class="btn green" id="closeExt">ঠিক আছে</button></div></dialog>
 <dialog id="dlgProp" class="glass"><div class="dhead">প্রপার্টিজ</div><pre id="propTxt"></pre><div class="dfoot"><div class="grow"></div><button class="btn green" id="closeProp">ঠিক আছে</button></div></dialog>
 <script src="renderer.js"></script></body></html>

@@ -3,6 +3,8 @@ const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, cli
 const path = require('path');
 const fs = require('fs');
 const { DownloadManager, startApi } = require('./engine');
+const { execFile, spawn } = require('child_process');
+const cfgExt = require('./config');
 
 let win = null, tray = null, manager = null, quitting = false;
 const lock = app.requestSingleInstanceLock();
@@ -34,7 +36,8 @@ app.whenReady().then(async () => {
   const defaultDir = cfg.defaultDir || path.join(app.getPath('downloads'), 'SmartDM');
   manager = new DownloadManager({ dataDir, defaultDir, maxActive: cfg.maxActive || 3, maxSegments: cfg.maxSegments || 8, speedLimit: cfg.speedLimit || 0,
     ytdlpPath: process.env.SMARTDM_YTDLP || binPath('yt-dlp.exe') || binPath('yt-dlp') || 'yt-dlp', ffmpegPath: binPath('ffmpeg.exe') ? path.dirname(binPath('ffmpeg.exe')) : null });
-  const saveCfg = () => fs.writeFileSync(cfgFile, JSON.stringify({ defaultDir: manager.settings.defaultDir, maxActive: manager.settings.maxActive, maxSegments: manager.settings.maxSegments, speedLimit: manager.settings.speedLimit }));
+  let extSeenAt = cfg.extSeenAt || 0;
+  const saveCfg = () => fs.writeFileSync(cfgFile, JSON.stringify({ defaultDir: manager.settings.defaultDir, maxActive: manager.settings.maxActive, maxSegments: manager.settings.maxSegments, speedLimit: manager.settings.speedLimit, extSeenAt }));
 
   manager.on('update', (v) => win && !win.isDestroyed() && win.webContents.send('dm:update', v));
   manager.on('removed', (id) => win && !win.isDestroyed() && win.webContents.send('dm:removed', id));
@@ -54,7 +57,27 @@ app.whenReady().then(async () => {
   ipcMain.handle('dm:setSettings', (e, s) => { if (s.defaultDir) manager.settings.defaultDir = s.defaultDir; if (s.maxActive) manager.settings.maxActive = Math.max(1, Math.min(10, +s.maxActive)); if (s.speedLimit !== undefined) manager.settings.speedLimit = Math.max(0, +s.speedLimit || 0) * 1024; if (s.maxSegments) manager.settings.maxSegments = Math.max(1, Math.min(16, +s.maxSegments)); saveCfg(); return true; });
   ipcMain.handle('dm:chooseDir', async () => { const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
 
-  try { await startApi(manager, { port: 6800, onShow: () => {} }); } catch (e) { dialog.showErrorBox('SmartDM', 'পোর্ট 6800 ব্যস্ত। ব্রাউজার এক্সটেনশন কাজ নাও করতে পারে।'); }
+  const markExt = () => { if (Date.now() - extSeenAt > 5000) { extSeenAt = Date.now(); saveCfg(); } };
+  const extDir = () => [path.join(process.resourcesPath || '', 'extension'), path.join(__dirname, '..', 'extension')].find((p) => fs.existsSync(path.join(p, 'manifest.json')));
+  ipcMain.handle('dm:extStatus', () => ({ seen: extSeenAt > 0, seenAt: extSeenAt, hasStoreId: !!(cfgExt.chromeId || cfgExt.edgeId) }));
+  ipcMain.handle('dm:freeSpace', async (e, dir) => { try { fs.mkdirSync(dir, { recursive: true }); const st = await fs.promises.statfs(dir); return st.bavail * st.bsize; } catch (err) { return 0; } });
+  ipcMain.handle('dm:enableBrowser', async () => {
+    if (cfgExt.chromeId || cfgExt.edgeId) {
+      // এক ক্লিকে চালু: রেজিস্ট্রিতে external extension যোগ + স্টোর পেজ খোলা
+      if (process.platform === 'win32') {
+        if (cfgExt.chromeId) execFile('reg', ['add', `HKCU\\Software\\Google\\Chrome\\Extensions\\${cfgExt.chromeId}`, '/v', 'update_url', '/t', 'REG_SZ', '/d', 'https://clients2.google.com/service/update2/crx', '/f'], () => {});
+        if (cfgExt.edgeId) execFile('reg', ['add', `HKCU\\Software\\Microsoft\\Edge\\Extensions\\${cfgExt.edgeId}`, '/v', 'update_url', '/t', 'REG_SZ', '/d', 'https://edge.microsoft.com/extensionwebstorebase/v1/crx', '/f'], () => {});
+      }
+      if (cfgExt.chromeId) shell.openExternal(`https://chromewebstore.google.com/detail/${cfgExt.chromeId}`);
+      return { mode: 'store' };
+    }
+    // স্টোরে প্রকাশ না হলে: এক্সটেনশন ফোল্ডার তৈরি রেখে chrome://extensions খোলা
+    const src = extDir(); const dest = path.join(dataDir, 'browser-extension');
+    if (src) { fs.rmSync(dest, { recursive: true, force: true }); fs.cpSync(src, dest, { recursive: true }); clipboard.writeText(dest); }
+    if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '', 'chrome', 'chrome://extensions'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
+    return { mode: 'manual', path: dest };
+  });
+  try { await startApi(manager, { port: 6800, onShow: () => {}, onExtension: markExt }); } catch (e) { dialog.showErrorBox('SmartDM', 'পোর্ট 6800 ব্যস্ত। ব্রাউজার এক্সটেনশন কাজ নাও করতে পারে।'); }
 
   createWindow();
   tray = new Tray(nativeImage.createFromPath(path.join(__dirname, '..', 'build', 'icon.png')).resize({ width: 16, height: 16 }));

@@ -79,12 +79,17 @@ dm.onRemoved((id) => { items.delete(id); render(); });
 dm.list().then((l) => { l.forEach((v) => items.set(v.id, v)); render(); });
 
 // নতুন টাস্ক
-let curDir = '', fmtSel = null, probeTimer = null, probeSeq = 0;
+let curDir = '', baseDir = '', dirManual = false, fmtSel = null, probeTimer = null, probeSeq = 0;
+const CAT_DIR = { video: 'Video', music: 'Music', document: 'Documents', program: 'Programs', compressed: 'Compressed', image: 'Images', other: 'General' };
+const joinDir = (b, n) => b + (b.includes('\\') ? '\\' : '/') + n;
+async function showFree() { const f = await dm.freeSpace(curDir); $('#free').textContent = f ? 'খালি: ' + fmt(f) : ''; }
+function applyCat() { if (!dirManual) { curDir = joinDir(baseDir, CAT_DIR[$('#cat').value]); $('#dir').value = curDir; showFree(); } }
 function setAddIcon(name, video) { const c = catOf({ filename: name, type: video ? 'video' : 'file' }); const e = (extOf(name) || (video ? 'vid' : '?')).toUpperCase(); $('#addIco').className = 'ico big c-' + c; $('#addIco').innerHTML = `${ICON[c]}<span>${esc(e)}</span>`; }
-async function resetAdd() { const s = await dm.settings(); curDir = s.defaultDir; $('#dir').value = curDir; ['#url', '#fname', '#when'].forEach((k) => ($(k).value = '')); $('#fsize').textContent = ''; $('#isVideo').checked = false; $('#vbox').hidden = true; $('#schedRow').hidden = true; $('#addErr').textContent = ''; fmtSel = null; setAddIcon('', false); }
+async function resetAdd() { const s = await dm.settings(); baseDir = s.defaultDir; dirManual = false; $('#cat').value = 'other'; applyCat(); ['#url', '#fname', '#when'].forEach((k) => ($(k).value = '')); $('#fsize').textContent = ''; $('#isVideo').checked = false; $('#vbox').hidden = true; $('#schedRow').hidden = true; $('#addErr').textContent = ''; fmtSel = null; setAddIcon('', false); }
 $('#btnAdd').onclick = async () => { await resetAdd(); $('#dlgAdd').showModal(); $('#url').focus(); };
 $('#cancelAdd').onclick = () => $('#dlgAdd').close();
-$('#pick').onclick = async () => { const d = await dm.chooseDir(); if (d) { curDir = d; $('#dir').value = d; } };
+$('#pick').onclick = async () => { const d = await dm.chooseDir(); if (d) { dirManual = true; curDir = d; $('#dir').value = d; showFree(); } };
+$('#cat').onchange = () => { dirManual = false; applyCat(); };
 $('#btnLater').onclick = () => { $('#schedRow').hidden = !$('#schedRow').hidden; };
 $('#url').oninput = () => { clearTimeout(probeTimer); probeTimer = setTimeout(inspect, 600); };
 $('#isVideo').onchange = inspect;
@@ -96,14 +101,14 @@ async function inspect() {
     const r = await dm.videoInfo(url); if (seq !== probeSeq) return; $('#fsize').textContent = '';
     if (!r.ok) { $('#addErr').textContent = r.error; $('#vbox').hidden = true; return; }
     const v = r.v; $('#vbox').hidden = false; $('#vtitle').textContent = v.title || ''; $('#vthumb').src = v.thumbnail || ''; $('#vmeta').textContent = [v.uploader, v.duration ? hms(v.duration) : ''].filter(Boolean).join(' • ');
-    $('#fname').value = v.title || ''; setAddIcon('x.mp4', true);
+    $('#fname').value = v.title || ''; setAddIcon('x.mp4', true); $('#cat').value = 'video'; applyCat();
     $('#vchips').innerHTML = v.options.map((o, k) => `<div class="chip${k === (v.options.length > 2 ? 1 : 0) ? ' on' : ''}" data-k="${k}"><b>${esc(o.ext)}</b>${esc(o.label)}</div>`).join('');
     const pre = v.options.length > 2 ? 1 : 0; fmtSel = v.options[pre].format; $('#vchips').onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; document.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c)); fmtSel = v.options[+c.dataset.k].format; };
   } else {
     $('#vbox').hidden = true; $('#fsize').textContent = 'যাচাই হচ্ছে…';
     const r = await dm.probe(url); if (seq !== probeSeq) return;
     if (!r.ok) { $('#fsize').textContent = ''; $('#addErr').textContent = r.error; return; }
-    $('#fsize').textContent = r.v.size ? fmt(r.v.size) : 'সাইজ অজানা'; if (!$('#fname').value) $('#fname').value = r.v.name; setAddIcon($('#fname').value, false);
+    $('#fsize').textContent = r.v.size ? fmt(r.v.size) : 'সাইজ অজানা'; if (!$('#fname').value) $('#fname').value = r.v.name; setAddIcon($('#fname').value, false); $('#cat').value = catOf({ filename: $('#fname').value, type: 'file' }); applyCat();
   }
 }
 $('#fname').oninput = () => setAddIcon($('#fname').value, $('#isVideo').checked);
@@ -120,3 +125,11 @@ $('#btnSet').onclick = async () => { const s = await dm.settings(); $('#sDir').v
 $('#sPick').onclick = async () => { const d = await dm.chooseDir(); if (d) $('#sDir').value = d; };
 $('#cancelSet').onclick = () => $('#dlgSet').close();
 $('#saveSet').onclick = async () => { await dm.setSettings({ defaultDir: $('#sDir').value, maxActive: $('#sMax').value, maxSegments: $('#sSeg').value, speedLimit: $('#sLim').value }); $('#dlgSet').close(); };
+
+// ব্রাউজার ইন্টিগ্রেশন
+async function refreshExt() { const st = await dm.extStatus(); const dismissed = sessionStorage.getItem('bannerX') === '1'; $('#banner').hidden = st.seen || dismissed; if (!st.seen) setTimeout(refreshExt, 4000); }
+async function enableBrowser() { const r = await dm.enableBrowser(); if (r.mode === 'manual') { $('#extPath').textContent = r.path; $('#dlgExt').showModal(); } }
+$('#btnEnable').onclick = enableBrowser; $('#sEnable').onclick = () => { $('#dlgSet').close(); enableBrowser(); };
+$('#btnBannerX').onclick = () => { sessionStorage.setItem('bannerX', '1'); $('#banner').hidden = true; };
+$('#closeExt').onclick = () => $('#dlgExt').close(); $('#copyPath').onclick = () => dm.copy($('#extPath').textContent);
+refreshExt();

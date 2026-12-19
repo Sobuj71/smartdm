@@ -48,3 +48,7 @@ chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   })().catch((e) => reply({ ok: false, error: e.message }));
   return true;
 });
+
+chrome.runtime.onStartup.addListener(() => { alive(); });
+chrome.runtime.onInstalled.addListener(() => { alive(); });
+alive();

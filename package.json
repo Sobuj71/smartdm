@@ -25,6 +25,14 @@
         "filter": [
           "**/*"
         ]
+      },
+      {
+        "from": "extension",
+        "to": "extension",
+        "filter": [
+          "**/*",
+          "!*.zip"
+        ]
       }
     ],
     "win": {
@@ -42,7 +50,7 @@
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
       "shortcutName": "SmartDM",
-      "artifactName": "SmartDM-Setup-${version}.exe",
+      "artifactName": "SmartDM-Setup.exe",
       "language": "1093"
     }
   },
