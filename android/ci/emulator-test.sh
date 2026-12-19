@@ -92,8 +92,8 @@ for v in "${VIDS[@]}"; do share "$v" --ez test_autostart true; sleep 45; done
 sleep 60
 start_main --ei tab 0
 shot 15-downloads-videos-dark 4
-log "---- video results ----"
-adb logcat -d -s SmartDM:* | grep -E "kind=1" | tee -a "$REPORT"
+log "---- SmartDM log ----"
+adb logcat -d -s SmartDM:* | tee -a "$REPORT"
 log "---- files in Download/SmartDM ----"
 adb shell ls -l /sdcard/Download/SmartDM/ | tee -a "$REPORT"
 

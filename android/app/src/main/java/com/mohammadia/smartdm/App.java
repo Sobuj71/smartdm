@@ -22,6 +22,7 @@ public class App extends Application {
                 err = e.getMessage() == null ? e.toString() : e.getMessage();
             }
             Hub.ytInitDone(err);
+            android.util.Log.i("SmartDM", err == null ? "YT ready" : "YT init failed: " + err);
             if (err == null) autoUpdate();
         }, "yt-init").start();
         if (Hub.busy()) Hub.kick();
@@ -31,8 +32,9 @@ public class App extends Application {
     void autoUpdate() {
         if (System.currentTimeMillis() - Prefs.ytUpdated() < 3L * 24 * 3600 * 1000) return;
         try {
-            YoutubeDL.getInstance().updateYoutubeDL(this, YoutubeDL.UpdateChannel._STABLE);
+            YoutubeDL.UpdateStatus st = YoutubeDL.getInstance().updateYoutubeDL(this, YoutubeDL.UpdateChannel._STABLE);
             Prefs.ytUpdated(System.currentTimeMillis());
+            android.util.Log.i("SmartDM", "YT update " + st + " " + YoutubeDL.getInstance().versionName(this));
         } catch (Throwable ignored) { }
     }
 }

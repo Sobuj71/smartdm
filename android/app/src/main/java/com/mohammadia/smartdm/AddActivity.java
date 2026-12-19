@@ -234,10 +234,12 @@ public class AddActivity extends Activity {
             r.addOption("--no-playlist");
             if (referer != null && !referer.isEmpty()) r.addOption("--referer", referer);
             VideoInfo vi = YoutubeDL.getInstance().getInfo(r);
+            android.util.Log.i("SmartDM", "INFO ok url=" + url + " title=" + vi.getTitle() + " formats=" + (vi.getFormats() == null ? 0 : vi.getFormats().size()));
             Bitmap thumb = loadThumb(vi.getThumbnail());
             post(my, () -> showVideo(url, vi, thumb));
         } catch (Throwable e) {
             String m = VideoJob.friendly(e);
+            android.util.Log.w("SmartDM", "INFO failed url=" + url + " error=" + m + " raw=" + String.valueOf(e.getMessage()).replace('\n', ' '));
             post(my, () -> {
                 busy(false);
                 msg(m, Pal.red);
