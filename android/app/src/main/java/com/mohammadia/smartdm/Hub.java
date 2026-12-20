@@ -27,6 +27,7 @@ public final class Hub {
     static volatile String ytError;
     static final Object ytLock = new Object();
     static long lastSave, lastHist;
+    static String lastWhy = "";
     static volatile long totalSpeed;
 
     static void init(Context c) {
@@ -214,6 +215,7 @@ public final class Hub {
             for (Long id : deadIds) jobs.remove(id);
         }
         String why = Gate.reason();
+        if (!java.util.Objects.equals(why, lastWhy)) { lastWhy = why; android.util.Log.i("SmartDM", "GATE " + (why == null ? "open" : why)); }
         long now = System.currentTimeMillis(), nextTry = Long.MAX_VALUE;
         int queued = 0;
         for (Item it : snapshot()) {
