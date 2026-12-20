@@ -1,15 +1,23 @@
 name: Build Windows installer
+# main-এ কোড উঠলেই নিজে থেকে ইনস্টলার বানিয়ে Cloudflare R2-তে তোলে; হাতে Release দিতে হয় না।
 on:
   workflow_dispatch:
   push:
+    branches: ['main']
+    paths: ['src/**', 'extension/**', 'build/**', 'package.json', 'package-lock.json', '.github/workflows/build.yml', '.github/scripts/**']
     tags: ['v*']
 permissions:
   contents: write
+# পরপর কয়েকবার কোড উঠলে পুরনো বিল্ড থামিয়ে শুধু শেষেরটা চলে, তাই R2-তে সবসময় সবচেয়ে নতুনটা থাকে
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   build:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install
@@ -24,6 +32,13 @@ jobs:
           Expand-Archive ffmpeg.zip -DestinationPath ff
           Copy-Item (Get-ChildItem ff -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName bin/ffmpeg.exe
           Get-ChildItem bin
+      - name: ভার্সন ঠিক করা (main-এ প্রতিবার নিজে বাড়ে)
+        shell: bash
+        run: |
+          bash .github/scripts/version.sh >> "$GITHUB_ENV"
+          V=$(bash .github/scripts/version.sh | cut -d= -f2)
+          npm version "$V" --no-git-tag-version --allow-same-version
+          echo "ইনস্টলারের ভার্সন $V"
       - run: npx electron-builder --win nsis --publish never
       - name: exe-তে আইকন বসেছে কিনা যাচাই
         shell: pwsh
@@ -49,12 +64,12 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: dist/SmartDM-Setup.exe
-      - name: Cloudflare R2-তে তোলা, পুরনো ইনস্টলার মুছে (শুধু tag push হলে)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Cloudflare R2-তে তোলা, পুরনো ইনস্টলার মুছে (main বা tag হলে)
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         shell: bash
         continue-on-error: true
         env:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-        run: bash .github/scripts/r2-upload.sh "${GITHUB_REF_NAME#v}" dist/SmartDM-Setup.exe
+        run: bash .github/scripts/r2-upload.sh "$SMARTDM_VERSION" dist/SmartDM-Setup.exe

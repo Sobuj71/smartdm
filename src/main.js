@@ -229,12 +229,20 @@ app.whenReady().then(async () => {
     if (CLIP_EXT.test(pathname)) openAddWindow({ url: t });
   }, 1000).unref();
 
-  // নতুন ভার্সন আছে কিনা (দিনে একবার, GitHub Releases থেকে)
+  // নতুন ভার্সন আছে কিনা (দিনে একবার)। প্রথমে নিজের ওয়েবসাইট (Cloudflare R2-তে রাখা ইনস্টলারের ভার্সন), না পেলে GitHub Releases।
+  const SITE = 'https://smartdm.sksobuj7171.workers.dev';
   const newer = (a, b) => { const x = a.replace(/^v/, '').split('.').map(Number), y = b.replace(/^v/, '').split('.').map(Number); for (let k = 0; k < 3; k++) { if ((x[k] || 0) > (y[k] || 0)) return true; if ((x[k] || 0) < (y[k] || 0)) return false; } return false; };
   let latest = null;
-  const checkUpdate = async () => { try { const r = await net.fetch('https://api.github.com/repos/Sobuj71/smartdm/releases/latest', { headers: { 'User-Agent': 'SmartDM', Accept: 'application/vnd.github+json' } }); if (!r.ok) return; const j = await r.json(); if (j && j.tag_name && newer(j.tag_name, app.getVersion())) { latest = j.tag_name; BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('dm:newVersion', latest)); } } catch (e) { /* অফলাইন */ } };
+  const fromSite = async () => { const r = await net.fetch(SITE + '/api/windows?check', { headers: { 'User-Agent': 'SmartDM/' + app.getVersion() } }); if (!r.ok) return ''; const j = await r.json(); return (j && j.ok && j.version) || ''; };
+  const fromGithub = async () => { const r = await net.fetch('https://api.github.com/repos/Sobuj71/smartdm/releases/latest', { headers: { 'User-Agent': 'SmartDM', Accept: 'application/vnd.github+json' } }); if (!r.ok) return ''; const j = await r.json(); return (j && j.tag_name) || ''; };
+  const checkUpdate = async () => {
+    let v = '';
+    try { v = await fromSite(); } catch (e) { /* অফলাইন বা সাইট বন্ধ */ }
+    if (!v) { try { v = await fromGithub(); } catch (e) { /* অফলাইন */ } }
+    if (v && newer(v, app.getVersion())) { latest = v.replace(/^v/, ''); BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('dm:newVersion', latest)); }
+  };
   ipcMain.handle('dm:latest', () => latest);
-  ipcMain.handle('dm:openReleases', () => shell.openExternal('https://github.com/Sobuj71/smartdm/releases/latest'));
+  ipcMain.handle('dm:openReleases', () => shell.openExternal(SITE + '/api/windows'));
   setTimeout(checkUpdate, 15000); setInterval(checkUpdate, 24 * 3600 * 1000).unref();
 
   createWindow();
