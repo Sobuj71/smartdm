@@ -39,6 +39,13 @@ public class DownloadService extends Service {
         return Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, ch) : new Notification.Builder(c);
     }
 
+    // নোটিফিকেশনে SmartDM-এর নতুন লোগো (কিছু ফোন অ্যাপের পুরনো আইকন মনে রেখে দেয়, তাই নিজের ছবি দেওয়া হয়)
+    private static android.graphics.Bitmap logoBmp;
+    static android.graphics.Bitmap logo(Context c) {
+        if (logoBmp == null) { try { logoBmp = android.graphics.BitmapFactory.decodeResource(c.getResources(), R.drawable.notif_logo); } catch (Throwable ignored) { } }
+        return logoBmp;
+    }
+
     static int piFlags() { return PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0); }
 
     Notification build() {
@@ -53,7 +60,8 @@ public class DownloadService extends Service {
         PendingIntent ppi = PendingIntent.getService(this, 2, pa, piFlags());
 
         Notification.Builder b = builder(this, CH_PROGRESS)
-                .setSmallIcon(android.R.drawable.stat_sys_download)
+                .setSmallIcon(R.drawable.ic_stat_smartdm)
+                .setLargeIcon(logo(this))
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
                 .setContentIntent(pi)
@@ -130,7 +138,8 @@ public class DownloadService extends Service {
             if (open == null) open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             PendingIntent pi = PendingIntent.getActivity(c, (int) (3000 + it.id), open, piFlags());
             Notification n = builder(c, CH_DONE)
-                    .setSmallIcon(android.R.drawable.stat_sys_download_done)
+                    .setSmallIcon(R.drawable.ic_stat_smartdm)
+                    .setLargeIcon(logo(c))
                     .setContentTitle(T.s("n_done"))
                     .setContentText(it.name + " • " + Fmt.size(it.total))
                     .setContentIntent(pi)
@@ -145,7 +154,8 @@ public class DownloadService extends Service {
             Intent open = new Intent(c, DetailActivity.class).putExtra("id", it.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             PendingIntent pi = PendingIntent.getActivity(c, (int) (4000 + it.id), open, piFlags());
             Notification n = builder(c, CH_DONE)
-                    .setSmallIcon(android.R.drawable.stat_notify_error)
+                    .setSmallIcon(R.drawable.ic_stat_smartdm)
+                    .setLargeIcon(logo(c))
                     .setContentTitle(T.s("n_failed"))
                     .setContentText(it.name + (it.error != null ? " • " + it.error : ""))
                     .setContentIntent(pi)

@@ -206,7 +206,7 @@ app.whenReady().then(async () => {
   // সম্পন্ন হলে: নোটিফিকেশন + (চালু থাকলে) অ্যান্টিভাইরাস স্ক্যান
   const defender = () => [path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Windows Defender', 'MpCmdRun.exe')].find((p) => fs.existsSync(p));
   manager.on('completed', (v, file) => {
-    if (opt.notify && Notification.isSupported()) { const n = new Notification({ title: 'ডাউনলোড সম্পন্ন', body: v.filename || '', icon: APP_ICON }); n.on('click', () => shell.showItemInFolder(file)); n.show(); }
+    if (opt.notify && Notification.isSupported()) { const n = new Notification({ title: 'ডাউনলোড সম্পন্ন', body: v.filename || '', icon: nativeImage.createFromPath(APP_PNG) }); n.on('click', () => shell.showItemInFolder(file)); n.show(); }
     if (!opt.avScan || !fs.existsSync(file)) return;
     const it = manager.items.get(v.id); if (!it) return;
     const custom = opt.avPath && fs.existsSync(opt.avPath) ? opt.avPath : null;
@@ -216,7 +216,7 @@ app.whenReady().then(async () => {
     execFile(exe, args, { windowsHide: true, timeout: 10 * 60 * 1000 }, (err) => {
       const code = err ? (typeof err.code === 'number' ? err.code : -1) : 0;
       it.scan = code === 0 ? 'clean' : (!custom && code === 2) ? 'threat' : custom ? 'done' : 'error'; manager._emit(it);
-      if (it.scan === 'threat' && Notification.isSupported()) new Notification({ title: '⚠ ভাইরাস পাওয়া গেছে', body: (v.filename || '') + ' — Windows Defender ব্যবস্থা নিয়েছে' }).show();
+      if (it.scan === 'threat' && Notification.isSupported()) new Notification({ title: '⚠ ভাইরাস পাওয়া গেছে', body: (v.filename || '') + ' — Windows Defender ব্যবস্থা নিয়েছে', icon: nativeImage.createFromPath(APP_PNG) }).show();
     });
   });
 
