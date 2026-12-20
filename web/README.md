@@ -16,6 +16,6 @@
 - অপব্যবহার ঠেকাতে Cloudflare ড্যাশবোর্ডে Rate limiting রুল যোগ করুন (`/api/dl`)।
 
 ## ভিজিটর ও ব্যবহারের হিসাব (/stats)
-- সাইট ভিজিট, ডাউনলোড আর অ্যাপের দৈনিক নামহীন সংকেত একটা Durable Object (`Stats`, SQLite) গুনে রাখে। কোনো IP বা ব্যক্তিগত তথ্য জমা থাকে না।
+- সাইট ভিজিট, ডাউনলোড আর অ্যাপের দৈনিক নামহীন সংকেত Cloudflare D1 ডাটাবেজ `smartdm-stats-db` গুনে রাখে (টেবিল নিজে থেকে তৈরি হয়)। কোনো IP বা ব্যক্তিগত তথ্য জমা থাকে না।
 - পাতাটা খুলতে Cloudflare → Workers & Pages → smartdm → Settings → Variables and Secrets → Add → Type: Secret, নাম `STATS_PASSWORD`, মান আপনার পাসওয়ার্ড → Deploy। এটা না থাকলে /stats বন্ধ থাকে।
 - পাঁচবার ভুল পাসওয়ার্ড দিলে ১৫ মিনিট বন্ধ থাকে।

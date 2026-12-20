@@ -1,8 +1,6 @@
 // SmartDM Web: ডাউনলোড প্রক্সি (Range সাপোর্টসহ) + স্ট্যাটিক সাইট + ভিজিটর/ব্যবহারের হিসাব
-import { Stats } from './stats.js';
 import { FILES, APK, RELEASE_BASE, json, later, countable, statsStub, statsApi, fromR2, android, crossSite, parseTarget, probe, proxy, DL_KIND } from './core.js';
 import { call } from './stats.js';
-export { Stats };
 
 export default {
   async fetch(req, env, ctx) {

@@ -3,9 +3,8 @@
   "main": "src/index.js",
   "compatibility_date": "2025-01-01",
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "smartdm-downloads" }],
-  // সাইট ভিজিট, ডাউনলোড আর অ্যাপ ব্যবহারের হিসাব (SQLite Durable Object, ফ্রি প্ল্যানেই চলে)
-  "durable_objects": { "bindings": [{ "name": "STATS", "class_name": "Stats" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Stats"] }],
+  // সাইট ভিজিট, ডাউনলোড আর অ্যাপ ব্যবহারের হিসাব
+  "d1_databases": [{ "binding": "DB", "database_name": "smartdm-stats-db", "database_id": "7a54dfcb-6375-4b50-9f2d-c5b319081689" }],
   "assets": {
     "directory": "./public",
     "binding": "ASSETS",

@@ -1,6 +1,6 @@
-// SmartDM Web-এর ভেতরের কাজগুলো। index.js শুধু Worker আর Durable Object এক্সপোর্ট করে,
+// SmartDM Web-এর ভেতরের কাজগুলো। index.js শুধু Worker-এর হ্যান্ডলার এক্সপোর্ট করে,
 // কারণ Workers runtime মূল ফাইলের প্রতিটা এক্সপোর্টকে হ্যান্ডলার ধরে নেয়।
-import { validPing, call } from './stats.js';
+import { validPing, call, Stats } from './stats.js';
 
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 
@@ -129,8 +129,8 @@ export async function android(req, u) {
   return new Response(res.body, { status: res.status, headers: h });
 }
 
-// হিসাবের Durable Object; না থাকলে (লোকাল টেস্ট) চুপচাপ বাদ
-export function statsStub(env) { try { return env && env.STATS ? env.STATS.get(env.STATS.idFromName('main')) : null; } catch (e) { return null; } }
+// হিসাবের D1 ডাটাবেজ; না থাকলে (লোকাল টেস্ট) চুপচাপ বাদ
+export function statsStub(env) { return env && env.DB ? new Stats(env.DB) : null; }
 export const later = (ctx, p) => { const q = Promise.resolve(p).catch(() => {}); if (ctx && ctx.waitUntil) ctx.waitUntil(q); return q; };
 // একটা ডাউনলোড একবারই গোনা হয়: HEAD, ?check আর মাঝখান থেকে চালু (Range 0 নয়) বাদ
 export function countable(req, u) {

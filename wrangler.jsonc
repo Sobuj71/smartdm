@@ -2,6 +2,9 @@
   "name": "smartdm",
   "main": "web/src/index.js",
   "compatibility_date": "2025-01-01",
+  "r2_buckets": [{ "binding": "FILES", "bucket_name": "smartdm-downloads" }],
+  // সাইট ভিজিট, ডাউনলোড আর অ্যাপ ব্যবহারের হিসাব
+  "d1_databases": [{ "binding": "DB", "database_name": "smartdm-stats-db", "database_id": "7a54dfcb-6375-4b50-9f2d-c5b319081689" }],
   "assets": {
     "directory": "./web/public",
     "binding": "ASSETS",
