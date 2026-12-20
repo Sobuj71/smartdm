@@ -93,7 +93,15 @@ jobs:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
           R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
-        run: bash .github/scripts/r2-upload.sh "$SMARTDM_VERSION" out/SmartDM-Android.apk out/SmartDM-Android-32bit.apk
+          KS_B64: ${{ secrets.SMARTDM_KEYSTORE_B64 }}
+        run: |
+          # অস্থায়ী (debug) চাবিতে সাইন করা APK প্রতিবার আলাদা চাবির হয়, তাই ফোনে পুরনোটার ওপর বসে না।
+          # তাই স্থায়ী চাবি GitHub secret-এ না থাকা পর্যন্ত R2-তে আগের APK-ই থাকে।
+          if [ -z "$KS_B64" ]; then
+            echo "::error::SMARTDM_KEYSTORE_B64 নেই: APK অস্থায়ী চাবিতে সাইন হয়েছে, তাই R2-তে তোলা হলো না (ফোনে আগের অ্যাপের ওপর বসত না)। SmartDM-key-setup.bat চালিয়ে চাবি বসান।"
+            exit 1
+          fi
+          bash .github/scripts/r2-upload.sh "$SMARTDM_VERSION" out/SmartDM-Android.apk out/SmartDM-Android-32bit.apk
 
   emulator-test:
     needs: build
