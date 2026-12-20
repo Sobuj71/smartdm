@@ -2,9 +2,6 @@
   "name": "smartdm",
   "main": "web/src/index.js",
   "compatibility_date": "2025-01-01",
-  // সাইট ভিজিট, ডাউনলোড আর অ্যাপ ব্যবহারের হিসাব (SQLite Durable Object, ফ্রি প্ল্যানেই চলে)
-  "durable_objects": { "bindings": [{ "name": "STATS", "class_name": "Stats" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Stats"] }],
   "assets": {
     "directory": "./web/public",
     "binding": "ASSETS",
