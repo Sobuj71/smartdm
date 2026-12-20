@@ -56,7 +56,7 @@ public class ItemRow {
     void onAction() {
         Item it = Hub.get(id);
         if (it == null) return;
-        if (it.status == Item.DONE) open(a, it);
+        if (it.status == Item.DONE) { if (!PlayerActivity.play(a, it)) open(a, it); }
         else if (it.isActive() || it.status == Item.QUEUED) Hub.pause(id);
         else Hub.resume(id);
     }
@@ -72,7 +72,9 @@ public class ItemRow {
         Item it = Hub.get(id);
         if (it == null) return;
         PopupMenu pm = new PopupMenu(a, anchor);
-        if (it.status == Item.DONE) pm.getMenu().add(0, 1, 0, T.s("open_file"));
+        if (it.status == Item.DONE && PlayerActivity.playable(it)) pm.getMenu().add(0, 6, 0, T.s("play"));
+        if (it.status == Item.DONE) pm.getMenu().add(0, 1, 0, PlayerActivity.playable(it) ? T.s("open_other") : T.s("open_file"));
+        if (!PcLink.addr().isEmpty()) pm.getMenu().add(0, 7, 0, T.s("pc_send"));
         pm.getMenu().add(0, 2, 0, T.s("copy_link"));
         pm.getMenu().add(0, 3, 0, T.s("restart"));
         pm.getMenu().add(0, 4, 0, T.s("remove_list"));
@@ -84,6 +86,8 @@ public class ItemRow {
                 case 3: Hub.restart(id); break;
                 case 4: Hub.remove(id, false); break;
                 case 5: Hub.remove(id, true); break;
+                case 6: PlayerActivity.play(a, it); break;
+                case 7: PcLink.sendAsync(a, it.url, it.name, it.kind == Item.KIND_VIDEO); break;
             }
             return true;
         });
@@ -102,7 +106,9 @@ public class ItemRow {
             case Item.DONE: return Fmt.size(it.total) + " • " + T.s("st_done");
             case Item.ERROR: return T.s("st_error") + ": " + (it.error == null ? "" : it.error);
             case Item.PAUSED: return (it.total > 0 ? Fmt.pct0(it.frac()) + " • " + Fmt.size(it.done) + " / " + Fmt.size(it.total) : Fmt.size(it.done)) + " • " + T.s("st_paused");
-            case Item.QUEUED: return T.s("st_queued") + (it.total > 0 ? " • " + Fmt.size(it.total) : "");
+            case Item.QUEUED:
+                if (it.waitReason != null) return (it.total > 0 ? Fmt.pct0(it.frac()) + " • " : "") + it.waitReason;   // নেট নেই, ডেটা সীমা, রাতের সময়…
+                return T.s("st_queued") + (it.total > 0 ? " • " + Fmt.size(it.total) : "");
             case Item.CONNECTING: return it.stateText == null || it.stateText.isEmpty() ? T.s("st_connecting") : it.stateText;
             case Item.SAVING: return T.s("st_saving");
             default:

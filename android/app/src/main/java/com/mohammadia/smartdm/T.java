@@ -16,7 +16,8 @@ public final class T {
 
     public static String f(String k, Object... a) { return String.format(Locale.US, s(k), a); }
 
-    private static void p(String k, String b, String e) { M.put(k, new String[]{b, e}); }
+    static void p(String k, String b, String e) { M.put(k, new String[]{b, e}); }
+    static { Tx.load(); }   // নতুন সুবিধার লেখা (Tx.java)
 
     static {
         p("tab_downloads", "ডাউনলোড", "Downloads");

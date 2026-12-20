@@ -28,6 +28,7 @@ public class TabDownloads {
     long lastHist;
     int filter;   // 0 সব, 1 চলছে, 2 সম্পন্ন
     final TextView[] chips = new TextView[3];
+    final ListFilter types;   // ফাইলের ধরন আর নাম দিয়ে খোঁজা (ListFilter.java)
     String clipLink;
 
     public TabDownloads(Activity a) {
@@ -113,6 +114,8 @@ public class TabDownloads {
             fr.addView(chips[i], Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 0, 8, 0));
         }
         root.addView(fr, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 10));
+        types = new ListFilter(a, this::rebuild);
+        root.addView(types.view, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 10));
 
         list = Ui.col(a);
         root.addView(list);
@@ -146,6 +149,7 @@ public class TabDownloads {
         for (Item it : Hub.snapshot()) {
             if (filter == 1 && it.status == Item.DONE) continue;
             if (filter == 2 && it.status != Item.DONE) continue;
+            if (!types.match(it)) continue;
             out.add(it);
         }
         return out;
@@ -159,7 +163,8 @@ public class TabDownloads {
             rows.put(it.id, r);
             list.addView(r.view, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 10));
         }
-        empty.setVisibility(rows.isEmpty() ? View.VISIBLE : View.GONE);
+        empty.setVisibility(rows.isEmpty() && types.idle() ? View.VISIBLE : View.GONE);
+        types.noMatch(rows.isEmpty() && !types.idle());
     }
 
     public void showClip(String link) {
@@ -196,6 +201,6 @@ public class TabDownloads {
         for (Item it : Hub.snapshot()) {
             if (it.isActive()) act++; else if (it.status == Item.DONE) done++; else wait++;
         }
-        counts.setText(T.f("counts", act, wait, done));
+        counts.setText(T.f("counts", act, wait, done) + "\n" + Usage.shortLine());
     }
 }

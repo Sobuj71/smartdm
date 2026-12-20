@@ -134,8 +134,8 @@ jobs:
       - uses: actions/download-artifact@v4
         if: always()
         with: { name: SmartDM-Android, path: apks }
-      - name: প্রিভিউ শাখায় ছবি ও APK রাখা (android-preview)
-        if: always()
+      - name: প্রিভিউ শাখায় ছবি ও APK রাখা (android-preview, শুধু main থেকে)
+        if: always() && github.ref == 'refs/heads/main'
         shell: bash
         run: |
           mkdir -p /tmp/pv && cp -r screens /tmp/pv/ 2>/dev/null; cp apks/*.apk /tmp/pv/ 2>/dev/null; rm -f /tmp/pv/screens/logcat.txt

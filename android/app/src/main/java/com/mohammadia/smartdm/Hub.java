@@ -46,6 +46,33 @@ public final class Hub {
         ht.start();
         h = new Handler(ht.getLooper());
         h.postDelayed(Hub::tick, 500);
+        // নেট ফিরলে অপেক্ষার ডাউনলোড সঙ্গে সঙ্গে আবার চালু
+        try {
+            ConnectivityManager cm = (ConnectivityManager) app.getSystemService(Context.CONNECTIVITY_SERVICE);
+            cm.registerDefaultNetworkCallback(new ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(android.net.Network n) { h.postDelayed(Hub::netBack, 1500); }
+                @Override public void onCapabilitiesChanged(android.net.Network n, NetworkCapabilities c) { h.post(Hub::schedule); }
+            });
+        } catch (Exception ignored) { }
+    }
+
+    /** নেট ফিরেছে বা ফোন জাগিয়েছে: অপেক্ষার ডাউনলোড এখনই আবার চেষ্টা */
+    static void netBack() {
+        for (Item it : snapshot()) if (it.status == Item.QUEUED) it.retryAt = 0;
+        kick();
+    }
+
+    /** ইন্টারনেট চলে যাওয়ার মতো ত্রুটি কিনা: এগুলোতে "ব্যর্থ" না দেখিয়ে অপেক্ষা করা হয় */
+    static boolean netFail(Item it) {
+        if (!Gate.online()) return true;
+        String e = it.error == null ? "" : it.error;
+        if (e.equals(T.s("err_net")) || e.equals(T.s("err_timeout"))) return true;
+        String l = e.toLowerCase(java.util.Locale.ROOT);
+        String[] keys = {"unable to resolve host", "failed to connect", "connection reset", "connection closed early", "connection abort", "software caused",
+                "timeout", "timed out", "network is unreachable", "econnreset", "etimedout", "enetunreach", "unexpected end of stream", "http error 50", "http 50",
+                "unable to download webpage", "remote end closed", "incompleteread", "no address associated"};
+        for (String k : keys) if (l.contains(k)) return true;
+        return false;
     }
 
     public static List<Item> snapshot() {
@@ -83,6 +110,8 @@ public final class Hub {
         if (it == null) return;
         Job j;
         synchronized (jobs) { j = jobs.get(id); }
+        it.autoHold = false;
+        it.waitReason = null;
         if (j != null) j.pause();
         if (it.status == Item.QUEUED) { it.status = Item.PAUSED; it.stateText = T.s("st_paused"); save(it); }
     }
@@ -92,6 +121,8 @@ public final class Hub {
         if (it == null || it.status == Item.DONE || it.isActive()) return;
         it.status = Item.QUEUED;
         it.error = null;
+        it.retryAt = 0;
+        it.netTries = 0;
         it.stateText = T.s("st_queued");
         save(it);
         kick();
@@ -148,7 +179,15 @@ public final class Hub {
 
     public static int countActive() { int n = 0; for (Item it : snapshot()) if (it.isActive()) n++; return n; }
     public static int countQueued() { int n = 0; for (Item it : snapshot()) if (it.status == Item.QUEUED) n++; return n; }
-    public static boolean busy() { return countActive() > 0 || countQueued() > 0; }
+    /** এখন কাজ আছে কিনা (অপেক্ষার ডাউনলোড চলতে না পারলে নেই, তখন নোটিফিকেশন সরে যায় আর ফোন পরে জাগায়) */
+    public static boolean busy() {
+        if (countActive() > 0) return true;
+        if (countQueued() == 0) return false;
+        if (Gate.reason() != null) return false;
+        long now = System.currentTimeMillis();
+        for (Item it : snapshot()) if (it.status == Item.QUEUED && it.retryAt <= now) return true;
+        return false;
+    }
 
     /** সার্ভিস চালু করে, যাতে অ্যাপ বন্ধ করলেও ডাউনলোড চলে */
     public static void kick() {
@@ -174,13 +213,35 @@ public final class Hub {
             for (java.util.Map.Entry<Long, Job> e : jobs.entrySet()) if (!e.getValue().alive()) deadIds.add(e.getKey());
             for (Long id : deadIds) jobs.remove(id);
         }
-        if (Prefs.wifiOnly() && !onWifi()) return;
+        String why = Gate.reason();
+        long now = System.currentTimeMillis(), nextTry = Long.MAX_VALUE;
+        int queued = 0;
+        for (Item it : snapshot()) {
+            // শর্তের কারণে থামানো ডাউনলোড আবার কিউতে (চালু হলে নিজে চলবে)
+            if (it.autoHold && it.status == Item.PAUSED) { synchronized (jobs) { if (jobs.containsKey(it.id)) continue; } it.status = Item.QUEUED; it.autoHold = false; save(it); }
+            if (it.status == Item.QUEUED) { queued++; if (it.retryAt > now) nextTry = Math.min(nextTry, it.retryAt); }
+        }
+        if (why != null) {
+            for (Item it : snapshot()) {
+                if (it.status == Item.QUEUED) it.waitReason = why;
+                else if (it.isActive()) {   // চলতে থাকা ডাউনলোড থামিয়ে কিউতে ফেরত
+                    Job j; synchronized (jobs) { j = jobs.get(it.id); }
+                    if (!it.autoHold) android.util.Log.i("SmartDM", "HOLD id=" + it.id + " reason=" + why);
+                    it.autoHold = true; it.waitReason = why;
+                    if (j != null) j.pause();
+                }
+            }
+            Gate.plan(queued > 0 || countActive() > 0, 0);
+            return;
+        }
+        for (Item it : snapshot()) if (it.status == Item.QUEUED && it.retryAt <= now) it.waitReason = null;
+        Gate.plan(nextTry != Long.MAX_VALUE, nextTry == Long.MAX_VALUE ? 0 : nextTry - now);
         int running = countActive();
         int max = Math.max(1, Prefs.parallel());
         List<Item> snap = snapshot();
         for (int i = snap.size() - 1; i >= 0 && running < max; i--) {   // পুরনোটা আগে
             Item it = snap.get(i);
-            if (it.status != Item.QUEUED) continue;
+            if (it.status != Item.QUEUED || it.retryAt > now) continue;
             synchronized (jobs) { if (jobs.containsKey(it.id)) continue; }
             Job j = it.kind == Item.KIND_VIDEO ? new VideoJob(app, it) : new Engine(app, it);
             it.status = Item.CONNECTING;
@@ -231,6 +292,12 @@ public final class Hub {
                 }
                 if (histTick && it.isActive()) it.pushHist(it.speed);
                 if (it.isActive()) sum += it.speed;
+                // ডেটার হিসাব: আগের বারের পর কত নামল
+                if (it.isActive()) {
+                    long d = it.done;
+                    if (it.counted >= 0) Usage.add(d >= it.counted ? d - it.counted : d, onWifi());
+                    it.counted = d;
+                } else it.counted = -1;
             }
             totalSpeed = sum;
             if (histTick) lastHist = now;
@@ -246,6 +313,7 @@ public final class Hub {
     }
 
     static void onFinished(Item it) {
+        it.netTries = 0; it.retryAt = 0; it.waitReason = null;
         android.util.Log.i("SmartDM", "DONE id=" + it.id + " kind=" + it.kind + " size=" + it.total + " name=" + it.name + " uri=" + it.finalUri);
         if (h != null) h.post(Hub::schedule);
         DownloadService.notifyDone(app, it);
@@ -261,6 +329,18 @@ public final class Hub {
     }
 
     static void onFailed(Item it) {
+        if (it.netTries < 60 && netFail(it)) {   // নেট গেছে: "ব্যর্থ" নয়, অপেক্ষা; নেট ফিরলে নিজে চালু
+            it.netTries++;
+            it.status = Item.QUEUED;
+            it.retryAt = System.currentTimeMillis() + Math.min(5 * 60_000L, 10_000L << Math.min(5, it.netTries - 1));
+            it.waitReason = T.s("w_net");
+            it.stateText = it.waitReason;
+            it.speed = 0;
+            save(it);
+            android.util.Log.i("SmartDM", "NETWAIT id=" + it.id + " tries=" + it.netTries + " error=" + it.error);
+            if (h != null) h.post(Hub::schedule);
+            return;
+        }
         android.util.Log.w("SmartDM", "FAILED id=" + it.id + " kind=" + it.kind + " url=" + it.url + " error=" + it.error);
         if (h != null) h.post(Hub::schedule);
         DownloadService.notifyFailed(app, it);
