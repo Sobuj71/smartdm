@@ -157,15 +157,16 @@ export async function statsApi(req, env, ctx, u) {
   }
   if (!st) return json({ error: 'হিসাব চালু নেই' }, 503);
   if (crossSite(req)) return json({ error: 'অন্য সাইট থেকে ব্যবহার করা যাবে না' }, 403);
-  if (u.pathname === '/api/stats/status') return json(await call(st, 'status', !!env.STATS_KEY));
+  if (u.pathname === '/api/stats/status') return json(await call(st, 'status', !!(env && env.STATS_PASSWORD)));
   if (u.pathname === '/api/stats/login') {
     if (req.method !== 'POST') return json({ error: 'method' }, 405);
     let b = {}; try { b = await req.json(); } catch (e) { /* ignore */ }
-    const r = await call(st, 'login', b && b.password, env.STATS_KEY || '');
+    const r = await call(st, 'login', b && b.password, (env && env.STATS_PASSWORD) || '');
     return r.error ? json({ error: r.error }, r.status) : json({ token: r.token });
   }
   if (u.pathname === '/api/stats/logout') { await call(st, 'logout', bearer(req)); return json({ ok: true }); }
   if (u.pathname === '/api/stats') {
+    if (!(env && env.STATS_PASSWORD)) return json({ error: 'হিসাবের পাতা এখনো বন্ধ' }, 503);
     if (!(await call(st, 'valid', bearer(req)))) return json({ error: 'লগইন দরকার' }, 401);
     return json(await call(st, 'report'));
   }

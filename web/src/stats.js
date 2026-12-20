@@ -21,10 +21,6 @@ export function validPing(j) {
 const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 const rand = (n = 32) => hex(crypto.getRandomValues(new Uint8Array(n)));
 async function sha(s) { return hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))); }
-async function pbkdf2(pw, salt) {
-  const k = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveBits']);
-  return hex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: new TextEncoder().encode(salt), iterations: 100000 }, k, 256));
-}
 function same(a, b) { if (a.length !== b.length) return false; let r = 0; for (let i = 0; i < a.length; i++) r |= a.charCodeAt(i) ^ b.charCodeAt(i); return r === 0; }
 
 const OPS = ['hit', 'download', 'ping', 'status', 'login', 'valid', 'logout', 'report'];
@@ -80,19 +76,14 @@ export class Stats {
     return true;
   }
 
-  // পাসওয়ার্ড: STATS_KEY সিক্রেট থাকলে সেটা, না থাকলে প্রথমবার /stats খুলে যে পাসওয়ার্ড দেবে সেটা
-  status(hasEnvKey) { return { setup: !hasEnvKey && !this.cfg('pw') }; }
-  async login(pw, envKey) {
+  // পাসওয়ার্ড শুধু Cloudflare-এর গোপন সেটিং STATS_PASSWORD থেকে। সেটা না থাকলে পাতা বন্ধ থাকে।
+  status(hasPassword) { return { locked: !hasPassword }; }
+  async login(pw, envPw) {
+    if (!envPw) return { error: 'হিসাবের পাতা এখনো বন্ধ। Cloudflare-এ STATS_PASSWORD সেট করুন।', status: 503 };
     const now = Date.now();
     const lock = +(this.cfg('lock') || 0);
     if (lock > now) return { error: 'অনেকবার ভুল হয়েছে। ' + Math.ceil((lock - now) / 60000) + ' মিনিট পর আবার চেষ্টা করুন।', status: 429 };
-    pw = String(pw || '');
-    let ok = false;
-    if (envKey) ok = same(await sha(pw), await sha(envKey));
-    else if (!this.cfg('pw')) {
-      if (pw.length < 6) return { error: 'পাসওয়ার্ড অন্তত ৬ অক্ষরের দিন', status: 400 };
-      const s = rand(16); this.setCfg('pwsalt', s); this.setCfg('pw', await pbkdf2(pw, s)); ok = true;
-    } else ok = same(await pbkdf2(pw, this.cfg('pwsalt')), this.cfg('pw'));
+    const ok = same(await sha(String(pw || '')), await sha(envPw));
     if (!ok) {
       const f = +(this.cfg('fails') || 0) + 1;
       if (f >= 5) { this.setCfg('lock', now + 15 * 60000); this.setCfg('fails', 0); } else this.setCfg('fails', f);

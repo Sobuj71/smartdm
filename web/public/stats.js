@@ -5,29 +5,26 @@
   $('#themeBtn').onclick = function () { var t = root.dataset.theme === 'light' ? 'dark' : 'light'; root.dataset.theme = t; try { localStorage.setItem('sdm-theme', t); } catch (e) { /* ignore */ } };
   var KEY = 'sdm-stats-token', token = '';
   try { token = localStorage.getItem(KEY) || ''; } catch (e) { /* ignore */ }
-  var setup = false;
   var bn = function (n) { return Number(n || 0).toLocaleString('bn-BD'); };
   var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); };
 
   function showLogin() {
     $('#dash').hidden = true; $('#out').hidden = true; $('#login').hidden = false;
     fetch('/api/stats/status').then(function (r) { return r.json(); }).then(function (j) {
-      setup = !!j.setup; $('#pw2').hidden = !setup; $('#pw2').required = setup;
-      $('#lt').textContent = setup ? 'নতুন পাসওয়ার্ড ঠিক করুন' : 'হিসাবের পাতা';
-      $('#lh').textContent = setup ? 'প্রথমবার খুলছেন। অন্তত ৬ অক্ষরের একটা পাসওয়ার্ড দিন, পরে এটা দিয়েই ঢুকবেন।' : 'পাসওয়ার্ড দিন।';
-      $('#lb').textContent = setup ? 'পাসওয়ার্ড রাখুন' : 'ঢুকুন';
-      $('#pw').autocomplete = setup ? 'new-password' : 'current-password';
+      var locked = !!j.locked;
+      $('#lf').hidden = locked;
+      $('#lt').textContent = locked ? 'হিসাবের পাতা এখনো বন্ধ' : 'হিসাবের পাতা';
+      $('#lh').textContent = locked ? 'সাইটের মালিক Cloudflare-এ STATS_PASSWORD নামে একটা গোপন পাসওয়ার্ড সেট করলে এই পাতা খুলবে।' : 'পাসওয়ার্ড দিন।';
       if (j.error) $('#le').textContent = j.error;
     }).catch(function () { $('#le').textContent = 'সার্ভারে পৌঁছানো গেল না'; });
   }
   $('#lf').onsubmit = function (e) {
     e.preventDefault(); $('#le').textContent = '';
-    if (setup && $('#pw').value !== $('#pw2').value) { $('#le').textContent = 'দুটো পাসওয়ার্ড মেলেনি'; return; }
     fetch('/api/stats/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password: $('#pw').value }) })
       .then(function (r) { return r.json(); }).then(function (j) {
         if (!j.token) { $('#le').textContent = j.error || 'ঢোকা গেল না'; return; }
         token = j.token; try { localStorage.setItem(KEY, token); } catch (e2) { /* ignore */ }
-        $('#pw').value = ''; $('#pw2').value = ''; load();
+        $('#pw').value = ''; load();
       }).catch(function () { $('#le').textContent = 'সার্ভারে পৌঁছানো গেল না'; });
   };
   $('#out').onclick = function () {
