@@ -23,7 +23,7 @@ for f in "$@"; do
   aws s3 cp "$f" "s3://$BUCKET/$name" --endpoint-url "$EP" --only-show-errors --metadata "version=$VERSION"
 done
 # পুরনো বা অচেনা ফাইল মুছে ফেলা: শুধু তালিকার নামগুলো থাকবে (প্রতিটার সবশেষ ভার্সন)
-aws s3api list-objects-v2 --bucket "$BUCKET" --endpoint-url "$EP" --query 'Contents[].Key' --output text | tr '\t' '\n' | while read -r key; do
+aws s3api list-objects-v2 --bucket "$BUCKET" --endpoint-url "$EP" --query 'Contents[].Key' --output text | tr -d '\r' | tr '\t' '\n' | while read -r key; do
   [ -z "$key" ] || [ "$key" = "None" ] && continue
   case " $KEEP " in *" $key "*) ;; *) echo "পুরনো ফাইল মুছছি: $key"; aws s3 rm "s3://$BUCKET/$key" --endpoint-url "$EP" --only-show-errors;; esac
 done
