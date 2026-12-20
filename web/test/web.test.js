@@ -72,5 +72,31 @@ const { SegDownload } = require('../public/dl.js');
   assert.strictEqual((await (await call('/api/android?check=1')).json()).ok, false);
   assert.strictEqual((await call('/api/android', { method: 'POST' })).status, 405);
   console.log('PASS android apk route');
+  // Cloudflare R2: ফাইল থাকলে R2 থেকে (Range সহ), না থাকলে GitHub
+  const blob = Buffer.from('MZ' + 'x'.repeat(5000));
+  const store = { 'SmartDM-Setup.exe': { data: blob, meta: { version: '1.2.0' } } };
+  const FILES = {
+    async head(k) { const o = store[k]; return o ? { size: o.data.length, customMetadata: o.meta, httpEtag: '"e1"' } : null; },
+    async get(k, opt) { const o = store[k]; if (!o) return null; const r = opt && opt.range; const d = r ? o.data.subarray(r.offset, r.offset + r.length) : o.data; return { body: new Blob([d]).stream() }; },
+  };
+  const env = { FILES };
+  const callE = (path, init) => worker.fetch(new Request('https://smartdm.test' + path, init), env);
+  const w1 = await callE('/api/windows');
+  assert.strictEqual(w1.status, 200); assert.match(w1.headers.get('content-disposition'), /SmartDM-Setup\.exe/);
+  assert.ok(Buffer.from(await w1.arrayBuffer()).equals(blob));
+  const w2 = await callE('/api/windows', { headers: { Range: 'bytes=10-19' } });
+  assert.strictEqual(w2.status, 206); assert.strictEqual(w2.headers.get('content-range'), `bytes 10-19/${blob.length}`);
+  assert.ok(Buffer.from(await w2.arrayBuffer()).equals(blob.subarray(10, 20)));
+  const w3 = await callE('/api/windows', { headers: { Range: 'bytes=-5' } });
+  assert.strictEqual(w3.status, 206); assert.ok(Buffer.from(await w3.arrayBuffer()).equals(blob.subarray(blob.length - 5)));
+  assert.strictEqual((await callE('/api/windows', { headers: { Range: `bytes=${blob.length + 5}-` } })).status, 416);
+  const wc = await (await callE('/api/windows?check=1')).json();
+  assert.deepStrictEqual([wc.ok, wc.size, wc.version, wc.from], [true, blob.length, '1.2.0', 'r2']);
+  const wh = await callE('/api/windows', { method: 'HEAD' }); assert.strictEqual(wh.headers.get('content-length'), String(blob.length));
+  // R2-তে নেই: Windows ইনস্টলার GitHub Release-এ পাঠায়, APK পুরনো পথে
+  const g1 = await call('/api/windows');
+  assert.strictEqual(g1.status, 302); assert.match(g1.headers.get('location'), /releases\/latest\/download\/SmartDM-Setup\.exe$/);
+  const ga = await callE('/api/android?check=1'); assert.strictEqual((await ga.json()).ok, false); // R2-তে নেই + GitHub-এও নেই (apkMissing)
+  console.log('PASS r2 downloads');
   up.close(); console.log('ALL WEB TESTS PASSED'); process.exit(0);
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

@@ -74,6 +74,39 @@ export const APK = {
 };
 export const RELEASE_BASE = 'https://github.com/Sobuj71/smartdm/releases/latest/download/';
 
+// Cloudflare R2: প্রতিটা নতুন Release-এ GitHub Actions একই নামে নতুন ফাইল তোলে আর বাকি সব মুছে দেয়, তাই R2-তে শুধু সবশেষ ফাইল থাকে
+export const FILES = {
+  '/api/windows': { file: 'SmartDM-Setup.exe', type: 'application/vnd.microsoft.portable-executable' },
+  '/api/android': { file: 'SmartDM-Android.apk', type: 'application/vnd.android.package-archive' },
+  '/api/android32': { file: 'SmartDM-Android-32bit.apk', type: 'application/vnd.android.package-archive' },
+};
+
+function parseRange(h, size) {
+  const m = /^bytes=(\d*)-(\d*)$/.exec(h || ''); if (!m || (!m[1] && !m[2])) return null;
+  let start, end;
+  if (!m[1]) { const n = +m[2]; if (!n) return null; start = Math.max(0, size - n); end = size - 1; }
+  else { start = +m[1]; end = m[2] ? Math.min(+m[2], size - 1) : size - 1; }
+  if (start > end || start >= size) return 'bad';
+  return { offset: start, length: end - start + 1, end };
+}
+
+// R2-তে ফাইল থাকলে সেখান থেকে (Range সহ), না থাকলে null
+export async function fromR2(req, env, f, u) {
+  if (!env || !env.FILES) return null;
+  const head = await env.FILES.head(f.file); if (!head) return null;
+  const size = head.size, version = (head.customMetadata && head.customMetadata.version) || '';
+  if (u.searchParams.has('check')) return json({ ok: true, size, version, from: 'r2' });
+  const h = new Headers({ 'Content-Type': f.type, 'Accept-Ranges': 'bytes', 'Content-Disposition': `attachment; filename="${f.file}"`, 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff', ETag: head.httpEtag });
+  if (req.method === 'HEAD') { h.set('Content-Length', String(size)); return new Response(null, { status: 200, headers: h }); }
+  const r = parseRange(req.headers.get('Range'), size);
+  if (r === 'bad') { h.set('Content-Range', `bytes */${size}`); return new Response(null, { status: 416, headers: h }); }
+  const obj = await env.FILES.get(f.file, r ? { range: { offset: r.offset, length: r.length } } : undefined);
+  if (!obj) return null;
+  if (r) { h.set('Content-Range', `bytes ${r.offset}-${r.end}/${size}`); h.set('Content-Length', String(r.length)); return new Response(obj.body, { status: 206, headers: h }); }
+  h.set('Content-Length', String(size));
+  return new Response(obj.body, { status: 200, headers: h });
+}
+
 async function android(req, u) {
   const a = APK[u.pathname];
   const target = new URL(RELEASE_BASE + a.file);
@@ -96,9 +129,12 @@ async function android(req, u) {
 export default {
   async fetch(req, env) {
     const u = new URL(req.url);
-    if (APK[u.pathname]) {
+    if (FILES[u.pathname]) {
       if (!['GET', 'HEAD'].includes(req.method)) return json({ error: 'method' }, 405);
-      try { return await android(req, u); } catch (e) { return json({ error: 'সংযোগ ব্যর্থ: ' + (e.message || e) }, 502); }
+      try { const r = await fromR2(req, env, FILES[u.pathname], u); if (r) return r; } catch (e) { /* R2-তে সমস্যা হলে GitHub থেকে */ }
+      if (APK[u.pathname]) { try { return await android(req, u); } catch (e) { return json({ error: 'সংযোগ ব্যর্থ: ' + (e.message || e) }, 502); } }
+      if (u.searchParams.has('check')) return json({ ok: false, size: 0, from: 'github' });
+      return new Response(null, { status: 302, headers: { Location: RELEASE_BASE + FILES[u.pathname].file, 'Cache-Control': 'no-store' } });
     }
     if (u.pathname === '/api/probe' || u.pathname === '/api/dl') {
       if (!['GET', 'HEAD'].includes(req.method)) return json({ error: 'method' }, 405);

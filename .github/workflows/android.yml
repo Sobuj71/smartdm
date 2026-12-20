@@ -71,6 +71,14 @@ jobs:
         with: { name: SmartDM-Android, path: 'out/SmartDM-Android*.apk' }
       - uses: actions/upload-artifact@v4
         with: { name: test-apk, path: out/test-x86_64-debug.apk, retention-days: 7 }
+      - name: Cloudflare R2-তে তোলা, পুরনো APK মুছে (শুধু tag push হলে)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: bash .github/scripts/r2-upload.sh "${GITHUB_REF_NAME#v}" out/SmartDM-Android.apk out/SmartDM-Android-32bit.apk
       - name: Release-এ যোগ (শুধু tag push হলে)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2

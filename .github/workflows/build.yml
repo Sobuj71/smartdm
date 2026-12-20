@@ -44,6 +44,14 @@ jobs:
         with: { name: icon-check, path: icon-check }
       - uses: actions/upload-artifact@v4
         with: { name: SmartDM-Setup, path: dist/SmartDM-Setup.exe }
+      - name: Cloudflare R2-তে তোলা, পুরনো ইনস্টলার মুছে (শুধু tag push হলে)
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: bash .github/scripts/r2-upload.sh "${GITHUB_REF_NAME#v}" dist/SmartDM-Setup.exe
       - name: Release (শুধু tag push হলে)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
