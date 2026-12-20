@@ -82,7 +82,31 @@
     });
     $('#chart').innerHTML = svg + '</svg>';
     $('#cty').innerHTML = d.countries.length ? d.countries.map(function (c) { return '<div><span>' + esc(c.c) + '</span><b>' + bn(c.n) + '</b></div>'; }).join('') : '<div class="muted">এখনো কিছু নেই</div>';
-    $('#ver').innerHTML = d.versions.length ? d.versions.map(function (v) { return '<div><span>' + (v.p === 'windows' ? 'Windows' : 'Android') + ' ' + esc(v.v || '?') + '</span><b>' + bn(v.n) + '</b></div>'; }).join('') : '<div class="muted">এখনো কোনো অ্যাপ সংকেত পাঠায়নি</div>';
+    showVersions(d.versions);
+  }
+  // কে সর্বশেষ ভার্সনে আর কে পুরনোতে: সর্বশেষ ভার্সন সাইটের ডাউনলোড ফাইল (R2) থেকে
+  var latestV = null;
+  function newer(a, b) { var x = String(a).split('.'), y = String(b).split('.'); for (var k = 0; k < 3; k++) { var m = +x[k] || 0, n = +y[k] || 0; if (m !== n) return m > n; } return false; }
+  function getLatest() {
+    if (latestV) return Promise.resolve(latestV);
+    function one(u) { return fetch(u + '?check', { cache: 'no-store' }).then(function (r) { return r.json(); }).then(function (j) { return (j && j.ok && j.version) || ''; }).catch(function () { return ''; }); }
+    return Promise.all([one('/api/windows'), one('/api/android')]).then(function (a) { latestV = { windows: a[0], android: a[1] }; return latestV; });
+  }
+  function showVersions(vs) {
+    if (!vs.length) { $('#ver').innerHTML = '<div class="muted">এখনো কোনো অ্যাপ সংকেত পাঠায়নি</div>'; return; }
+    getLatest().then(function (L) {
+      var sum = { windows: [0, 0], android: [0, 0] };
+      var rows = vs.map(function (v) {
+        var p = v.p === 'windows' ? 'windows' : 'android', top = L[p], old = top && v.v && newer(top, v.v);
+        if (top) sum[p][old ? 1 : 0] += v.n;
+        var tag = !top ? '' : old ? ' <small class="old">পুরনো</small>' : ' <small class="new">সর্বশেষ</small>';
+        return '<div><span>' + (p === 'windows' ? 'Windows' : 'Android') + ' ' + esc(v.v || '?') + tag + '</span><b>' + bn(v.n) + '</b></div>';
+      });
+      var head = ['windows', 'android'].filter(function (p) { return L[p] && (sum[p][0] + sum[p][1]); }).map(function (p) {
+        return '<div class="muted">' + (p === 'windows' ? 'Windows' : 'Android') + ': সর্বশেষ ' + esc(L[p]) + '-এ ' + bn(sum[p][0]) + 'টি, পুরনোতে ' + bn(sum[p][1]) + 'টি</div>';
+      });
+      $('#ver').innerHTML = head.join('') + rows.join('');
+    });
   }
   load();
 })();

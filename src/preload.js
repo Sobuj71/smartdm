@@ -49,6 +49,7 @@ contextBridge.exposeInMainWorld('dm', {
   onBatch: (cb) => ipcRenderer.on('dm:batch', (e, v) => cb(v)),
   onAfterAction: (cb) => ipcRenderer.on('dm:afterAction', (e, v) => cb(v)),
   onNewVersion: (cb) => ipcRenderer.on('dm:newVersion', (e, v) => cb(v)),
+  onUpdProgress: (cb) => ipcRenderer.on('dm:updProgress', (e, v) => cb(v)),
   onTheme: (cb) => ipcRenderer.on('dm:theme', (e, v) => cb(v)),
   onUpdate: (cb) => ipcRenderer.on('dm:update', (e, v) => cb(v)),
   onRemoved: (cb) => ipcRenderer.on('dm:removed', (e, id) => cb(id)),

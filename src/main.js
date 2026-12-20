@@ -241,7 +241,42 @@ app.whenReady().then(async () => {
     if (v && newer(v, app.getVersion())) { latest = v.replace(/^v/, ''); BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('dm:newVersion', latest)); }
   };
   ipcMain.handle('dm:latest', () => latest);
-  ipcMain.handle('dm:openReleases', () => shell.openExternal(SITE + '/api/windows'));
+  // "নামান" চাপলে অ্যাপ নিজেই সাইট থেকে নতুন ইনস্টলার নামিয়ে চালু করে, তারপর বন্ধ হয় যাতে ইনস্টলার পুরনো ফাইল বদলাতে পারে
+  let updating = false;
+  const updSend = (p) => BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('dm:updProgress', p));
+  ipcMain.handle('dm:openReleases', async () => {
+    if (updating) return { ok: true };
+    updating = true;
+    try {
+      const r = await net.fetch(SITE + '/api/windows', { headers: { 'User-Agent': 'SmartDM/' + app.getVersion() } });
+      if (!r.ok || !r.body) throw new Error('HTTP ' + r.status);
+      const total = Number(r.headers.get('content-length')) || 0;
+      const file = path.join(app.getPath('temp'), 'SmartDM-Setup-' + (latest || 'new').replace(/[^0-9.]/g, '') + '.exe');
+      const out = fs.createWriteStream(file);
+      const reader = r.body.getReader();
+      let got = 0, last = -1;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        got += value.length;
+        if (!out.write(Buffer.from(value))) await new Promise((res) => out.once('drain', res));
+        const pct = total ? Math.floor((got * 100) / total) : -1;
+        if (pct !== last) { last = pct; updSend({ pct, got, total }); }
+      }
+      await new Promise((res, rej) => out.end((e) => (e ? rej(e) : res())));
+      if (total && got !== total) throw new Error('পুরোটা নামেনি');
+      updSend({ done: true });
+      const err = await shell.openPath(file);
+      if (err) throw new Error(err);
+      setTimeout(() => { quitting = true; app.quit(); }, 1500);
+      return { ok: true };
+    } catch (e) {
+      updating = false;
+      updSend({ error: e.message || String(e) });
+      shell.openExternal(SITE + '/api/windows'); // না হলে ব্রাউজারে নামানো
+      return { ok: false, error: e.message || String(e) };
+    }
+  });
   setTimeout(checkUpdate, 15000); setInterval(checkUpdate, 24 * 3600 * 1000).unref();
 
   // কতজন অ্যাপ ব্যবহার করছে: দিনে একবার একটা নামহীন সংকেত (এলোমেলো ইনস্টল-আইডি, ভার্সন, 'windows')। নাম, ফাইল, লিংক বা IP কিছুই পাঠায় না। সেটিংস থেকে বন্ধ করা যায়।

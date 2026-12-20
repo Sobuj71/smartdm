@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
         build();
         select(tab);
         askPermissions();
+        if (!debuggable(this)) UpdateCheck.check(this, false); // দিনে একবার সাইট থেকে নতুন ভার্সন দেখা
     }
 
     /** শুধু টেস্ট বিল্ডে: ইমুলেটরে স্ক্রিনশট নেওয়ার জন্য থিম/ভাষা/ট্যাব বদলানো */

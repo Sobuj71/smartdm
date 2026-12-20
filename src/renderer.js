@@ -373,5 +373,11 @@ $('#nuOk').onclick = async () => { const r = await dm.updateUrl(nuId, $('#nuUrl'
 // ===== নতুন ভার্সন =====
 function showUpd(v) { if (!v || sessionStorage.getItem('updX') === v) return; $('#updTxt').textContent = `SmartDM-এর নতুন ভার্সন ${v} এসেছে।`; $('#upd').hidden = false; }
 dm.latest().then(showUpd); dm.onNewVersion(showUpd);
-$('#btnUpd').onclick = () => dm.openReleases();
+$('#btnUpd').onclick = () => { $('#btnUpd').disabled = true; $('#updTxt').textContent = 'নতুন ভার্সন নামানো হচ্ছে…'; dm.openReleases(); };
+dm.onUpdProgress((p) => {
+  $('#upd').hidden = false;
+  if (p.error) { $('#btnUpd').disabled = false; $('#updTxt').textContent = 'অ্যাপের ভেতরে নামানো গেল না, ব্রাউজারে নামানো শুরু হয়েছে।'; return; }
+  if (p.done) { $('#updTxt').textContent = 'নামানো শেষ। ইনস্টলার খুলছে, SmartDM বন্ধ হয়ে নতুন ভার্সন বসবে।'; return; }
+  $('#updTxt').textContent = p.pct >= 0 ? `নতুন ভার্সন নামানো হচ্ছে… ${p.pct}%` : 'নতুন ভার্সন নামানো হচ্ছে…';
+});
 $('#btnUpdX').onclick = () => { sessionStorage.setItem('updX', $('#updTxt').textContent); $('#upd').hidden = true; };

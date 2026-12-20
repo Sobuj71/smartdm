@@ -197,6 +197,11 @@ public final class T {
         p("check_update", "নতুন ভার্সন আছে কিনা দেখুন", "Check for a new version");
         p("app_checking", "নতুন ভার্সন খোঁজা হচ্ছে…", "Checking for a new version…");
         p("app_latest", "আপনার অ্যাপই সবচেয়ে নতুন", "You have the latest version");
-        p("app_new", "নতুন ভার্সন নামানো হচ্ছে:", "Downloading the new version:");
+        p("app_check_fail", "এখন খোঁজা গেল না, ইন্টারনেট দেখে আবার চেষ্টা করুন", "Could not check now. Check the internet and try again");
+        p("app_new_title", "SmartDM-এর নতুন ভার্সন %s এসেছে", "SmartDM %s is available");
+        p("app_new_body", "আপনার ফোনে আছে %s। নামান চাপলে নতুন ভার্সন নামবে, তারপর Android-এর পাতায় Install চাপুন।", "You have %s. Tap Download, then tap Install on the Android screen.");
+        p("app_download", "নামান", "Download");
+        p("app_later", "পরে", "Later");
+        p("app_downloading", "নতুন ভার্সন নামানো হচ্ছে, নোটিফিকেশনে দেখা যাবে", "Downloading the new version; see the notification");
     }
 }

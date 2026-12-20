@@ -92,6 +92,10 @@
   const keysD = Object.keys(D).sort((a, b) => b.length - a.length);
   const P = [
     [/(\d+)টা ফাইল কিউতে/g, '$1 files in queue'],
+    [/নতুন ভার্সন নামানো হচ্ছে… (\d+)%/g, 'Downloading the new version… $1%'],
+    [/^নতুন ভার্সন নামানো হচ্ছে…$/g, 'Downloading the new version…'],
+    [/^নামানো শেষ। ইনস্টলার খুলছে, SmartDM বন্ধ হয়ে নতুন ভার্সন বসবে।$/g, 'Download finished. The installer is opening; SmartDM will close and the new version will be installed.'],
+    [/^অ্যাপের ভেতরে নামানো গেল না, ব্রাউজারে নামানো শুরু হয়েছে।$/g, 'Could not download inside the app; the download started in the browser.'],
     [/(\d+)টা যোগ হয়েছে, (\d+)টা হয়নি/g, '$1 added, $2 failed'],
     [/(\d+) সেকেন্ড পর ([^।]*)।?/g, (m, n, r) => 'In ' + n + ' seconds ' + (W[r] || D[r] || r).replace(/^The /, 'the ') + '.'],
   ];
