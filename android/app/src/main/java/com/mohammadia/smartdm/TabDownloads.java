@@ -201,6 +201,6 @@ public class TabDownloads {
         for (Item it : Hub.snapshot()) {
             if (it.isActive()) act++; else if (it.status == Item.DONE) done++; else wait++;
         }
-        counts.setText(T.f("counts", act, wait, done) + "\n" + Usage.shortLine());
+        counts.setText(T.f("counts", act, wait, done) + "  •  " + Usage.shortLine());
     }
 }
