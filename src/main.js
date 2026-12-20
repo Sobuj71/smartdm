@@ -177,6 +177,8 @@ app.whenReady().then(async () => {
     if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '', 'chrome', 'chrome://extensions'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
     return { mode: 'manual', path: dest };
   });
+  // নতুন সুবিধা: ডেটার হিসাব ও সীমা, নেট ফিরলে নিজে চালু, প্লেলিস্ট, ফোন থেকে লিংক (extras-main.js)
+  require('./extras-main').setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon: nativeImage.createFromPath(APP_PNG) });
   try { await startApi(manager, { port: 6800, onShow: (item) => openPopup(item.id), onExtension: markExt, onBatch: (b) => toMain('dm:batch', b), onAsk: (d) => { if (!opt.askFirst) return false; openAddWindow(d); return true; } }); } catch (e) { console.error('port 6800 busy'); }
 
   // Windows চালু হলে অটো-স্টার্ট (IDM-এর মতো); সেটিংসে বন্ধ করা যায়

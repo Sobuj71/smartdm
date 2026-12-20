@@ -24,7 +24,7 @@ function render(v) {
   $('ttl').textContent = `${pct.toFixed(1)}% — SmartDM — ${name}`;
   $('url').textContent = v.url || ''; $('url').title = v.url || '';
   $('ext').textContent = (v.type === 'video' && !/\.\w+$/.test(name) ? 'VID' : ((name.split('.').pop() || 'FILE').slice(0, 4))).toUpperCase();
-  const st = done ? T('সম্পন্ন') : v.status === 'error' ? T('ত্রুটি') : v.status === 'paused' ? T('বিরতি দেওয়া আছে') : v.status === 'queued' ? T('অপেক্ষায়…') : v.status === 'scheduled' ? T('শিডিউল') : (v.type === 'video' ? T('ভিডিও নামছে…') : T('ডেটা আসছে…'));
+  const st = done ? T('সম্পন্ন') : v.status === 'error' ? T('ত্রুটি') : v.status === 'paused' ? T('বিরতি দেওয়া আছে') : v.status === 'queued' ? T('অপেক্ষায়…') : v.status === 'scheduled' ? T('শিডিউল') : v.status === 'waiting' ? T('অপেক্ষা') : (v.type === 'video' ? T('ভিডিও নামছে…') : T('ডেটা আসছে…'));
   $('stTxt').textContent = st; $('dot').style.background = done ? 'var(--ok)' : v.status === 'error' ? 'var(--danger)' : active ? 'var(--accent)' : 'var(--muted)';
   const conns = v.conns || (active ? 1 : 0);
   $('connPill').textContent = `${conns} ${T('কানেকশন চালু')}`; $('connPill2').textContent = `${v.segs ? v.segs.length : conns} ${T('কানেকশন')}`;
@@ -38,7 +38,8 @@ function render(v) {
   const msg = $('msg'); msg.className = 'msg'; msg.textContent = '';
   if (done) { msg.textContent = T('সম্পন্ন') + ' — ' + (v.dir || ''); msg.classList.add('ok'); }
   else if (v.status === 'error') { msg.textContent = v.error || T('ত্রুটি হয়েছে'); msg.classList.add('err'); }
-  $('bPause').hidden = done; $('pauseTxt').textContent = active || v.status === 'queued' ? T('বিরতি') : T('চালু');
+  else if (v.status === 'waiting') msg.textContent = v.error || '';
+  $('bPause').hidden = done; $('pauseTxt').textContent = active || v.status === 'queued' || v.status === 'waiting' ? T('বিরতি') : T('চালু');
   $('bOpen').hidden = !done; $('bCancel').hidden = done; $('bLimit').hidden = done;
   segMap($('segmap'), v); segMap($('segmap2'), v);
   const segs = v.segInfo || [];
@@ -61,7 +62,7 @@ function tickSpark() {
 setInterval(tickSpark, 500);
 function setHidden(h) { hidden = h; $('details').hidden = h; $('hideTxt').textContent = h ? T('বিস্তারিত দেখুন') : T('বিস্তারিত লুকান'); dm.resizeSelf(h ? 400 : 660); }
 
-$('bPause').onclick = () => { if (!last) return; (last.status === 'downloading' || last.status === 'queued') ? dm.pause(id) : dm.resume(id); };
+$('bPause').onclick = () => { if (!last) return; (last.status === 'downloading' || last.status === 'queued' || last.status === 'waiting') ? dm.pause(id) : dm.resume(id); };
 $('bCancel').onclick = async () => { await dm.remove(id, true); window.close(); };
 $('bOpen').onclick = () => dm.openFile(id);
 $('bFolder').onclick = () => dm.openFolder(id);

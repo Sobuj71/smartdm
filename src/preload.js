@@ -53,4 +53,13 @@ contextBridge.exposeInMainWorld('dm', {
   onTheme: (cb) => ipcRenderer.on('dm:theme', (e, v) => cb(v)),
   onUpdate: (cb) => ipcRenderer.on('dm:update', (e, v) => cb(v)),
   onRemoved: (cb) => ipcRenderer.on('dm:removed', (e, id) => cb(id)),
+  // নতুন সুবিধা (extras-main.js)
+  usage: () => ipcRenderer.invoke('dm:usage'),
+  setCap: (mb) => ipcRenderer.invoke('dm:setCap', mb),
+  retryNet: () => ipcRenderer.invoke('dm:retryNet'),
+  isPlaylist: (u) => ipcRenderer.invoke('dm:isPlaylist', u),
+  playlistInfo: (u) => ipcRenderer.invoke('dm:playlistInfo', u),
+  phone: () => ipcRenderer.invoke('dm:phone'),
+  phoneSet: (on) => ipcRenderer.invoke('dm:phoneSet', on),
+  phoneNewCode: () => ipcRenderer.invoke('dm:phoneNewCode'),
 });
