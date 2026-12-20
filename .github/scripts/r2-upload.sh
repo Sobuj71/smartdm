@@ -4,6 +4,9 @@
 # দরকারি GitHub secret: R2_ENDPOINT, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
 set -euo pipefail
 VERSION="$1"; shift
+# কপি-পেস্টে চাবির শেষে নতুন লাইন বা ফাঁকা জায়গা চলে আসে, তাতে "Invalid header value" হয়; তাই ছেঁটে নেওয়া
+trim() { printf '%s' "$1" | tr -d '[:space:]'; }
+R2_ENDPOINT=$(trim "${R2_ENDPOINT:-}"); R2_ACCESS_KEY_ID=$(trim "${R2_ACCESS_KEY_ID:-}"); R2_SECRET_ACCESS_KEY=$(trim "${R2_SECRET_ACCESS_KEY:-}")
 if [ -z "${R2_ENDPOINT:-}" ] || [ -z "${R2_ACCESS_KEY_ID:-}" ] || [ -z "${R2_SECRET_ACCESS_KEY:-}" ]; then
   echo "::notice::R2-র চাবি GitHub secret-এ নেই, তাই R2-তে তোলা হলো না (GitHub Release-এ ফাইল ঠিকই আছে)।"; exit 0
 fi
@@ -12,6 +15,7 @@ KEEP="SmartDM-Setup.exe SmartDM-Android.apk SmartDM-Android-32bit.apk"
 export AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" AWS_DEFAULT_REGION=auto
 export AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
 EP="${R2_ENDPOINT%/}"
+case "$EP" in https://*) ;; *) EP="https://$EP";; esac
 for f in "$@"; do
   name=$(basename "$f")
   case " $KEEP " in *" $name "*) ;; *) echo "::error::$name R2-তে রাখার তালিকায় নেই"; exit 1;; esac
