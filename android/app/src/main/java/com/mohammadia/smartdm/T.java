@@ -195,5 +195,8 @@ public final class T {
         p("s_about", "অ্যাপ", "App");
         p("s_folder", "নামানো ফাইল থাকে ফোনের Download/SmartDM ফোল্ডারে।", "Downloads are saved in Download/SmartDM.");
         p("check_update", "নতুন ভার্সন আছে কিনা দেখুন", "Check for a new version");
+        p("app_checking", "নতুন ভার্সন খোঁজা হচ্ছে…", "Checking for a new version…");
+        p("app_latest", "আপনার অ্যাপই সবচেয়ে নতুন", "You have the latest version");
+        p("app_new", "নতুন ভার্সন নামানো হচ্ছে:", "Downloading the new version:");
     }
 }

@@ -94,9 +94,7 @@ public class TabSettings {
         try { ver = a.getPackageManager().getPackageInfo(a.getPackageName(), 0).versionName; } catch (Exception ignored) { }
         ab.addView(Ui.text(a, "SmartDM " + ver + " • Mohammadia Digital", 13.5f, Pal.text, false));
         ab.addView(Ui.text(a, T.s("s_folder"), 12.5f, Pal.sub, false), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 4, 0, 10));
-        ab.addView(Ui.button(a, Icon.GLOBE, T.s("check_update"), 2, v -> {
-            try { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/Sobuj71/smartdm/releases/latest"))); } catch (Exception ignored) { }
-        }), Ui.lp(Ui.MATCH, Ui.WRAP));
+        ab.addView(Ui.button(a, Icon.GLOBE, T.s("check_update"), 2, v -> checkApp()), Ui.lp(Ui.MATCH, Ui.WRAP));
     }
 
     String ytText() {
@@ -106,6 +104,50 @@ public class TabSettings {
         try { v = YoutubeDL.getInstance().versionName(a); } catch (Throwable ignored) { }
         return T.s("yt_engine") + " " + (v == null ? "" : v);
     }
+
+    // নতুন ভার্সন: নিজের ওয়েবসাইট (Cloudflare R2) থেকে দেখা ও নামানো, GitHub নয়
+    static final String SITE = "https://smartdm.sksobuj7171.workers.dev";
+
+    static boolean newer(String x, String y) {
+        String[] p = x.replaceFirst("^v", "").split("\\."), q = (y == null ? "0" : y).replaceFirst("^v", "").split("\\.");
+        for (int k = 0; k < 3; k++) {
+            long m = k < p.length ? num(p[k]) : 0, n = k < q.length ? num(q[k]) : 0;
+            if (m != n) return m > n;
+        }
+        return false;
+    }
+
+    static long num(String s) { try { return Long.parseLong(s.replaceAll("[^0-9]", "")); } catch (Exception e) { return 0; } }
+
+    void checkApp() {
+        Ui.toast(a, T.s("app_checking"));
+        final String path = android.os.Build.SUPPORTED_64_BIT_ABIS.length > 0 ? "/api/android" : "/api/android32";
+        new Thread(() -> {
+            String latest = "";
+            try {
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(SITE + path + "?check").openConnection();
+                c.setConnectTimeout(10000); c.setReadTimeout(10000);
+                if (c.getResponseCode() == 200) {
+                    java.io.InputStream in = c.getInputStream(); java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[4096]; int r; while ((r = in.read(buf)) > 0) bo.write(buf, 0, r); in.close();
+                    org.json.JSONObject j = new org.json.JSONObject(bo.toString("UTF-8"));
+                    if (j.optBoolean("ok")) latest = j.optString("version", "");
+                }
+                c.disconnect();
+            } catch (Exception ignored) { }
+            String mine = "0";
+            try { mine = a.getPackageManager().getPackageInfo(a.getPackageName(), 0).versionName; } catch (Exception ignored) { }
+            final String l = latest, me = mine;
+            a.runOnUiThread(() -> {
+                if (l.isEmpty()) { open(SITE); return; }
+                if (!newer(l, me)) { Ui.toast(a, T.s("app_latest")); return; }
+                Ui.toast(a, T.s("app_new") + " " + l);
+                open(SITE + path);
+            });
+        }).start();
+    }
+
+    void open(String u) { try { a.startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(u))); } catch (Exception ignored) { } }
 
     void updateYt() {
         ytInfo.setText(T.s("yt_updating"));

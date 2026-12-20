@@ -20,11 +20,11 @@ async function run(installed, responses) {
   r = await run('1.1.31', [['/api/windows?check', { ok: true, version: '1.1.31' }]]);
   assert.strictEqual(r.latest, null); assert.strictEqual(r.sent.length, 0);
   r = await run('1.1.1', [['/api/windows?check', { ok: false, from: 'github' }], ['api.github.com', { tag_name: 'v1.1.2' }]]);
-  assert.strictEqual(r.latest, '1.1.2');
-  r = await run('1.1.1', [['api.github.com', { tag_name: 'v1.1.5' }]]);
-  assert.strictEqual(r.latest, '1.1.5', 'site offline falls back to GitHub');
+  assert.strictEqual(r.latest, null, 'no version on the site: no notice');
+  assert(!r.asked.some((u) => u.includes('github')), 'GitHub is never asked');
   r = await run('1.1.1', []);
   assert.strictEqual(r.latest, null, 'fully offline: no notice, no crash');
   assert(src.includes("shell.openExternal(SITE + '/api/windows')"));
-  console.log('PASS update check (site first, GitHub fallback)');
+  assert(!/github\.com/i.test(block), 'no GitHub link in the update check');
+  console.log('PASS update check (website only, no GitHub)');
 })().catch((e) => { console.error(e); process.exit(1); });
