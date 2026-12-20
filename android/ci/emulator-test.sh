@@ -26,7 +26,7 @@ start_main --es test_theme dark --es test_lang bn --ei tab 0
 shot 01-downloads-empty-dark 20
 
 # ২. আসল ফাইল ডাউনলোড: মাঝপথে থামিয়ে আবার চালু, তারপর SHA-256 মেলানো
-TEST_URL="https://github.com/Sobuj71/smartdm/releases/download/v1.0.0/SmartDM-Setup.exe"
+TEST_URL="https://smartdm.sksobuj7171.workers.dev/api/windows"  # নিজের সাইট (R2); রিপো প্রাইভেট হওয়ায় GitHub-এর ফাইল আর খোলা যায় না
 curl -sSL -o /tmp/ref.bin "$TEST_URL"
 REF=$(sha256sum /tmp/ref.bin | cut -d' ' -f1); REFSZ=$(stat -c %s /tmp/ref.bin)
 log "reference size=$REFSZ sha256=$REF"
