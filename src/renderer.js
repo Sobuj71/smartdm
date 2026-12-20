@@ -197,7 +197,7 @@ $('#doAdd').onclick = async () => {
 
 // সেটিংস
 $('#btnSet').onclick = async () => { const s = await dm.settings(); $('#sDir').value = s.defaultDir; $('#sMax').value = s.maxActive; $('#sSeg').value = s.maxSegments; $('#sLim').value = Math.round((s.speedLimit || 0) / 1024); $('#ytHint').textContent = s.ytdlpFound ? 'ভিডিও ডাউনলোড: yt-dlp পাওয়া গেছে ✔' : 'ভিডিও ডাউনলোডের জন্য bin ফোল্ডারে yt-dlp.exe দিন।'; $('#sAuto').checked = await dm.getAutostart();
-  const o = s.opt; $('#sAsk').checked = o.askFirst !== false; $('#sTheme').value = o.theme; $('#sClip').checked = o.clipboard; $('#sNotify').checked = o.notify; $('#sAv').checked = o.avScan; $('#sAvPath').value = o.avPath || '';
+  const o = s.opt; $('#sAsk').checked = o.askFirst !== false; $('#sTheme').value = o.theme; $('#sClip').checked = o.clipboard; $('#sNotify').checked = o.notify; $('#sStats').checked = o.stats !== false; $('#sAv').checked = o.avScan; $('#sAvPath').value = o.avPath || '';
   $('#pxOn').checked = o.proxy.enabled; $('#pxHost').value = o.proxy.host; $('#pxPort').value = o.proxy.port; $('#pxUser').value = o.proxy.user; $('#pxPass').value = o.proxy.pass;
   $('#dlgSet').showModal(); };
 $('#sAvPick').onclick = async () => { const f = await dm.pickFile(); if (f) $('#sAvPath').value = f; };
@@ -205,7 +205,7 @@ $('#sAvClr').onclick = () => { $('#sAvPath').value = ''; };
 $('#sPick').onclick = async () => { const d = await dm.chooseDir(); if (d) $('#sDir').value = d; };
 $('#cancelSet').onclick = () => $('#dlgSet').close();
 $('#saveSet').onclick = async () => { await dm.setSettings({ defaultDir: $('#sDir').value, maxActive: $('#sMax').value, maxSegments: $('#sSeg').value, speedLimit: $('#sLim').value }); await dm.setAutostart($('#sAuto').checked);
-  const o = await dm.setOpt({ askFirst: $('#sAsk').checked, theme: $('#sTheme').value, clipboard: $('#sClip').checked, notify: $('#sNotify').checked, avScan: $('#sAv').checked, avPath: $('#sAvPath').value,
+  const o = await dm.setOpt({ askFirst: $('#sAsk').checked, theme: $('#sTheme').value, clipboard: $('#sClip').checked, notify: $('#sNotify').checked, stats: $('#sStats').checked, avScan: $('#sAv').checked, avPath: $('#sAvPath').value,
     proxy: { enabled: $('#pxOn').checked, host: $('#pxHost').value, port: $('#pxPort').value, user: $('#pxUser').value, pass: $('#pxPass').value } });
   applyTheme(o.theme); refreshLimit(); $('#dlgSet').close(); };
 

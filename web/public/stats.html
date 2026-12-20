@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="bn" data-theme="dark"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<script>(function(){try{var t=localStorage.getItem('sdm-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}})();</script>
+<title>SmartDM — হিসাব</title>
+<link rel="icon" type="image/png" href="logo.png"><link rel="stylesheet" href="style.css"><link rel="stylesheet" href="stats.css"></head><body>
+<header class="nav"><div class="wrap navin">
+  <a class="brand" href="/"><img class="logo" src="logo.png" alt="" width="34" height="34"><span>Smart<b>DM</b></span></a>
+  <div class="links"><span class="ttl">ভিজিটর ও ব্যবহারের হিসাব</span></div>
+  <div class="navr"><button class="tbtn" id="themeBtn" type="button" aria-label="ডার্ক বা লাইট মোড"><span class="sun">☀</span><span class="moon">☾</span></button><button class="btn line sm" id="out" hidden>বের হন</button></div>
+</div></header>
+<main class="wrap">
+  <section id="login" class="lbox" hidden>
+    <h2 id="lt">হিসাবের পাতা</h2><p class="muted" id="lh">পাসওয়ার্ড দিন।</p>
+    <form id="lf"><input class="in" id="pw" type="password" autocomplete="current-password" placeholder="পাসওয়ার্ড" required>
+      <input class="in" id="pw2" type="password" autocomplete="new-password" placeholder="আবার একই পাসওয়ার্ড" hidden>
+      <button class="btn cyan" id="lb">ঢুকুন</button></form>
+    <div class="err" id="le"></div>
+  </section>
+  <section id="dash" hidden>
+    <div class="dh"><h2>সংক্ষেপে</h2><span class="muted" id="upd"></span><button class="btn line sm" id="rf">↻ নতুন করে দেখুন</button></div>
+    <div class="kpis" id="kpis"></div>
+    <h3>গত ৩০ দিন</h3>
+    <div class="legend"><span><i class="c1"></i>ভিজিটর</span><span><i class="c2"></i>ডাউনলোড</span><span><i class="c3"></i>চালু অ্যাপ</span></div>
+    <div class="chart" id="chart"></div>
+    <h3>বিস্তারিত</h3>
+    <div class="tbl"><table id="tbl"></table></div>
+    <div class="two"><div><h3>কোন দেশ থেকে (৩০ দিন)</h3><div id="cty" class="list"></div></div><div><h3>অ্যাপের ভার্সন (৩০ দিনে চালু)</h3><div id="ver" class="list"></div></div></div>
+    <p class="muted note2">ভিজিটর মানে দিনে একজন মানুষ একবার গোনা। চালু অ্যাপ মানে যে অ্যাপগুলো ওই দিন অন্তত একবার খোলা হয়েছে। অ্যাপের হিসাব আসবে নতুন ভার্সন (যাতে এই সংকেত আছে) ইনস্টল হওয়ার পর থেকে।</p>
+  </section>
+</main>
+<script src="stats.js"></script>
+</body></html>

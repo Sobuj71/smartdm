@@ -68,6 +68,7 @@ public class TabSettings {
         done.addView(sw(T.s("s_notify"), null, Prefs.notifyWhenDone(), Prefs::notifyWhenDone));
         done.addView(sw(T.s("s_open"), null, Prefs.openWhenDone(), Prefs::openWhenDone));
         done.addView(sw(T.s("s_vibrate"), null, Prefs.vibrate(), Prefs::vibrate));
+        done.addView(sw(T.s("s_stats"), T.s("s_stats_hint"), Prefs.stats(), Prefs::stats));
 
         // ভিডিও
         LinearLayout vid = section(T.s("s_video"));

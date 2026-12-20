@@ -36,6 +36,15 @@ public final class Prefs {
     public static void ytUpdated(long v) { sp.edit().putLong("yt_upd", v).apply(); }
     public static String lastClip() { return sp.getString("last_clip", ""); }
     public static void lastClip(String v) { sp.edit().putString("last_clip", v).apply(); }
+    public static boolean stats() { return sp.getBoolean("stats", true); }
+    public static void stats(boolean v) { sp.edit().putBoolean("stats", v).apply(); }
+    public static String installId() {
+        String id = sp.getString("install_id", "");
+        if (id.isEmpty()) { id = java.util.UUID.randomUUID().toString(); sp.edit().putString("install_id", id).apply(); }
+        return id;
+    }
+    public static String pingDay() { return sp.getString("ping_day", ""); }
+    public static void pingDay(String v) { sp.edit().putString("ping_day", v).apply(); }
     public static boolean askedNotif() { return sp.getBoolean("asked_notif", false); }
     public static void askedNotif(boolean v) { sp.edit().putBoolean("asked_notif", v).apply(); }
 }

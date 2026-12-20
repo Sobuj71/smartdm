@@ -29,7 +29,7 @@
     'চালু করুন': 'Start', 'চালু করুন।': 'turn it on.', 'চালু কানেকশন': 'Active connections', 'ছবি': 'Images', 'ঠিক আছে': 'OK',
     'ঠিক করুন': 'Fix', 'ডকুমেন্ট': 'Documents',
     'ডাউনলোড এলে আগে নাম, ফোল্ডার, কোয়ালিটি বাছাইয়ের জানালা দেখাবে': 'Show a window to choose name, folder and quality before a download starts',
-    'ডাউনলোড লিংক কপি করলে নিজে ধরবে': 'Catch download links copied to the clipboard', 'ডাউনলোড শেষ হলে জানাবে': 'Notify when a download finishes',
+    'ডাউনলোড লিংক কপি করলে নিজে ধরবে': 'Catch download links copied to the clipboard', 'ডাউনলোড শেষ হলে জানাবে': 'Notify when a download finishes', 'ব্যবহারের হিসাব': 'Usage count', 'দিনে একবার নামহীন সংকেত পাঠাবে (শুধু ভার্সন, কোনো ব্যক্তিগত তথ্য নয়)': 'Send one anonymous signal a day (version only, no personal data)',
     'ডাউনলোড': 'Download', 'ডাউনলোডের অবস্থা': 'Download status', 'ডান-উপরে': 'top right', 'ডার্ক / লাইট মোড': 'Dark / light mode',
     'ডিফল্ট ফোল্ডার': 'Default folder', 'ডিস্ক': 'Disk', 'ডিস্কে খালি': 'Disk free', 'ডেটা আসছে…': 'Receiving data…',
     'তালিকা থেকে সরাবেন?': 'Remove from the list?', 'তালিকা বানান': 'Build list', 'ত্রুটি': 'Error', 'ত্রুটি হয়েছে': 'Failed',

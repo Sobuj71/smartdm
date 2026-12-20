@@ -174,6 +174,8 @@ public final class T {
         p("s_notify", "নোটিফিকেশন দেখান", "Show a notification");
         p("s_open", "ফাইল নিজে থেকে খুলুন", "Open the file automatically");
         p("s_vibrate", "হালকা কাঁপুন", "Vibrate briefly");
+        p("s_stats", "নামহীন ব্যবহারের হিসাব পাঠান", "Send anonymous usage count");
+        p("s_stats_hint", "দিনে একবার শুধু ভার্সন যায়, কোনো ব্যক্তিগত তথ্য নয়", "Once a day, version only, no personal data");
         p("s_video", "ভিডিও", "Video");
         p("s_quality", "ভিডিওর মান", "Video quality");
         p("s_quality_hint", "প্রতিবার জিজ্ঞেস করবে, নাকি একটা ঠিক করা থাকবে", "Ask every time, or always use one");

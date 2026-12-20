@@ -2,13 +2,13 @@
 <html lang="bn"><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' https: data:">
 <title>SmartDM</title>
-<link rel="icon" href="logo.svg">
+<link rel="icon" href="logo.png">
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="themes.css">
 <script src="i18n.js"></script>
 </head><body class="dark">
 <header id="titlebar">
-  <div class="brand"><img class="logo" src="logo.svg" alt=""><span>Smart<b class="dm">DM</b></span></div>
+  <div class="brand"><img class="logo" src="logo.png" alt=""><span>Smart<b class="dm">DM</b></span></div>
   <label class="search"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" placeholder="সব ডাউনলোড খুঁজুন…" aria-label="খুঁজুন"></label>
   <div class="gstat" id="gstat">চলছে: 0 / 0 • মোট স্পিড: 0 B/s</div>
   <div class="hbtns">
@@ -100,6 +100,7 @@
   <div class="frow"><span class="lbl">ব্রাউজার থেকে</span><label class="chk"><input type="checkbox" id="sAsk"> ডাউনলোড এলে আগে নাম, ফোল্ডার, কোয়ালিটি বাছাইয়ের জানালা দেখাবে</label></div>
   <div class="frow"><span class="lbl">ক্লিপবোর্ড</span><label class="chk"><input type="checkbox" id="sClip"> ডাউনলোড লিংক কপি করলে নিজে ধরবে</label></div>
   <div class="frow"><span class="lbl">নোটিফিকেশন</span><label class="chk"><input type="checkbox" id="sNotify"> ডাউনলোড শেষ হলে জানাবে</label></div>
+  <div class="frow"><span class="lbl">ব্যবহারের হিসাব</span><label class="chk"><input type="checkbox" id="sStats"> দিনে একবার নামহীন সংকেত পাঠাবে (শুধু ভার্সন, কোনো ব্যক্তিগত তথ্য নয়)</label></div>
   <div class="frow"><span class="lbl">অ্যান্টিভাইরাস</span><label class="chk"><input type="checkbox" id="sAv"> শেষ হলে ফাইল স্ক্যান (Windows Defender)</label></div>
   <div class="frow"><span class="lbl">অন্য স্ক্যানার</span><input id="sAvPath" class="in" placeholder="খালি রাখলে Windows Defender" readonly><button class="btn ghost" id="sAvPick">বাছুন</button><button class="btn ghost" id="sAvClr">✕</button></div>
   <div class="frow"><span class="lbl">প্রক্সি</span><label class="chk"><input type="checkbox" id="pxOn"> চালু</label><input id="pxHost" class="in" placeholder="হোস্ট/IP"><input id="pxPort" class="in w80" type="number" placeholder="পোর্ট"></div>

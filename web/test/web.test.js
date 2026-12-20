@@ -1,7 +1,8 @@
 const http = require('http'), crypto = require('crypto'), assert = require('assert');
 const { SegDownload } = require('../public/dl.js');
 (async () => {
-  const { default: worker, parseTarget } = await import('../src/index.js');
+  const { default: worker } = await import('../src/index.js');
+  const { parseTarget } = await import('../src/core.js');
   const SIZE = 9 * 1024 * 1024 + 77, data = crypto.randomBytes(SIZE);
   const up = http.createServer((q, s) => {
     const m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || ''); const a = m ? +m[1] : 0, e = m && m[2] ? +m[2] : SIZE - 1;
@@ -98,5 +99,22 @@ const { SegDownload } = require('../public/dl.js');
   assert.strictEqual(g1.status, 302); assert.match(g1.headers.get('location'), /releases\/latest\/download\/SmartDM-Setup\.exe$/);
   const ga = await callE('/api/android?check=1'); assert.strictEqual((await ga.json()).ok, false); // R2-তে নেই + GitHub-এও নেই (apkMissing)
   console.log('PASS r2 downloads');
+  // হিসাব: অ্যাপের সংকেত যাচাই, কোন ডাউনলোড গোনা হবে, হিসাব চালু না থাকলে কিছু ভাঙে না
+  const { validPing, today } = await import('../src/stats.js');
+  const { countable } = await import('../src/core.js');
+  assert.deepStrictEqual(validPing({ id: '11111111-2222-4333-8444-555555555555', p: 'windows', v: '1.1.2' }), { id: '11111111-2222-4333-8444-555555555555', p: 'windows', v: '1.1.2' });
+  for (const bad of [null, {}, { id: 'x', p: 'windows' }, { id: '11111111-2222-4333-8444-555555555555', p: 'mac' }, { id: '11111111-2222-4333-8444-555555555555', p: 'android', v: '<b>' }]) assert.strictEqual(validPing(bad), null);
+  const R = (h, m = 'GET') => new Request('https://x/api/windows', { method: m, headers: h });
+  assert.ok(countable(R({}), new URL('https://x/api/windows')));
+  assert.ok(countable(R({ Range: 'bytes=0-' }), new URL('https://x/api/windows')));
+  assert.ok(!countable(R({ Range: 'bytes=500-' }), new URL('https://x/api/windows')));
+  assert.ok(!countable(R({}, 'HEAD'), new URL('https://x/api/windows')));
+  assert.ok(!countable(R({}), new URL('https://x/api/windows?check=1')));
+  assert.match(today(new Date('2026-12-20T19:00:00Z')), /^2026-12-21$/); // বাংলাদেশ সময়ে পরের দিন
+  assert.strictEqual((await call('/api/ping', { method: 'POST', body: '{"id":"bad"}' })).status, 400);
+  assert.strictEqual((await call('/api/ping', { method: 'POST', body: JSON.stringify({ id: '11111111-2222-4333-8444-555555555555', p: 'android', v: '1' }) })).status, 200);
+  assert.strictEqual((await call('/api/hit', { method: 'POST' })).status, 204);
+  assert.strictEqual((await call('/api/stats')).status, 503);
+  console.log('PASS stats');
   up.close(); console.log('ALL WEB TESTS PASSED'); process.exit(0);
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

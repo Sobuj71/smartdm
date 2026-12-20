@@ -1,34 +1,89 @@
 <!doctype html>
-<html lang="bn"><head>
-<link rel="icon" type="image/svg+xml" href="logo.svg"><link rel="icon" href="favicon.ico" sizes="any"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>SmartDM — দ্রুত ডাউনলোড ম্যানেজার</title>
-<meta name="description" content="SmartDM: মাল্টি-কানেকশনে দ্রুত ডাউনলোড, Pause/Resume, ভিডিও ডাউনলোড, ব্রাউজার ইন্টিগ্রেশন। Windows আর Android-এর জন্য।">
+<html lang="bn" data-theme="dark"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<script>(function(){try{var t=localStorage.getItem('sdm-theme');if(t==='light'||t==='dark')document.documentElement.dataset.theme=t;}catch(e){}})();</script>
+<title>SmartDM — স্মার্ট ডাউনলোড ম্যানেজার</title>
+<meta name="description" content="SmartDM: মাল্টি-কানেকশনে দ্রুত ডাউনলোড, ভিডিওর পাশে ভাসমান ডাউনলোড বাটন, এক ক্লিকে পুরো পেজের লিংক। Windows, Android আর Chrome/Edge এক্সটেনশন।">
+<meta name="theme-color" content="#0b1220">
+<link rel="icon" type="image/png" href="logo.png"><link rel="icon" href="favicon.ico" sizes="any"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="style.css"></head><body>
-<header class="nav"><div class="brand"><img class="logo" src="logo.svg" alt=""> Smart<b style="color:#f5b800">DM</b></div>
-  <nav class="links"><a href="#features">ফিচার</a><a href="#android">Android</a><a href="#browser">ব্রাউজার</a><a href="#online">অনলাইন</a><a href="#faq">প্রশ্নোত্তর</a><a class="pill" href="#" data-installer>ডাউনলোড</a></nav></header>
 
-<section class="hero">
-  <h1>ডাউনলোড হোক<br>সহজে ও দ্রুত</h1>
-  <p class="sub">একটি ফাইল ৮ ভাগে ভেঙে একসাথে নামায়। থামান, আবার চালু করুন। ব্রাউজারের ডাউনলোড নিজে থেকেই ধরে নেয়।</p>
-  <div class="cta"><a class="btn green big" href="#" data-installer>⬇ Windows-এর জন্য ডাউনলোড</a><a class="btn dark big" href="#android">📱 Android APK ডাউনলোড</a><a class="btn ghost big" href="#online">ইনস্টল ছাড়া অনলাইনে নামান</a></div>
-  <div class="small">Windows 10 / 11 (64-bit) • Android 7.0 বা নতুন</div>
-  <div class="shot"><img src="img/app-main.jpg" alt="SmartDM অ্যাপের স্ক্রিন" width="1100"></div>
-</section>
-
-<section class="sec" id="features"><h2>কেন SmartDM</h2>
-  <div class="grid">
-    <div class="f"><b>⚡ মাল্টি-কানেকশন</b><span>প্রতি ফাইল ৮টি অংশে একসাথে নামে, সেগমেন্ট সংখ্যা বদলানো যায়।</span></div>
-    <div class="f"><b>⏯ Pause / Resume</b><span>অ্যাপ বন্ধ করলেও পরে যেখানে থেমেছিল সেখান থেকে চলে।</span></div>
-    <div class="f"><b>🌐 ব্রাউজার ইন্টিগ্রেশন</b><span>Chrome/Edge-এর ডাউনলোড নিজে থেকে SmartDM-এ চলে আসে।</span></div>
-    <div class="f"><b>🎬 ভিডিও ডাউনলোড</b><span>YouTube, Facebook ইত্যাদির ভিডিও কোয়ালিটি বেছে নামান।</span></div>
-    <div class="f"><b>🕒 শিডিউল</b><span>নির্দিষ্ট সময়ে ডাউনলোড নিজে শুরু হবে।</span></div>
-    <div class="f"><b>🚦 স্পিড লিমিট</b><span>ইন্টারনেটের গতি সীমা দিয়ে অন্য কাজের জন্য রাখুন।</span></div>
+<header class="nav"><div class="wrap navin">
+  <a class="brand" href="#top"><img class="logo" src="logo.png" alt="" width="34" height="34"><span>Smart<b>DM</b></span></a>
+  <nav class="links" id="links"><a href="#features">ফিচার</a><a href="#browser">এক্সটেনশন</a><a href="#android">Android</a><a href="#how">কীভাবে কাজ করে</a><a href="#faq">প্রশ্নোত্তর</a><a href="#online">অনলাইন</a></nav>
+  <div class="navr">
+    <button class="tbtn" id="themeBtn" type="button" aria-label="ডার্ক বা লাইট মোড" title="ডার্ক / লাইট মোড"><span class="sun">☀</span><span class="moon">☾</span></button>
+    <a class="btn line sm hide-s" href="#" data-installer>ডেস্কটপ অ্যাপ নামান</a>
+    <a class="btn cyan sm" href="#browser" data-addext>Chrome-এ যোগ করুন</a>
+    <button class="tbtn menu" id="menuBtn" type="button" aria-label="মেনু">☰</button>
   </div>
-  <div class="shot small"><img src="img/app-add.jpg" alt="নতুন টাস্ক" width="900" loading="lazy"></div>
-</section>
+</div></header>
 
-<section class="sec" id="android"><h2>Android ফোনের জন্য SmartDM</h2>
-  <p class="muted">ফোনেও একই রকম দ্রুত ডাউনলোড। Facebook, Instagram, TikTok বা YouTube-এ ভিডিওর Share চেপে SmartDM বাছলেই নামা শুরু।</p>
+<main id="top">
+<section class="hero"><div class="wrap herog">
+  <div class="htxt">
+    <span class="badge">⚡ ডাউনলোড ম্যানেজার ও ব্রাউজার এক্সটেনশন</span>
+    <h1>স্মার্ট ডাউনলোডিং, দ্রুত গতি।<br><span class="grad">SmartDM Download Manager</span></h1>
+    <p class="sub">একটা ফাইল ৮ ভাগে ভেঙে একসাথে নামায়, ভিডিওর পাশে ভাসমান “এই ভিডিও নামান” বাটন দেখায়, আর এক ক্লিকে পুরো পেজের লিংক তুলে নেয়।</p>
+    <div class="cta">
+      <a class="btn cyan big" href="#" data-installer>⬇ Windows-এর জন্য নামান (ফ্রি)</a>
+      <a class="btn amber big" href="#browser" data-addext>Chrome এক্সটেনশন যোগ করুন</a>
+    </div>
+    <a class="alink" href="#android">📱 Android ফোনের জন্য APK →</a>
+    <div class="meta1"><span id="verTag" hidden></span>Windows 10/11 • Android 7.0+ • Chrome ও Edge</div>
+    <div class="facts"><span>🆓 সম্পূর্ণ ফ্রি</span><span>🚫 কোনো বিজ্ঞাপন নেই</span><span>🌓 ডার্ক ও লাইট মোড</span><span>🔤 বাংলা ও English</span></div>
+  </div>
+  <div class="hart" aria-hidden="true">
+    <div class="bw">
+      <div class="bbar"><i></i><i></i><i></i><div class="btab">ভিডিও দেখুন</div></div>
+      <div class="baddr">🔒 video.example.com/watch</div>
+      <div class="bvid"><div class="play">▶</div><div class="vline"><b></b></div>
+        <div class="fbtn">⬇ এই ভিডিও নামান</div>
+        <div class="vpanel"><div class="vph"><img src="logo.png" alt="">SmartDM — ভিডিও পাওয়া গেছে</div>
+          <div class="vr"><span>🎬 ভিডিও 1080p • mp4</span><em>নামান</em></div>
+          <div class="vr"><span>🎬 ভিডিও 720p • mp4</span><em>নামান</em></div>
+          <div class="vr"><span>🎵 শুধু অডিও • m4a</span><em>নামান</em></div>
+          <div class="vr s"><span>🌐 পুরো পেজ থেকে ভিডিও খুঁজুন (yt-dlp)</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="appc"><div class="ach"><img src="logo.png" alt="">SmartDM <span>৮টি কানেকশন</span></div>
+      <div class="segs"><i style="--w:92%"></i><i style="--w:78%"></i><i style="--w:85%"></i><i style="--w:64%"></i><i style="--w:88%"></i><i style="--w:71%"></i><i style="--w:95%"></i><i style="--w:59%"></i></div>
+    </div>
+    <div class="tipc">🌍 IDM-এর মতো ভাসমান প্যানেল:<br><b>ভিডিওর পাশেই নামানোর বাটন</b></div>
+  </div>
+</div></section>
+
+<section class="sec" id="features"><div class="wrap">
+  <div class="cards3">
+    <div class="card teal"><div class="ci">🎬</div><h3>ভাসমান ভিডিও ডাউনলোডার</h3><p>YouTube, Facebook, TikTok, Instagram-এর ভিডিওর পাশে “⬇ এই ভিডিও নামান” বাটন। এক ক্লিকে মান বেছে ভিডিও বা শুধু অডিও।</p></div>
+    <div class="card amber"><div class="ci">⚡</div><h3>মাল্টি-কানেকশন গতি</h3><p>প্রতিটা ফাইল ৮টি অংশে একসাথে নামে, সেটিংস থেকে ১৬ পর্যন্ত বাড়ানো যায়। থামালে পরে ঠিক সেখান থেকেই চলে।</p></div>
+    <div class="card blue"><div class="ci">🔗</div><h3>পুরো পেজ লিংক গ্র্যাবার</h3><p>ডান-ক্লিক করে “SmartDM দিয়ে এই পেজের সব লিংক নামান” চাপলেই পেজের সব ডাউনলোড লিংক একসাথে অ্যাপে চলে আসে।</p></div>
+  </div>
+  <h2 class="h2">আর যা যা পাবেন</h2>
+  <div class="grid">
+    <div class="f"><b>⏯ থামান ও আবার চালান</b><span>অ্যাপ বা কম্পিউটার বন্ধ হলেও যেখানে থেমেছিল সেখান থেকে চলে।</span></div>
+    <div class="f"><b>🌐 ব্রাউজার ইন্টিগ্রেশন</b><span>Chrome/Edge-এর ডাউনলোড নিজে থেকেই SmartDM-এ চলে আসে।</span></div>
+    <div class="f"><b>🕒 শিডিউল</b><span>নির্দিষ্ট সময়ে ডাউনলোড শুরু, শেষে কম্পিউটার বন্ধও করা যায়।</span></div>
+    <div class="f"><b>🚦 স্পিড লিমিট</b><span>গতির সীমা দিয়ে বাকি ইন্টারনেট অন্য কাজের জন্য রাখুন।</span></div>
+    <div class="f"><b>📋 ক্লিপবোর্ড ধরা</b><span>ডাউনলোড লিংক কপি করলেই অ্যাপ নিজে থেকে ধরে নেয়।</span></div>
+    <div class="f"><b>🎨 চারটা থিম</b><span>ডার্ক, লাইট আর আরও দুটো থিম, বাংলা ও English দুই ভাষায়।</span></div>
+  </div>
+  <div class="shot"><img src="img/app-main.jpg" alt="SmartDM অ্যাপের স্ক্রিন" width="1100" loading="lazy"></div>
+</div></section>
+
+<section class="sec" id="how"><div class="wrap">
+  <h2 class="h2">কীভাবে কাজ করে</h2>
+  <div class="steps3">
+    <div class="st"><span class="n">১</span><b>অ্যাপ নামান</b><p>Windows-এর বোতাম চেপে SmartDM-Setup.exe নামিয়ে ইনস্টল করুন।</p></div>
+    <div class="st"><span class="n">২</span><b>এক্সটেনশন যোগ করুন</b><p>প্রথমবার অ্যাপ খুললে ছবিসহ ধাপ দেখাবে, ২ মিনিটের কাজ।</p></div>
+    <div class="st"><span class="n">৩</span><b>নামানো শুরু</b><p>ব্রাউজারের ডাউনলোড আর ভিডিওর বাটন সরাসরি SmartDM-এ আসবে।</p></div>
+  </div>
+</div></section>
+
+<section class="sec" id="android"><div class="wrap">
+  <h2 class="h2">Android ফোনের জন্য SmartDM</h2>
+  <p class="lead">ফোনেও একই রকম দ্রুত ডাউনলোড। Facebook, Instagram, TikTok বা YouTube-এ ভিডিওর Share চেপে SmartDM বাছলেই নামা শুরু।</p>
   <div class="phones"><figure><img src="img/android-dark.jpg" alt="SmartDM Android ডার্ক মোড" loading="lazy"><figcaption>ডার্ক মোড</figcaption></figure><figure><img src="img/android-light.jpg" alt="SmartDM Android লাইট মোড" loading="lazy"><figcaption>লাইট মোড</figcaption></figure></div>
   <div class="grid">
     <div class="f"><b>🎬 Facebook, Instagram, TikTok</b><span>পাবলিক ভিডিও মান বেছে নামান, শুধু অডিওও নেওয়া যায়।</span></div>
@@ -36,7 +91,7 @@
     <div class="f"><b>⏯ থামান, আবার চালান</b><span>নেট চলে গেলে বা ফোন বন্ধ হলেও যেখানে থেমেছিল সেখান থেকে চলে।</span></div>
     <div class="f"><b>🌓 ডার্ক ও লাইট মোড</b><span>বাংলা আর English দুই ভাষাতেই।</span></div>
   </div>
-  <div class="cta"><a class="btn green big" id="apkBtn" href="/api/android">📱 Android APK ডাউনলোড</a></div>
+  <div class="cta c"><a class="btn green big" id="apkBtn" href="/api/android">📱 Android APK ডাউনলোড</a></div>
   <div class="small c" id="apkInfo">বেশিরভাগ ফোনের জন্য (৬৪-বিট)। পুরনো ফোন হলে <a href="/api/android32" id="apk32">৩২-বিট APK</a> নিন।</div>
   <ol class="steps big">
     <li>ওপরের বোতাম চেপে <b>SmartDM-Android.apk</b> নামান।</li>
@@ -45,10 +100,11 @@
     <li><b>Install</b> চাপুন। Play Protect সতর্ক করলে “More details → Install anyway” চাপুন।</li>
     <li>অ্যাপ খুলে নোটিফিকেশনের অনুমতি দিন, যাতে ডাউনলোড চলার খবর দেখা যায়।</li>
   </ol>
-</section>
+</div></section>
 
-<section class="sec" id="browser"><h2>ব্রাউজারে SmartDM যুক্ত করুন</h2>
-  <p class="muted">SmartDM ইনস্টল করে প্রথমবার খুললে অ্যাপ নিজেই এই ধাপগুলো ছবিসহ দেখাবে, প্রতিটা ধাপে একটা বোতাম থাকবে, আর কাজ হয়ে গেলে নিজে থেকে সবুজ হয়ে যাবে। একবারই করতে হয়, ২ মিনিটের কাজ।</p>
+<section class="sec" id="browser"><div class="wrap">
+  <h2 class="h2">ব্রাউজারে SmartDM যুক্ত করুন</h2>
+  <p class="lead">SmartDM ইনস্টল করে প্রথমবার খুললে অ্যাপ নিজেই এই ধাপগুলো ছবিসহ দেখাবে, প্রতিটা ধাপে একটা বোতাম থাকবে, আর কাজ হয়ে গেলে নিজে থেকে সবুজ হয়ে যাবে। একবারই করতে হয়, ২ মিনিটের কাজ।</p>
   <div class="gtabs"><button class="gtab on" data-gb="chrome">Google Chrome</button><button class="gtab" data-gb="edge">Microsoft Edge</button></div>
   <ol class="guide">
     <li><div class="gpic" data-step="1"></div><div class="gtxt"><b>১. এক্সটেনশন পাতা খুলুন</b><p>অ্যাপের "এক্সটেনশন পাতা খুলুন" বোতাম চাপুন। অথবা ব্রাউজারের ঠিকানার ঘরে <code class="gurl">chrome://extensions</code> লিখে Enter চাপুন।</p></div></li>
@@ -57,37 +113,41 @@
     <li><div class="gpic" data-step="4"></div><div class="gtxt"><b>৪. SmartDM-এর ফোল্ডার বাছুন</b><p>অ্যাপ ফোল্ডারের ঠিকানা আগেই কপি করে রাখে। ফোল্ডার বাছাইয়ের জানালার উপরের ঠিকানার ঘরে Ctrl+V চাপুন, তারপর Select Folder চাপুন।</p></div></li>
     <li><div class="gpic" data-step="5"></div><div class="gtxt"><b>হয়ে গেছে</b><p>এক্সটেনশন তালিকায় SmartDM Integration দেখা যাবে আর অ্যাপে সবুজ "হয়ে গেছে" লেখা আসবে। এখন থেকে ডাউনলোড আর ভিডিওর বাটন SmartDM-এ আসবে।</p></div></li>
   </ol>
-  <div class="cta"><a class="btn green" id="storeBtn" href="#" target="_blank" rel="noopener" hidden>Chrome-এ যোগ করুন</a><a class="btn ghost" href="downloads/SmartDM-Chrome-Extension.zip" download>এক্সটেনশন ZIP (অ্যাপ ছাড়া আলাদা দরকার হলে)</a></div>
-</section>
+  <div class="cta c"><a class="btn cyan" id="storeBtn" href="#" target="_blank" rel="noopener" hidden>Chrome-এ যোগ করুন</a><a class="btn line" href="/api/extension" download>এক্সটেনশন ZIP (অ্যাপ ছাড়া আলাদা দরকার হলে)</a></div>
+</div></section>
 
-<section class="sec" id="online"><h2>ইনস্টল ছাড়া অনলাইনে ডাউনলোড</h2>
-  <p class="muted c">লিংক পেস্ট করুন। Chrome/Edge-এ ৮ কানেকশনে নামবে। (ভিডিও সাইটের জন্য অ্যাপ লাগবে)</p>
+<section class="sec" id="online"><div class="wrap narrow">
+  <h2 class="h2">ইনস্টল ছাড়া অনলাইনে ডাউনলোড</h2>
+  <p class="lead">লিংক পেস্ট করুন। Chrome/Edge-এ ৮ কানেকশনে নামবে। (ভিডিও সাইটের জন্য অ্যাপ লাগবে)</p>
   <div class="box">
-    <div class="row"><input id="url" class="in" placeholder="ডাউনলোড লিংক পেস্ট করুন (https://...)" autocomplete="off"><button id="go" class="btn green">যাচাই করুন</button></div>
+    <div class="row"><input id="url" class="in" placeholder="ডাউনলোড লিংক পেস্ট করুন (https://...)" autocomplete="off"><button id="go" class="btn cyan">যাচাই করুন</button></div>
     <div id="err" class="err"></div>
     <div id="info" class="info" hidden>
       <div class="ico" id="ico"><span id="ext">?</span></div>
       <div class="grow"><input id="fname" class="in"><div class="muted" id="meta"></div></div>
-      <button id="dl" class="btn green">⬇ ডাউনলোড</button>
+      <button id="dl" class="btn cyan">⬇ ডাউনলোড</button>
     </div>
     <div class="muted note" id="note" hidden></div>
   </div>
   <div id="tasks" class="tasks"></div>
+</div></section>
 
-  <div id="tasks" class="tasks"></div>
-</section>
+<section class="sec" id="faq"><div class="wrap">
+  <h2 class="h2">সচরাচর জিজ্ঞাসিত প্রশ্নাবলি</h2>
+  <div class="faq">
+    <details><summary>১. SmartDM এক্সটেনশন কীভাবে ব্যবহার করব?</summary><p>এক্সটেনশন যুক্ত করার পর ভিডিও চালালেই তার পাশে “⬇ এই ভিডিও নামান” বাটন আসবে। সাধারণ ফাইলের ডাউনলোড নিজে থেকেই অ্যাপে চলে যাবে।</p></details>
+    <details><summary>২. YouTube বা Facebook-এর ভিডিও নামানো যাবে?</summary><p>হ্যাঁ। YouTube, Facebook, TikTok, Instagram, X সহ yt-dlp যেসব সাইট চেনে সেগুলোর পাবলিক ভিডিও নামানো যায়।</p></details>
+    <details><summary>৩. ভিডিওর পাশে বাটন না দেখালে কী করব?</summary><p>পেজটা রিফ্রেশ করুন, আর SmartDM অ্যাপ চালু আছে কিনা দেখুন। তাও না এলে এক্সটেনশনের প্যানেল থেকে “পুরো পেজ থেকে ভিডিও খুঁজুন (yt-dlp)” চাপুন।</p></details>
+    <details><summary>৪. এটি কি সম্পূর্ণ ফ্রি?</summary><p>হ্যাঁ, SmartDM পুরোপুরি ফ্রি, কোনো বিজ্ঞাপন নেই।</p></details>
+    <details><summary>৫. Windows “SmartScreen” সতর্কতা দিলে?</summary><p>ইনস্টলারে এখনো ডিজিটাল সিগনেচার নেই, তাই প্রথমবার সতর্কতা আসতে পারে। “More info → Run anyway” চাপুন।</p></details>
+    <details><summary>৬. অনলাইন ভার্সনে YouTube ভিডিও নামে না কেন?</summary><p>ভিডিও সাইট থেকে নামাতে বিশেষ টুল লাগে, যা শুধু Windows আর Android অ্যাপে আছে।</p></details>
+    <details><summary>৭. আমার ফাইল কি সার্ভারে জমা থাকে?</summary><p>না। অনলাইন ভার্সনে ফাইল শুধু স্ট্রিম হয়ে আপনার কম্পিউটারে সেভ হয়।</p></details>
+    <details><summary>৮. Android অ্যাপে কোন ভিডিও নামে না?</summary><p>প্রাইভেট পোস্ট, শুধু বন্ধুদের জন্য রাখা ভিডিও, বা লগইন ছাড়া দেখা যায় না এমন ভিডিও নামে না।</p></details>
+    <details><summary>৯. অ্যাপ কি আমার কোনো তথ্য পাঠায়?</summary><p>কতজন অ্যাপ ব্যবহার করছে তা গোনার জন্য দিনে একবার একটা নামহীন সংকেত যায়: একটা এলোমেলো ইনস্টল-নম্বর, অ্যাপের ভার্সন আর Windows না Android। নাম, ফাইল, লিংক বা ইতিহাস কিছুই যায় না। সেটিংস থেকে এটা বন্ধ করা যায়।</p></details>
+  </div>
+</div></section>
+</main>
 
-<section class="sec" id="faq"><h2>প্রশ্নোত্তর</h2>
-  <details><summary>Windows “SmartScreen” সতর্কতা দিলে?</summary><p>ইনস্টলারে এখনো ডিজিটাল সিগনেচার নেই, তাই প্রথমবার সতর্কতা আসতে পারে। “More info → Run anyway” চাপুন।</p></details>
-  <details><summary>অনলাইন ভার্সনে YouTube ভিডিও নামে না কেন?</summary><p>ভিডিও সাইট থেকে নামাতে বিশেষ টুল লাগে, যা শুধু Windows অ্যাপে আছে।</p></details>
-  <details><summary>আমার ফাইল কি সার্ভারে জমা থাকে?</summary><p>না। অনলাইন ভার্সনে ফাইল শুধু স্ট্রিম হয়ে আপনার কম্পিউটারে সেভ হয়।</p></details>
-  <details><summary>ফোনে চলে?</summary><p>হ্যাঁ। Android 7.0 বা নতুন ফোনের জন্য আলাদা অ্যাপ আছে, ওপরের “Android APK ডাউনলোড” বোতাম দেখুন।</p></details>
-  <details><summary>Android অ্যাপে কোন ভিডিও নামে না?</summary><p>প্রাইভেট পোস্ট, শুধু বন্ধুদের জন্য রাখা ভিডিও, বা লগইন ছাড়া দেখা যায় না এমন ভিডিও নামে না। পাবলিক ভিডিওই নামানো যায়।</p></details>
-</section>
-<footer>© SmartDM — শুধু আপনার নিজের বা অনুমোদিত ফাইল ডাউনলোড করুন।</footer>
-<script src="site-config.js"></script><script src="dl.js"></script><script src="app.js"></script><script src="extguide.js"></script><script src="guide.js"></script>
-<script>document.querySelectorAll('[data-installer]').forEach(function(a){a.href=SMARTDM.installer});if(SMARTDM.chromeStore){var b=document.getElementById('storeBtn');b.href=SMARTDM.chromeStore;b.hidden=false}
-document.querySelectorAll('a[href="#android"].btn').forEach(function(a){if(/Android/i.test(navigator.userAgent))a.href=SMARTDM.android});
-var ab=document.getElementById('apkBtn');ab.href=SMARTDM.android;document.getElementById('apk32').href=SMARTDM.android32;
-fetch(SMARTDM.android+'?check=1').then(function(r){return r.json()}).then(function(j){if(j.ok){if(j.size)ab.textContent='📱 Android APK ডাউনলোড ('+Math.round(j.size/1048576)+' MB)'}else{ab.textContent='Android অ্যাপ শীঘ্রই আসছে';ab.removeAttribute('href');ab.classList.add('off');document.getElementById('apkInfo').textContent='নতুন ভার্সন প্রকাশ হলেই এখান থেকে নামানো যাবে।'}}).catch(function(){});</script>
+<footer><div class="wrap fin"><span class="brand sm"><img class="logo" src="logo.png" alt="" width="24" height="24"><span>Smart<b>DM</b></span></span><span>© SmartDM — শুধু আপনার নিজের বা অনুমোদিত ফাইল ডাউনলোড করুন।</span></div></footer>
+<script src="site-config.js"></script><script src="dl.js"></script><script src="app.js"></script><script src="extguide.js"></script><script src="guide.js"></script><script src="site.js"></script>
 </body></html>

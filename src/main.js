@@ -5,6 +5,7 @@ const fs = require('fs');
 const { DownloadManager, startApi, setProxy, expandBatch } = require('./engine');
 const { execFile, spawn } = require('child_process');
 const cfgExt = require('./config');
+const STATS_URL = 'https://smartdm.sksobuj7171.workers.dev/api/ping';
 
 let currentTheme = 'light';
 // Windows-এ .ico (১৬–২৫৬ পিক্সেল) দিলে টাস্কবার, ট্রে আর জানালায় ঠিক মাপের আইকন আসে
@@ -79,7 +80,7 @@ app.whenReady().then(async () => {
   for (const i of manager.items.values()) if (i.type === 'video' && i.status === 'done') manager.resolveFile(i); // পুরনো সম্পন্ন ভিডিওর নাম/সাইজ ঠিক করা
   let extSeenAt = cfg.extSeenAt || 0;
   // অতিরিক্ত সেটিংস: প্রক্সি, ক্লিপবোর্ড, অ্যান্টিভাইরাস, থিম, সম্পন্ন হলে নোটিফিকেশন
-  const opt = { askFirst: true, clipboard: true, avScan: false, avPath: '', theme: 'dark', lang: 'bn', notify: true, proxy: { enabled: false, host: '', port: 8080, user: '', pass: '' }, ...(cfg.opt || {}) };
+  const opt = { askFirst: true, clipboard: true, avScan: false, avPath: '', theme: 'dark', lang: 'bn', notify: true, stats: true, proxy: { enabled: false, host: '', port: 8080, user: '', pass: '' }, ...(cfg.opt || {}) };
   const applyProxy = () => setProxy(opt.proxy && opt.proxy.enabled ? opt.proxy : null);
   applyProxy(); currentTheme = opt.theme;
   const saveCfg = () => { try { Object.assign(cfg, { defaultDir: manager.settings.defaultDir, maxActive: manager.settings.maxActive, maxSegments: manager.settings.maxSegments, speedLimit: manager.settings.speedLimit, scheduler: manager.settings.scheduler, extSeenAt, opt }); fs.writeFileSync(cfgFile, JSON.stringify(cfg)); } catch (e) { /* ignore */ } };
@@ -108,7 +109,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('dm:settings', () => ({ ...manager.settings, opt, version: app.getVersion(), ytdlpFound: !!binPath('yt-dlp.exe') || !!binPath('yt-dlp') }));
   ipcMain.handle('dm:setOpt', (e, o) => {
     if (!o || typeof o !== 'object') return opt;
-    for (const k of ['askFirst', 'clipboard', 'avScan', 'notify']) if (k in o) opt[k] = !!o[k];
+    for (const k of ['askFirst', 'clipboard', 'avScan', 'notify', 'stats']) if (k in o) opt[k] = !!o[k];
     if (typeof o.avPath === 'string') opt.avPath = o.avPath.trim();
     if (['light', 'dark', 'brutal', 'mac'].includes(o.theme)) opt.theme = o.theme;
     if (['bn', 'en'].includes(o.lang)) opt.lang = o.lang;
@@ -244,6 +245,15 @@ app.whenReady().then(async () => {
   ipcMain.handle('dm:latest', () => latest);
   ipcMain.handle('dm:openReleases', () => shell.openExternal(SITE + '/api/windows'));
   setTimeout(checkUpdate, 15000); setInterval(checkUpdate, 24 * 3600 * 1000).unref();
+
+  // কতজন অ্যাপ ব্যবহার করছে: দিনে একবার একটা নামহীন সংকেত (এলোমেলো ইনস্টল-আইডি, ভার্সন, 'windows')। নাম, ফাইল, লিংক বা IP কিছুই পাঠায় না। সেটিংস থেকে বন্ধ করা যায়।
+  if (!cfg.installId) { cfg.installId = require('crypto').randomUUID(); saveCfg(); }
+  const ping = async () => {
+    const day = new Date().toISOString().slice(0, 10);
+    if (opt.stats === false || cfg.pingDay === day) return;
+    try { const r = await net.fetch(STATS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: cfg.installId, p: 'windows', v: app.getVersion() }) }); if (r.ok) { cfg.pingDay = day; saveCfg(); } } catch (e) { /* অফলাইন */ }
+  };
+  setTimeout(ping, 20000); setInterval(ping, 3 * 3600 * 1000).unref();
 
   createWindow();
   tray = new Tray(process.platform === 'win32' ? nativeImage.createFromPath(APP_ICON) : nativeImage.createFromPath(APP_PNG).resize({ width: 16, height: 16 }));

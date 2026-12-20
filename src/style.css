@@ -161,8 +161,8 @@ body.addwin{background:var(--panel)}
 .selwrap select{max-width:170px}
 #titlebar .gstat{margin-left:auto}
 
-.brand .dm{color:#f5b800}
-body:not(.dark) .brand .dm{color:#d99a00}
+.brand .dm{color:#3ddc84}
+body:not(.dark) .brand .dm{color:#16a34a}
 
 /* ধাপে ধাপে সাহায্য: ব্রাউজার এক্সটেনশন */
 dialog.wiz{width:920px}
