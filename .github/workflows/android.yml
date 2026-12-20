@@ -134,12 +134,13 @@ jobs:
       - uses: actions/download-artifact@v4
         if: always()
         with: { name: SmartDM-Android, path: apks }
-      - name: প্রিভিউ শাখায় ছবি ও APK রাখা (android-preview, শুধু main থেকে)
-        if: always() && github.ref == 'refs/heads/main'
+      - name: প্রিভিউ শাখায় ছবি ও APK রাখা (main থেকে android-preview, অন্য শাখা থেকে android-preview-<শাখা>)
+        if: always()
         shell: bash
         run: |
           mkdir -p /tmp/pv && cp -r screens /tmp/pv/ 2>/dev/null; cp apks/*.apk /tmp/pv/ 2>/dev/null; rm -f /tmp/pv/screens/logcat.txt
           cd /tmp/pv && git init -q -b android-preview && git config user.name "github-actions" && git config user.email "github-actions@users.noreply.github.com"
           echo "Preview build ${GITHUB_RUN_NUMBER} from ${GITHUB_SHA}" > README.md
           git add -A && git commit -q -m "Preview build ${GITHUB_RUN_NUMBER}"
-          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" android-preview
+          DEST=android-preview; [ "$GITHUB_REF" != "refs/heads/main" ] && DEST="android-preview-${GITHUB_REF_NAME//\//-}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/$DEST
