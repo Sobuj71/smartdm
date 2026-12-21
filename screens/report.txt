@@ -1,0 +1,30 @@
+shot 01-downloads-empty-dark
+music search: 12-21 17:42:10.039  3587  4877 I SmartDM : MUSIC search ytmusic n=30 q=top hits 2026
+shot 21-music-home-dark
+shot 21b-music-results-dark
+youtube stream failed here (expected on GitHub servers): 12-21 17:42:28.570  3587  3587 W SmartDM : PLAYER failed: সাইটটা এই ইন্টারনেট সংযোগ থেকে আপাতত ভিডিও দিচ্ছে না। একটু পরে, বা Wi-Fi/মোবাইল ডেটা বদলে আবার চেষ্টা করুন
+shot 22a-nowplaying-youtube-dark
+MUSIC STREAM OK: 12-21 17:42:52.089  3587  5971 I SmartDM : MUSIC resolved video=false alt=true id= ext=mp4 host=archive.org
+shot 22-nowplaying-dark
+media session state after leaving the app: 3 (3 = playing)
+BACKGROUND PLAY OK
+shot 23-notification-player
+shot 23b-mini-player-dark
+spotify: 12-21 17:43:27.070  3587  6236 I SmartDM : MUSIC spotify playlist tracks=50
+shot 24-spotify-import-dark
+shot 25-browser-home-logos-dark
+shot 25b-browser-home-more-dark
+shot 26-browser-bar-bottom-dark
+shot 27-history-played-dark
+shot 28-music-light
+shot 29-nowplaying-light
+---- SmartDM log (music) ----
+12-21 17:42:10.039  3587  4877 I SmartDM : MUSIC search ytmusic n=30 q=top hits 2026
+12-21 17:42:28.570  3587  3587 W SmartDM : PLAYER failed: সাইটটা এই ইন্টারনেট সংযোগ থেকে আপাতত ভিডিও দিচ্ছে না। একটু পরে, বা Wi-Fi/মোবাইল ডেটা বদলে আবার চেষ্টা করুন
+12-21 17:42:41.431  3587  5469 I SmartDM : MUSIC resolved video=false alt=false id= ext=ogv host=archive.org
+12-21 17:42:45.301  3587  3587 W SmartDM : PLAYER error what=1 extra=-2147483648 alt=false
+12-21 17:42:52.089  3587  5971 I SmartDM : MUSIC resolved video=false alt=true id= ext=mp4 host=archive.org
+12-21 17:43:01.141  3587  3587 I SmartDM : PLAYER playing id= video=false
+12-21 17:43:27.070  3587  6236 I SmartDM : MUSIC spotify playlist tracks=50
+12-21 17:43:55.880  3587  6532 I SmartDM : MUSIC search ytmusic n=30 q=top hits 2026
+result FAIL=0
