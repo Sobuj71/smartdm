@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ইমুলেটরে SmartDM চালিয়ে স্ক্রিনশট নেয় আর আসল ডাউনলোড পরীক্ষা করে।
-APK="$1"; OUT="${2:-screens}"
+APK="$1"; OUT="${2:-screens}"; SUITE="${3:-full}"   # full = সব, music = শুধু মিউজিক/ব্রাউজার/হিস্টরি
 PKG=com.mohammadia.smartdm
 mkdir -p "$OUT"
 REPORT="$OUT/report.txt"
@@ -20,6 +20,76 @@ adb shell input keyevent 82
 adb install -r -g "$APK" || { log "INSTALL FAILED"; exit 1; }
 adb logcat -c
 FAIL=0
+
+# মিউজিক, পেছনে চলা, Spotify আনা, ব্রাউজারের বার আর হিস্টরি
+music_tests() {
+  start_main --es test_theme dark --ei tab 4
+  if wait_log "MUSIC search" 120; then log "music search: $(adb logcat -d -s SmartDM:* | grep 'MUSIC search' | tail -1)"; else log "MUSIC SEARCH NO ANSWER"; fi
+  shot 21-music-home-dark 4
+  adb shell input swipe 540 1700 540 700 400
+  shot 21b-music-results-dark 2
+  # YouTube GitHub-এর সার্ভারকে প্রায়ই আটকায় ("Sign in to confirm"), তাই আগে YouTube চেষ্টা, তারপর archive.org দিয়ে প্লেয়ার আর পেছনে চলা যাচাই
+  start_main --es test_music_play "https://www.youtube.com/watch?v=jNQXAC9IVRw"
+  if wait_log "PLAYER (playing|failed)" 120; then
+    if adb logcat -d -s SmartDM:* | grep -q "PLAYER playing"; then log "YOUTUBE STREAM OK: $(adb logcat -d -s SmartDM:* | grep -E 'MUSIC resolved' | tail -1)"; else log "youtube stream failed here (expected on GitHub servers): $(adb logcat -d -s SmartDM:* | grep -E 'PLAYER failed|PLAYER error' | tail -1 | cut -c1-220)"; fi
+  else log "YOUTUBE STREAM NO ANSWER"; fi
+  shot 22a-nowplaying-youtube-dark 3
+  N0=$(adb logcat -d -s SmartDM:* | grep -cE "PLAYER (playing|failed)")
+  start_main --es test_music_play "https://archive.org/details/Popeye_forPresident"
+  for i in $(seq 1 120); do [ "$(adb logcat -d -s SmartDM:* | grep -cE "PLAYER (playing|failed)")" -gt "$N0" ] && break; sleep 1; done
+  LAST=$(adb logcat -d -s SmartDM:* | grep -E "PLAYER (playing|failed)" | tail -1)
+  if echo "$LAST" | grep -q "PLAYER playing"; then log "MUSIC STREAM OK: $(adb logcat -d -s SmartDM:* | grep -E 'MUSIC resolved' | tail -1)"
+  else log "MUSIC STREAM FAILED: ${LAST:-no answer} $(adb logcat -d -s SmartDM:* | grep -E 'PLAYER error' | tail -1)"; FAIL=1; fi
+  shot 22-nowplaying-dark 6
+  # অ্যাপ ছেড়ে হোম স্ক্রিনে গেলেও চলছে কিনা
+  adb shell input keyevent 3
+  sleep 10
+  ST=$(adb shell dumpsys media_session | grep -m1 -oE "state=PlaybackState \{state=[A-Z_]*\(?[0-9]+" | grep -oE "[0-9]+$")
+  log "media session state after leaving the app: ${ST:-none} (3 = playing)"
+  if [ "$ST" = "3" ]; then log "BACKGROUND PLAY OK"; else adb shell dumpsys media_session | grep -m3 -E "state=|SmartDM" | tee -a "$REPORT"; fi
+  adb shell cmd statusbar expand-notifications; sleep 2
+  adb exec-out screencap -p > "$OUT/23-notification-player.png"; log "shot 23-notification-player"
+  adb shell cmd statusbar collapse
+  start_main --ei tab 4
+  shot 23b-mini-player-dark 3
+  start_main --es test_spotify "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"
+  if wait_log "MUSIC spotify" 60; then log "spotify: $(adb logcat -d -s SmartDM:* | grep 'MUSIC spotify' | tail -1)"; else log "SPOTIFY IMPORT NO ANSWER"; fi
+  shot 24-spotify-import-dark 4
+  start_main --ei tab 1
+  shot 25-browser-home-logos-dark 8
+  adb shell input swipe 540 1700 540 600 400
+  shot 25b-browser-home-more-dark 3
+  start_main --ez test_bar_bottom true --ez test_bar_compact true --ei tab 1
+  shot 26-browser-bar-bottom-dark 6
+  start_main --ez test_bar_bottom false --ez test_bar_compact false --ei tab 1
+  start_main --es test_open history --ei test_kind 1 --ei tab 4
+  shot 27-history-played-dark 4
+  adb shell input keyevent 4
+  start_main --es test_theme light --ei tab 4
+  shot 28-music-light 8
+  start_main --es test_open nowplaying --ei tab 4
+  shot 29-nowplaying-light 5
+  adb shell input keyevent 4
+  start_main --es test_theme dark --ei tab 4
+}
+
+finish() {
+  log "---- SmartDM log (music) ----"
+  adb logcat -d -s SmartDM:* | grep -E "MUSIC|PLAYER" | cut -c1-300 | tee -a "$REPORT"
+  adb logcat -d > "$OUT/logcat.txt"
+  if grep -E "FATAL EXCEPTION" -A 25 "$OUT/logcat.txt" | grep -q "$PKG"; then
+    log "APP CRASHED:"; grep -E "FATAL EXCEPTION" -A 25 "$OUT/logcat.txt" | tee -a "$REPORT"; FAIL=1
+  fi
+  log "result FAIL=$FAIL"
+  exit $FAIL
+}
+
+if [ "$SUITE" = "music" ]; then
+  start_main --es test_theme dark --es test_lang bn --ei tab 0
+  shot 01-downloads-empty-dark 20
+  music_tests
+  finish
+fi
 
 # ১. প্রথমবার খোলা (ডার্ক, বাংলা)
 start_main --es test_theme dark --es test_lang bn --ei tab 0
@@ -194,13 +264,10 @@ start_main --ez test_open_detail true
 shot 15b-detail-video-dark 5
 adb shell input keyevent 4
 
-# ৬. ইংরেজি
+# ৬. মিউজিক আর নতুন ব্রাউজার
+music_tests
+
+# ৭. ইংরেজি
 start_main --es test_lang en --ei tab 0
 shot 16-downloads-en-dark 4
-
-adb logcat -d > "$OUT/logcat.txt"
-if grep -E "FATAL EXCEPTION" -A 25 "$OUT/logcat.txt" | grep -q "$PKG"; then
-  log "APP CRASHED:"; grep -E "FATAL EXCEPTION" -A 25 "$OUT/logcat.txt" | tee -a "$REPORT"; FAIL=1
-fi
-log "result FAIL=$FAIL"
-exit $FAIL
+finish

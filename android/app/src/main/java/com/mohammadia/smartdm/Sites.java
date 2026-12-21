@@ -29,6 +29,28 @@ public final class Sites {
             {"VK", "https://vk.com/video", "#0077FF"}, {"Rumble", "https://rumble.com/", "#85C742"},
             {"Streamable", "https://streamable.com/", "#0F90FA"}, {"Google", "https://www.google.com/", "#4285F4"}};
 
+    /** শুরুর পাতার ভাগ: নাম (লেখার চাবি), আর প্রতিটা সাইটের নাম, ঠিকানা, রং (লোগো না এলে রং দেখায়) */
+    static final Object[][] GROUPS = {
+            {"br_g_music", new String[][]{
+                    {"YT Music", "https://music.youtube.com/", "#FF0000"}, {"Spotify", "https://open.spotify.com/", "#1DB954"},
+                    {"SoundCloud", "https://soundcloud.com/", "#FF5500"}, {"Audiomack", "https://audiomack.com/", "#FFA200"},
+                    {"Bandcamp", "https://bandcamp.com/", "#1DA0C3"}, {"Mixcloud", "https://www.mixcloud.com/", "#5000FF"},
+                    {"JioSaavn", "https://www.jiosaavn.com/", "#2BC5B4"}, {"Deezer", "https://www.deezer.com/", "#A238FF"}}},
+            {"br_g_video", new String[][]{
+                    {"YouTube", "https://m.youtube.com/", "#FF0000"}, {"Facebook", "https://m.facebook.com/watch/", "#1877F2"},
+                    {"TikTok", "https://www.tiktok.com/", "#111111"}, {"Likee", "https://likee.video/", "#FF3C6E"},
+                    {"Dailymotion", "https://www.dailymotion.com/", "#0D0D0D"}, {"Vimeo", "https://vimeo.com/", "#1AB7EA"},
+                    {"Twitch", "https://m.twitch.tv/", "#9146FF"}, {"Bilibili", "https://www.bilibili.tv/", "#00A1D6"},
+                    {"Rumble", "https://rumble.com/", "#85C742"}, {"Streamable", "https://streamable.com/", "#0F90FA"},
+                    {"Kick", "https://kick.com/", "#53FC18"}, {"TED", "https://www.ted.com/", "#E62B1E"}}},
+            {"br_g_social", new String[][]{
+                    {"Instagram", "https://www.instagram.com/", "#E1306C"}, {"X", "https://x.com/", "#222222"},
+                    {"Threads", "https://www.threads.net/", "#111111"}, {"Pinterest", "https://www.pinterest.com/", "#E60023"},
+                    {"Reddit", "https://www.reddit.com/", "#FF4500"}, {"LinkedIn", "https://www.linkedin.com/", "#0A66C2"},
+                    {"Telegram", "https://t.me/s/", "#229ED9"}, {"Tumblr", "https://www.tumblr.com/", "#36465D"},
+                    {"9GAG", "https://9gag.com/", "#222222"}, {"Imgur", "https://imgur.com/", "#1BB76E"},
+                    {"VK", "https://vk.com/video", "#0077FF"}, {"Google", "https://www.google.com/", "#4285F4"}}}};
+
     public static String host(String url) {
         try {
             String h = Uri.parse(url).getHost();

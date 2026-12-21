@@ -5,94 +5,480 @@ import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
 import android.app.Service;
+import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
+import android.content.IntentFilter;
 import android.content.pm.ServiceInfo;
+import android.graphics.Bitmap;
 import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
+import android.media.MediaMetadata;
 import android.media.MediaPlayer;
+import android.media.PlaybackParams;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
 import android.net.Uri;
 import android.os.Build;
+import android.os.Handler;
 import android.os.IBinder;
+import android.os.Looper;
 import android.os.PowerManager;
+import android.view.SurfaceHolder;
 
-/** গান চালানো, স্ক্রিন বন্ধ থাকলেও (নোটিফিকেশনে থামানো/চালানোর বোতাম) */
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * গান/ভিডিও চালানো, স্ক্রিন বন্ধ বা অন্য অ্যাপে গেলেও (YouTube Premium-এর মতো)।
+ * পরপর গানের তালিকা, লক স্ক্রিন আর হেডফোনের বোতাম, স্লিপ টাইমার, গতি।
+ */
 public class PlayerService extends Service {
-    static final String CH = "player", ACT_TOGGLE = "com.mohammadia.smartdm.PLAY_TOGGLE", ACT_STOP = "com.mohammadia.smartdm.PLAY_STOP";
+    static final String CH = "player",
+            ACT_TOGGLE = "com.mohammadia.smartdm.PLAY_TOGGLE", ACT_STOP = "com.mohammadia.smartdm.PLAY_STOP",
+            ACT_NEXT = "com.mohammadia.smartdm.PLAY_NEXT", ACT_PREV = "com.mohammadia.smartdm.PLAY_PREV",
+            ACT_LOAD = "com.mohammadia.smartdm.PLAY_LOAD";
     static final int ID = 1101;
+
+    static final ArrayList<Music.Track> queue = new ArrayList<>();
+    static int index = -1;
     static MediaPlayer mp;
     static String name = "";
     static PlayerService self;
+    static volatile boolean loading;
+    static boolean videoMode, prepared;
+    static String error;
+    static Bitmap art;
+    static SurfaceHolder surface;
+    static long sleepAt;            // এই সময়ে থামবে (0 = টাইমার নেই)
+    static boolean sleepEndOfTrack; // এই গান শেষ হলে থামবে
+    static int loadToken;
+    static int pendingSeek;
+    static boolean altTried;        // প্রথম ঠিকানা না চললে একবার সাধারণ MP4 দিয়ে চেষ্টা
 
+    final Handler h = new Handler(Looper.getMainLooper());
+    MediaSession session;
+    AudioManager am;
+    AudioFocusRequest focusReq;
+    boolean pausedByFocus, noisyOn;
+
+    // ---------------- বাইরে থেকে ডাকার জন্য ----------------
+
+    /** ফোনে নামানো একটা ফাইল চালানো (আগের মতো) */
     static void start(Context c, Uri u, String title) {
-        Intent i = new Intent(c, PlayerService.class).setData(u).putExtra("name", title);
-        if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+        ArrayList<Music.Track> l = new ArrayList<>();
+        l.add(Music.Track.local(u, title));
+        play(c, l, 0);
     }
 
-    static void toggle(Context c) { c.startService(new Intent(c, PlayerService.class).setAction(ACT_TOGGLE)); }
-    static void seekBy(int ms) { try { if (mp != null) mp.seekTo(Math.max(0, mp.getCurrentPosition() + ms)); } catch (Exception ignored) { } }
-    static void seekTo(int ms) { try { if (mp != null) mp.seekTo(ms); } catch (Exception ignored) { } }
-    static int duration() { try { return mp != null ? mp.getDuration() : 0; } catch (Exception e) { return 0; } }
-    static int position() { try { return mp != null ? mp.getCurrentPosition() : 0; } catch (Exception e) { return 0; } }
+    static void play(Context c, List<Music.Track> list, int at) {
+        synchronized (queue) {
+            queue.clear();
+            queue.addAll(list);
+            index = Math.max(0, Math.min(at, queue.size() - 1));
+        }
+        send(c, ACT_LOAD, true);
+    }
 
-    @Override public int onStartCommand(Intent i, int flags, int id) {
+    /** তালিকায় এখনকার গানের পরেই বসানো */
+    static void playNext(Context c, Music.Track t) {
+        synchronized (queue) {
+            if (queue.isEmpty() || self == null) { queue.clear(); queue.add(t); index = 0; send(c, ACT_LOAD, true); return; }
+            queue.add(index + 1, t);
+        }
+    }
+
+    static void addToQueue(Context c, Music.Track t) {
+        synchronized (queue) {
+            if (queue.isEmpty() || self == null) { queue.clear(); queue.add(t); index = 0; send(c, ACT_LOAD, true); return; }
+            queue.add(t);
+        }
+    }
+
+    static void jump(Context c, int at) {
+        synchronized (queue) { if (at < 0 || at >= queue.size()) return; index = at; }
+        send(c, ACT_LOAD, true);
+    }
+
+    static void toggle(Context c) { send(c, ACT_TOGGLE, false); }
+    static void next(Context c) { send(c, ACT_NEXT, false); }
+    static void prev(Context c) { send(c, ACT_PREV, false); }
+    static void stop(Context c) { send(c, ACT_STOP, false); }
+
+    static void send(Context c, String act, boolean fg) {
+        Intent i = new Intent(c, PlayerService.class).setAction(act);
+        try {
+            if (fg && Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+        } catch (Exception e) {   // পেছন থেকে চালু করা আটকালে
+            try { if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); } catch (Exception ignored) { }
+        }
+    }
+
+    static Music.Track current() {
+        synchronized (queue) { return index >= 0 && index < queue.size() ? queue.get(index) : null; }
+    }
+
+    static List<Music.Track> snapshot() { synchronized (queue) { return new ArrayList<>(queue); } }
+
+    static boolean active() { return current() != null && self != null; }
+    static boolean playing() { try { return mp != null && prepared && mp.isPlaying(); } catch (Exception e) { return false; } }
+    static void seekBy(int ms) { try { if (mp != null && prepared) mp.seekTo(Math.max(0, mp.getCurrentPosition() + ms)); } catch (Exception ignored) { } }
+    static void seekTo(int ms) { try { if (mp != null && prepared) mp.seekTo(ms); } catch (Exception ignored) { } if (self != null) self.updateSession(); }
+    static int duration() { try { return mp != null && prepared ? mp.getDuration() : 0; } catch (Exception e) { return 0; } }
+    static int position() { try { return mp != null && prepared ? mp.getCurrentPosition() : 0; } catch (Exception e) { return 0; } }
+
+    static void speed(float s) {
+        PrefsX.speed(s);
+        applySpeed();
+    }
+
+    static void applySpeed() {
+        if (Build.VERSION.SDK_INT < 23 || mp == null || !prepared) return;
+        try {
+            boolean was = mp.isPlaying();
+            PlaybackParams p = mp.getPlaybackParams();
+            p.setSpeed(PrefsX.speed());
+            mp.setPlaybackParams(p);
+            if (!was) mp.pause();   // গতি বদলালে নিজে চালু হয়ে যায়, তাই থামানো থাকলে থামিয়ে রাখা
+        } catch (Exception ignored) { }
+    }
+
+    /** ভিডিও দেখানো চালু/বন্ধ: একই জায়গা থেকে আবার চালায় */
+    static void setVideo(Context c, boolean on) {
+        if (videoMode == on) return;
+        videoMode = on;
+        Music.Track t = current();
+        if (t == null || t.isLocal()) return;
+        pendingSeek = position();
+        send(c, ACT_LOAD, true);
+    }
+
+    /** ভিডিওর পর্দা যুক্ত/আলাদা (পর্দা না থাকলেও শব্দ চলতে থাকে) */
+    static void attach(SurfaceHolder s) {
+        surface = s;
+        try { if (mp != null) mp.setDisplay(s); } catch (Exception ignored) { }
+    }
+
+    static void sleep(int minutes) {
+        sleepEndOfTrack = minutes < 0;
+        sleepAt = minutes > 0 ? System.currentTimeMillis() + minutes * 60_000L : 0;
+        if (self != null) self.scheduleSleep();
+    }
+
+    // ---------------- সার্ভিস ----------------
+
+    @Override public void onCreate() {
+        super.onCreate();
         self = this;
+        am = (AudioManager) getSystemService(AUDIO_SERVICE);
         if (Build.VERSION.SDK_INT >= 26) {
             NotificationChannel ch = new NotificationChannel(CH, T.s("ch_player"), NotificationManager.IMPORTANCE_LOW);
             ch.setShowBadge(false);
             getSystemService(NotificationManager.class).createNotificationChannel(ch);
         }
+        session = new MediaSession(this, "SmartDM");
+        session.setCallback(new MediaSession.Callback() {
+            @Override public void onPlay() { resume(); }
+            @Override public void onPause() { pause(); }
+            @Override public void onSkipToNext() { goNext(true); }
+            @Override public void onSkipToPrevious() { goPrev(); }
+            @Override public void onSeekTo(long pos) { seekTo((int) pos); }
+            @Override public void onStop() { stopAll(); }
+        });
+        session.setActive(true);
+    }
+
+    @Override public int onStartCommand(Intent i, int flags, int id) {
+        self = this;
         String act = i == null ? null : i.getAction();
+        foreground();
         if (ACT_STOP.equals(act)) { stopAll(); return START_NOT_STICKY; }
-        if (ACT_TOGGLE.equals(act)) {
-            if (mp != null) { if (mp.isPlaying()) mp.pause(); else mp.start(); }
-        } else if (i != null && i.getData() != null) {
-            release();
-            name = i.getStringExtra("name") == null ? "" : i.getStringExtra("name");
-            try {
-                mp = new MediaPlayer();
-                mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
-                mp.setWakeMode(getApplicationContext(), PowerManager.PARTIAL_WAKE_LOCK);
-                mp.setDataSource(this, i.getData());
-                mp.setOnPreparedListener(MediaPlayer::start);
-                mp.setOnCompletionListener(m -> notifyNow());
-                mp.prepareAsync();
-            } catch (Exception e) {
-                Ui.toast(this, T.s("cant_play"));
-                stopAll();
-                return START_NOT_STICKY;
-            }
-        }
-        try {
-            if (Build.VERSION.SDK_INT >= 29) startForeground(ID, build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
-            else startForeground(ID, build());
-        } catch (Exception e) { stopAll(); }
+        if (ACT_TOGGLE.equals(act)) { if (playing()) pause(); else resume(); }
+        else if (ACT_NEXT.equals(act)) goNext(true);
+        else if (ACT_PREV.equals(act)) goPrev();
+        else if (ACT_LOAD.equals(act)) load();
+        else if (current() == null) { stopAll(); return START_NOT_STICKY; }
         return START_NOT_STICKY;
     }
 
-    Notification build() {
-        boolean playing = mp != null && mp.isPlaying();
+    void foreground() {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) startForeground(ID, build(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PLAYBACK);
+            else startForeground(ID, build());
+        } catch (Exception e) { android.util.Log.w(Music.TAG, "PLAYER fg failed: " + e); }
+    }
+
+    /** এখনকার গান চালু করা (দরকার হলে আগে ঠিকানা খুঁজে) */
+    void load() { altTried = false; load(false); }
+
+    void load(boolean alt) {
+        final Music.Track t = current();
+        if (t == null) { stopAll(); return; }
+        release();
+        final int token = ++loadToken;
+        final int seek = pendingSeek;
+        final boolean video = videoMode && !t.isLocal();
+        pendingSeek = 0;
+        loading = true;
+        error = null;
+        art = null;
+        name = t.title;
+        notifyNow();
+        updateSession();
+        loadArt(t);
+        new Thread(() -> {
+            Uri uri;
+            java.util.Map<String, String> headers = null;
+            try {
+                if (t.isLocal()) uri = Uri.parse(t.local);
+                else {
+                    Music.Stream s = Music.resolve(t, video, alt);
+                    uri = Uri.parse(s.url);
+                    headers = s.headers;
+                }
+            } catch (Throwable e) {
+                String m = VideoJob.friendly(e);
+                h.post(() -> { if (token == loadToken) failed(m); });
+                return;
+            }
+            final Uri fu = uri;
+            final java.util.Map<String, String> fh = headers;
+            h.post(() -> { if (token == loadToken) startPlayer(t, fu, fh, seek, token, video); });
+        }, "player-load").start();
+    }
+
+    void startPlayer(Music.Track t, Uri u, java.util.Map<String, String> headers, int seek, int token, boolean video) {
+        try {
+            name = t.title;
+            if (art == null) loadArt(t);
+            mp = new MediaPlayer();
+            prepared = false;
+            mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(video ? AudioAttributes.CONTENT_TYPE_MOVIE : AudioAttributes.CONTENT_TYPE_MUSIC).build());
+            mp.setWakeMode(getApplicationContext(), PowerManager.PARTIAL_WAKE_LOCK);
+            if (headers != null && !headers.isEmpty()) mp.setDataSource(this, u, headers); else mp.setDataSource(this, u);
+            if (video && surface != null) { try { mp.setDisplay(surface); } catch (Exception ignored) { } }
+            mp.setOnPreparedListener(m -> {
+                if (token != loadToken) return;
+                prepared = true;
+                loading = false;
+                if (seek > 0) m.seekTo(seek);
+                if (focus()) m.start();
+                applySpeed();
+                noisy(true);
+                notifyNow();
+                updateSession();
+                if (!t.isLocal()) History.add(History.PLAY, t.title, t.url, t.artist, t.thumb);
+                android.util.Log.i(Music.TAG, "PLAYER playing id=" + t.id + " video=" + video);
+            });
+            mp.setOnCompletionListener(m -> onDone());
+            mp.setOnErrorListener((m, what, extra) -> {
+                android.util.Log.w(Music.TAG, "PLAYER error what=" + what + " extra=" + extra + " alt=" + altTried);
+                synchronized (Music.streams) { Music.streams.clear(); }   // পুরনো ঠিকানা বাদ
+                if (token != loadToken) return true;
+                if (!t.isLocal() && !altTried) {   // এই ধরনের ফাইল ফোন চালাতে পারেনি: সাধারণ MP4 দিয়ে আরেকবার
+                    altTried = true;
+                    pendingSeek = Math.max(seek, 0);
+                    load(true);
+                    return true;
+                }
+                failed(T.s("cant_play"));
+                return true;
+            });
+            mp.prepareAsync();
+        } catch (Exception e) {
+            failed(T.s("cant_play"));
+        }
+    }
+
+    void failed(String m) {
+        loading = false;
+        prepared = false;
+        error = m;
+        android.util.Log.w(Music.TAG, "PLAYER failed: " + m);
+        release();
+        notifyNow();
+        updateSession();
+        Ui.toast(this, m == null || m.equals(T.s("cant_play")) ? T.s("cant_play") : T.s("cant_play") + ": " + m);
+    }
+
+    void onDone() {
+        if (sleepEndOfTrack) { sleepEndOfTrack = false; pause(); seekTo(0); return; }
+        if (PrefsX.repeat() == 2 && mp != null) { mp.seekTo(0); mp.start(); return; }
+        goNext(false);
+    }
+
+    void goNext(boolean user) {
+        synchronized (queue) {
+            if (queue.isEmpty()) return;
+            if (index + 1 < queue.size()) index++;
+            else if (PrefsX.repeat() == 1 || user) index = 0;
+            else { pause(); seekTo(0); notifyNow(); return; }
+        }
+        load();
+    }
+
+    void goPrev() {
+        if (position() > 5000) { seekTo(0); return; }
+        synchronized (queue) {
+            if (queue.isEmpty()) return;
+            index = index > 0 ? index - 1 : queue.size() - 1;
+        }
+        load();
+    }
+
+    void pause() {
+        try { if (mp != null && prepared && mp.isPlaying()) mp.pause(); } catch (Exception ignored) { }
+        notifyNow();
+        updateSession();
+    }
+
+    void resume() {
+        if (mp == null || !prepared) { if (current() != null && !loading) load(); return; }
+        try { if (focus()) mp.start(); applySpeed(); } catch (Exception ignored) { }
+        notifyNow();
+        updateSession();
+    }
+
+    // ---------------- শব্দের অধিকার (কল এলে থামা) আর হেডফোন খুলে গেলে থামা ----------------
+
+    final AudioManager.OnAudioFocusChangeListener focusL = f -> {
+        if (f == AudioManager.AUDIOFOCUS_LOSS) { pausedByFocus = false; pause(); }
+        else if (f == AudioManager.AUDIOFOCUS_LOSS_TRANSIENT) { if (playing()) { pausedByFocus = true; pause(); } }
+        else if (f == AudioManager.AUDIOFOCUS_GAIN && pausedByFocus) { pausedByFocus = false; resume(); }
+    };
+
+    @SuppressWarnings("deprecation")
+    boolean focus() {
+        try {
+            int r;
+            if (Build.VERSION.SDK_INT >= 26) {
+                if (focusReq == null) focusReq = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                        .setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build())
+                        .setOnAudioFocusChangeListener(focusL).build();
+                r = am.requestAudioFocus(focusReq);
+            } else r = am.requestAudioFocus(focusL, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN);
+            return r != AudioManager.AUDIOFOCUS_REQUEST_FAILED;
+        } catch (Exception e) { return true; }
+    }
+
+    final BroadcastReceiver noisyR = new BroadcastReceiver() {
+        @Override public void onReceive(Context c, Intent i) { pause(); }
+    };
+
+    void noisy(boolean on) {
+        if (on == noisyOn) return;
+        try {
+            if (on) registerReceiver(noisyR, new IntentFilter(AudioManager.ACTION_AUDIO_BECOMING_NOISY));
+            else unregisterReceiver(noisyR);
+            noisyOn = on;
+        } catch (Exception ignored) { }
+    }
+
+    // ---------------- স্লিপ টাইমার ----------------
+
+    final Runnable sleepR = () -> {
+        if (sleepAt > 0 && System.currentTimeMillis() >= sleepAt - 500) { sleepAt = 0; pause(); }
+    };
+
+    void scheduleSleep() {
+        h.removeCallbacks(sleepR);
+        if (sleepAt > 0) h.postDelayed(sleepR, Math.max(1000, sleepAt - System.currentTimeMillis()));
+    }
+
+    // ---------------- নোটিফিকেশন আর লক স্ক্রিন ----------------
+
+    void loadArt(Music.Track t) {
+        if (t.thumb == null || t.thumb.isEmpty()) return;
+        final String want = t.key();
+        Img.get(t.thumb, b -> {
+            Music.Track c = current();
+            if (c != null && c.key().equals(want)) { art = b; notifyNow(); updateSession(); }
+        });
+    }
+
+    void updateSession() {
+        if (session == null) return;
+        Music.Track t = current();
+        try {
+            MediaMetadata.Builder m = new MediaMetadata.Builder()
+                    .putString(MediaMetadata.METADATA_KEY_TITLE, t == null ? "" : t.title)
+                    .putString(MediaMetadata.METADATA_KEY_ARTIST, t == null ? "" : t.artist)
+                    .putLong(MediaMetadata.METADATA_KEY_DURATION, duration());
+            if (art != null) m.putBitmap(MediaMetadata.METADATA_KEY_ALBUM_ART, art);
+            session.setMetadata(m.build());
+            int st = loading ? PlaybackState.STATE_BUFFERING : playing() ? PlaybackState.STATE_PLAYING : PlaybackState.STATE_PAUSED;
+            session.setPlaybackState(new PlaybackState.Builder()
+                    .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_SKIP_TO_NEXT
+                            | PlaybackState.ACTION_SKIP_TO_PREVIOUS | PlaybackState.ACTION_SEEK_TO | PlaybackState.ACTION_STOP)
+                    .setState(st, position(), playing() ? PrefsX.speed() : 0f).build());
+        } catch (Exception ignored) { }
+    }
+
+    PendingIntent svc(String act, int code) {
         int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
-        PendingIntent tg = PendingIntent.getService(this, 11, new Intent(this, PlayerService.class).setAction(ACT_TOGGLE), fl);
-        PendingIntent st = PendingIntent.getService(this, 12, new Intent(this, PlayerService.class).setAction(ACT_STOP), fl);
-        PendingIntent open = PendingIntent.getActivity(this, 13, new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK), fl);
-        return DownloadService.builder(this, CH)
+        return PendingIntent.getService(this, code, new Intent(this, PlayerService.class).setAction(act), fl);
+    }
+
+    Notification.Action act(int icon, String label, PendingIntent pi) {
+        return new Notification.Action.Builder(android.graphics.drawable.Icon.createWithResource(this, icon), label, pi).build();
+    }
+
+    Notification build() {
+        boolean pl = playing();
+        Music.Track t = current();
+        int fl = PendingIntent.FLAG_UPDATE_CURRENT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
+        Intent oi = new Intent(this, t != null && !t.isLocal() ? NowPlayingActivity.class : MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        PendingIntent open = PendingIntent.getActivity(this, 13, oi, fl);
+        String sub = loading ? T.s("mu_loading") : error != null ? error : (t != null && !t.artist.isEmpty() ? t.artist : T.s("ch_player"));
+        Notification.Builder b = DownloadService.builder(this, CH)
                 .setSmallIcon(R.drawable.ic_stat_smartdm)
-                .setContentTitle(name)
-                .setContentText(T.s("ch_player"))
+                .setContentTitle(t == null ? name : t.title)
+                .setContentText(sub)
                 .setContentIntent(open)
-                .setOngoing(true)
+                .setDeleteIntent(svc(ACT_STOP, 15))
+                .setOngoing(pl)
                 .setOnlyAlertOnce(true)
-                .addAction(new Notification.Action.Builder(null, playing ? T.s("pause") : T.s("play"), tg).build())
-                .addAction(new Notification.Action.Builder(null, T.s("cancel"), st).build())
-                .build();
+                .setVisibility(Notification.VISIBILITY_PUBLIC)
+                .addAction(act(R.drawable.ic_n_prev, T.s("mu_prev"), svc(ACT_PREV, 16)))
+                .addAction(act(pl ? R.drawable.ic_n_pause : R.drawable.ic_n_play, pl ? T.s("pause") : T.s("play"), svc(ACT_TOGGLE, 11)))
+                .addAction(act(R.drawable.ic_n_next, T.s("mu_next"), svc(ACT_NEXT, 17)))
+                .addAction(act(R.drawable.ic_n_close, T.s("cancel"), svc(ACT_STOP, 12)));
+        if (art != null) b.setLargeIcon(art);
+        if (session != null) b.setStyle(new Notification.MediaStyle().setMediaSession(session.getSessionToken()).setShowActionsInCompactView(0, 1, 2));
+        return b.build();
     }
 
     void notifyNow() { try { getSystemService(NotificationManager.class).notify(ID, build()); } catch (Exception ignored) { } }
 
-    static void release() { try { if (mp != null) { mp.stop(); mp.release(); } } catch (Exception ignored) { } mp = null; }
+    static void release() {
+        prepared = false;
+        try { if (mp != null) { mp.reset(); mp.release(); } } catch (Exception ignored) { }
+        mp = null;
+    }
 
-    void stopAll() { release(); stopForeground(true); stopSelf(); }
+    @SuppressWarnings("deprecation")
+    void stopAll() {
+        loadToken++;
+        release();
+        loading = false;
+        noisy(false);
+        h.removeCallbacks(sleepR);
+        sleepAt = 0;
+        try { if (Build.VERSION.SDK_INT >= 26 && focusReq != null) am.abandonAudioFocusRequest(focusReq); else am.abandonAudioFocus(focusL); } catch (Exception ignored) { }
+        synchronized (queue) { queue.clear(); index = -1; }
+        stopForeground(true);
+        stopSelf();
+    }
 
-    @Override public void onDestroy() { release(); self = null; super.onDestroy(); }
+    @Override public void onDestroy() {
+        release();
+        noisy(false);
+        try { if (session != null) session.release(); } catch (Exception ignored) { }
+        self = null;
+        super.onDestroy();
+    }
+
     @Override public IBinder onBind(Intent i) { return null; }
 }

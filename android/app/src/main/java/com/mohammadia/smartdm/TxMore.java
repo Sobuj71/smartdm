@@ -77,5 +77,6 @@ final class TxMore {
         T.p("s_vault", "গোপন ফোল্ডার", "Private folder");
         T.p("s_vault_hint", "%d টা ফাইল আছে। ডাউনলোড তালিকায় \"গোপন 🔒\" চাপুন; ফাইলে লম্বা চাপ দিয়ে \"গোপন ফোল্ডারে রাখুন\"।",
                 "%d files. Tap \"Private 🔒\" in the downloads list; long-press a file to move it in.");
+        TxMusic.load();   // মিউজিক, প্লেয়ার, ব্রাউজার বার, হিস্টরি (TxMusic.java)
     }
 }

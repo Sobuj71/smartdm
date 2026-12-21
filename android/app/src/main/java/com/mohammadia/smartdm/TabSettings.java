@@ -89,6 +89,15 @@ public class TabSettings {
         yr.addView(Ui.button(a, Icon.REFRESH, T.s("update"), 2, v -> updateYt()), Ui.lp(Ui.WRAP, Ui.WRAP));
         vid.addView(yr);
 
+        // ব্রাউজার ও মিউজিক
+        LinearLayout bm = section(T.s("s_brmu"));
+        bm.addView(sw(T.s("s_bar_bottom"), T.s("s_bar_bottom_hint"), PrefsX.barBottom(), v -> { PrefsX.barBottom(v); a.tBr = null; }));
+        bm.addView(sw(T.s("s_bar_compact"), T.s("s_bar_compact_hint"), PrefsX.barCompact(), v -> { PrefsX.barCompact(v); a.tBr = null; }));
+        bm.addView(sw(T.s("s_yt_premium"), T.s("s_yt_premium_hint"), PrefsX.ytPremium(), PrefsX::ytPremium));
+        bm.addView(sw(T.s("s_data_saver"), T.s("s_data_saver_hint"), PrefsX.dataSaver(), PrefsX::dataSaver));
+        bm.addView(sw(T.s("s_history"), T.s("s_history_hint"), PrefsX.keepHistory(), PrefsX::keepHistory));
+        bm.addView(Ui.button(a, Icon.HISTORY, T.s("s_history_open"), 2, v -> a.startActivity(new Intent(a, HistoryActivity.class))), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 12, 0, 0));
+
         // অ্যাপ
         LinearLayout ab = section(T.s("s_about"));
         String ver = "1.0";

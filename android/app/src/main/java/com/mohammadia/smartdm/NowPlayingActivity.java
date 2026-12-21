@@ -1,0 +1,331 @@
+package com.mohammadia.smartdm;
+
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.SurfaceHolder;
+import android.view.SurfaceView;
+import android.view.View;
+import android.widget.FrameLayout;
+import android.widget.ImageView;
+import android.widget.LinearLayout;
+import android.widget.ProgressBar;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.TextView;
+
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
+
+/** এখন যে গান/ভিডিও চলছে: বড় ছবি, চালানো-থামানো, পরের গান, ভিডিও দেখা, গতি, ঘুমের টাইমার */
+public class NowPlayingActivity extends Activity {
+    final Handler h = new Handler(Looper.getMainLooper());
+    FrameLayout root, media;
+    ImageView art, playIc, heart, repeatIc;
+    SurfaceView surf;
+    ProgressBar spin;
+    TextView title, artist, pos, dur, errText, speedChip, sleepChip, modeChip;
+    SeekBar seek;
+    LinearLayout queueBox;
+    String shownKey = "", artKey = "";
+    int shownQueue = -1, shownIndex = -2;
+    boolean dragging;
+    int baseColor;
+
+    static void open(Context c) {
+        Intent i = new Intent(c, NowPlayingActivity.class);
+        if (!(c instanceof Activity)) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        c.startActivity(i);
+    }
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        Ui.init(this);
+        Pal.apply(this);
+        Pal.window(this);
+        baseColor = Pal.dark ? 0xFF1E293B : 0xFFE2E8F0;
+        root = new FrameLayout(this);
+        paintBg(baseColor);
+        ScrollView sv = new ScrollView(this);
+        sv.setFillViewport(true);
+        LinearLayout col = Ui.col(this);
+        col.setPadding(Ui.dp(20), Ui.dp(10), Ui.dp(20), Ui.dp(28));
+        sv.addView(col);
+        root.addView(sv, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+
+        // ওপরের সারি
+        LinearLayout top = Ui.row(this);
+        top.addView(Ui.iconBtn(this, Icon.BACK, Pal.text, 42, v -> finish()));
+        TextView lbl = Ui.one(this, T.s("mu_now"), 13, Pal.sub, true);
+        lbl.setGravity(Gravity.CENTER);
+        lbl.setLetterSpacing(0.08f);
+        top.addView(lbl, Ui.lpw(1));
+        top.addView(Ui.iconBtn(this, Icon.HISTORY, Pal.text, 42, v -> startActivity(new Intent(this, HistoryActivity.class).putExtra("kind", History.PLAY))));
+        col.addView(top);
+
+        // ছবি বা ভিডিও
+        media = new FrameLayout(this);
+        art = Img.round(this, 22);
+        art.setElevation(Ui.dp(10));
+        media.addView(art, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+        surf = new SurfaceView(this);
+        surf.setVisibility(View.GONE);
+        surf.getHolder().addCallback(new SurfaceHolder.Callback() {
+            @Override public void surfaceCreated(SurfaceHolder s) { PlayerService.attach(s); }
+            @Override public void surfaceChanged(SurfaceHolder s, int f, int w, int hh) { }
+            @Override public void surfaceDestroyed(SurfaceHolder s) { PlayerService.attach(null); }
+        });
+        media.addView(surf, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH, Gravity.CENTER));
+        spin = new ProgressBar(this);
+        spin.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
+        media.addView(spin, new FrameLayout.LayoutParams(Ui.dp(48), Ui.dp(48), Gravity.CENTER));
+        int side = getResources().getDisplayMetrics().widthPixels - Ui.dp(40);
+        col.addView(media, Ui.margins(Ui.lp(Ui.MATCH, Math.min(side, Ui.dp(360))), 0, 14, 0, 22));
+
+        // নাম আর শিল্পী
+        LinearLayout nr = Ui.row(this);
+        LinearLayout nc = Ui.col(this);
+        title = Ui.text(this, "", 20, Pal.text, true);
+        title.setMaxLines(2);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        nc.addView(title);
+        artist = Ui.one(this, "", 14.5f, Pal.sub, false);
+        artist.setEllipsize(TextUtils.TruncateAt.END);
+        nc.addView(artist, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 4, 0, 0));
+        nr.addView(nc, Ui.lpw(1));
+        FrameLayout hb = Ui.iconBtn(this, Icon.HEART, Pal.text, 46, v -> {
+            Music.Track t = PlayerService.current();
+            if (t == null || t.isLocal()) return;
+            Ui.toast(this, T.s(Music.toggleFav(t) ? "mu_faved" : "mu_unfaved"));
+            refreshHeart();
+        });
+        heart = (ImageView) hb.getChildAt(0);
+        nr.addView(hb);
+        col.addView(nr);
+        errText = Ui.text(this, "", 12.5f, Pal.red, false);
+        errText.setVisibility(View.GONE);
+        col.addView(errText, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 6, 0, 0));
+
+        // চলার দাগ
+        seek = new SeekBar(this);
+        seek.setProgressTintList(android.content.res.ColorStateList.valueOf(Pal.accent));
+        seek.setThumbTintList(android.content.res.ColorStateList.valueOf(Pal.accent));
+        seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean user) { if (user) pos.setText(t(p)); }
+            @Override public void onStartTrackingTouch(SeekBar s) { dragging = true; }
+            @Override public void onStopTrackingTouch(SeekBar s) { dragging = false; PlayerService.seekTo(s.getProgress()); }
+        });
+        col.addView(seek, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), -12, 16, -12, 0));
+        LinearLayout tr = Ui.row(this);
+        pos = Ui.one(this, "0:00", 12, Pal.sub, false);
+        dur = Ui.one(this, "0:00", 12, Pal.sub, false);
+        tr.addView(pos, Ui.lpw(1));
+        tr.addView(dur);
+        col.addView(tr);
+
+        // বোতাম
+        LinearLayout ctl = Ui.row(this);
+        ctl.setGravity(Gravity.CENTER);
+        FrameLayout rp = Ui.iconBtn(this, Icon.REPEAT, Pal.sub, 44, v -> { PrefsX.repeat((PrefsX.repeat() + 1) % 3); refreshRepeat(); Ui.toast(this, T.s("mu_rep" + PrefsX.repeat())); });
+        repeatIc = (ImageView) rp.getChildAt(0);
+        ctl.addView(rp);
+        ctl.addView(Ui.iconBtn(this, Icon.PREV, Pal.text, 54, v -> PlayerService.prev(this)), Ui.margins(Ui.lp(Ui.dp(54), Ui.dp(54)), 10, 0, 6, 0));
+        FrameLayout pb = new FrameLayout(this);
+        pb.setBackground(Ui.grad(Pal.accent, Pal.accent2, 40));
+        pb.setElevation(Ui.dp(8));
+        playIc = new ImageView(this);
+        playIc.setImageDrawable(new Icon(Icon.PLAY, Pal.onAccent));
+        pb.addView(playIc, new FrameLayout.LayoutParams(Ui.dp(34), Ui.dp(34), Gravity.CENTER));
+        Ui.press(pb, 40);
+        pb.setOnClickListener(v -> PlayerService.toggle(this));
+        ctl.addView(pb, Ui.margins(Ui.lp(Ui.dp(76), Ui.dp(76)), 6, 0, 6, 0));
+        ctl.addView(Ui.iconBtn(this, Icon.NEXT, Pal.text, 54, v -> PlayerService.next(this)), Ui.margins(Ui.lp(Ui.dp(54), Ui.dp(54)), 6, 0, 10, 0));
+        ctl.addView(Ui.iconBtn(this, Icon.SHUFFLE, Pal.sub, 44, v -> shuffle()));
+        col.addView(ctl, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 10, 0, 18));
+
+        // ভিডিও, গতি, টাইমার, নামানো
+        LinearLayout chips = Ui.row(this);
+        modeChip = chip(Icon.VIDEO, "", v -> {
+            Music.Track t = PlayerService.current();
+            if (t == null || t.isLocal()) { Ui.toast(this, T.s("mu_video_na")); return; }
+            PlayerService.setVideo(this, !PlayerService.videoMode);
+            refreshMode();
+        });
+        chips.addView(modeChip, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 0, 8, 0));
+        speedChip = chip(Icon.GAUGE, "", v -> pickSpeed());
+        chips.addView(speedChip, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 0, 8, 0));
+        sleepChip = chip(Icon.TIMER, "", v -> pickSleep());
+        chips.addView(sleepChip, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 0, 8, 0));
+        chips.addView(chip(Icon.DOWNLOAD, T.s("download"), v -> {
+            Music.Track t = PlayerService.current();
+            if (t != null) Music.download(this, t);
+        }), Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 0, 8, 0));
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.addView(chips);
+        col.addView(hs);
+
+        // পরের গানগুলো
+        TextView ql = Ui.one(this, T.s("mu_up_next"), 15, Pal.text, true);
+        col.addView(ql, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 22, 0, 8));
+        queueBox = Ui.col(this);
+        col.addView(queueBox);
+
+        setContentView(root);
+        refreshRepeat();
+        refreshMode();
+        h.post(tick);
+    }
+
+    TextView chip(int icon, String label, View.OnClickListener l) {
+        TextView t = Ui.one(this, label, 13.5f, Pal.text, true);
+        t.setGravity(Gravity.CENTER);
+        t.setPadding(Ui.dp(14), Ui.dp(9), Ui.dp(16), Ui.dp(9));
+        t.setBackground(Ui.round(Pal.dark ? 0x22FFFFFF : 0x14000000, 22, Pal.dark ? 0x33FFFFFF : 0x22000000, 1));
+        Icon ic = new Icon(icon, Pal.accent);
+        ic.setBounds(0, 0, Ui.dp(18), Ui.dp(18));
+        t.setCompoundDrawables(ic, null, null, null);
+        t.setCompoundDrawablePadding(Ui.dp(7));
+        Ui.press(t, 22);
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    void paintBg(int c) {
+        int top = blend(c, Pal.bg, Pal.dark ? 0.55f : 0.35f);
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{top, Pal.bg, Pal.bg});
+        root.setBackground(g);
+        getWindow().setStatusBarColor(top);
+    }
+
+    static int blend(int a, int b, float t) {
+        int r = (int) (((a >> 16) & 255) * t + ((b >> 16) & 255) * (1 - t));
+        int g = (int) (((a >> 8) & 255) * t + ((b >> 8) & 255) * (1 - t));
+        int bl = (int) ((a & 255) * t + (b & 255) * (1 - t));
+        return 0xFF000000 | (r << 16) | (g << 8) | bl;
+    }
+
+    final Runnable tick = new Runnable() {
+        @Override public void run() {
+            try { update(); } catch (Exception ignored) { }
+            h.postDelayed(this, 500);
+        }
+    };
+
+    void update() {
+        Music.Track t = PlayerService.current();
+        if (t == null) {
+            title.setText(T.s("mu_nothing"));
+            artist.setText("");
+            spin.setVisibility(View.GONE);
+            playIc.setImageDrawable(new Icon(Icon.PLAY, Pal.onAccent));
+            return;
+        }
+        if (!t.key().equals(shownKey) || !title.getText().toString().equals(t.title)) {
+            shownKey = t.key();
+            title.setText(t.title.isEmpty() ? (PlayerService.loading ? T.s("mu_loading") : Sites.siteName(t.url)) : t.title);
+            artist.setText(t.artist);
+            refreshHeart();
+            shownQueue = -1;   // নাম পরে এলে পরের গানের তালিকাতেও বসানো
+        }
+        if (!t.thumb.equals(artKey)) {
+            artKey = t.thumb;
+            Img.load(art, t.thumb);
+            Img.get(t.thumb, bm -> paintBg(Img.average(bm, baseColor)));
+        }
+        boolean video = PlayerService.videoMode && !t.isLocal();
+        surf.setVisibility(video ? View.VISIBLE : View.GONE);
+        art.setVisibility(video ? View.INVISIBLE : View.VISIBLE);
+        spin.setVisibility(PlayerService.loading ? View.VISIBLE : View.GONE);
+        boolean pl = PlayerService.playing();
+        playIc.setImageDrawable(new Icon(pl ? Icon.PAUSE : Icon.PLAY, Pal.onAccent));
+        int d = PlayerService.duration(), p = PlayerService.position();
+        if (d <= 0) d = t.dur * 1000;
+        if (!dragging) {
+            seek.setMax(Math.max(1, d));
+            seek.setProgress(p);
+            pos.setText(t(p));
+        }
+        dur.setText(t(d));
+        String err = PlayerService.error;
+        errText.setVisibility(err != null && !PlayerService.loading ? View.VISIBLE : View.GONE);
+        if (err != null) errText.setText((err.equals(T.s("cant_play")) ? err : T.s("cant_play") + ": " + err) + " • " + T.s("mu_try_dl"));
+        speedChip.setText(String.format(Locale.US, "%.2gx", PrefsX.speed()));
+        long left = PlayerService.sleepAt - System.currentTimeMillis();
+        sleepChip.setText(PlayerService.sleepEndOfTrack ? T.s("mu_sleep_end") : PlayerService.sleepAt > 0 && left > 0 ? T.f("mu_sleep_left", (int) Math.ceil(left / 60000.0)) : T.s("mu_sleep"));
+        List<Music.Track> q = PlayerService.snapshot();
+        if (q.size() != shownQueue || PlayerService.index != shownIndex) { shownQueue = q.size(); shownIndex = PlayerService.index; drawQueue(q); }
+    }
+
+    void drawQueue(List<Music.Track> q) {
+        queueBox.removeAllViews();
+        int at = PlayerService.index;
+        int shown = 0;
+        for (int i = 0; i < q.size() && shown < 40; i++) {
+            if (i < at) continue;
+            final int k = i;
+            Music.Track t = q.get(i);
+            LinearLayout r = TabMusic.trackRow(this, t, i == at, v -> PlayerService.jump(this, k), null);
+            queueBox.addView(r, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 8));
+            shown++;
+        }
+        if (q.size() <= 1) queueBox.addView(Ui.text(this, T.s("mu_queue_hint"), 13, Pal.sub, false));
+    }
+
+    void shuffle() {
+        synchronized (PlayerService.queue) {
+            int at = PlayerService.index;
+            if (PlayerService.queue.size() - at > 2) Collections.shuffle(PlayerService.queue.subList(at + 1, PlayerService.queue.size()));
+        }
+        shownQueue = -1;
+        Ui.toast(this, T.s("mu_shuffled"));
+    }
+
+    void refreshHeart() {
+        Music.Track t = PlayerService.current();
+        boolean f = Music.isFav(t);
+        heart.setImageDrawable(new Icon(Icon.HEART, f ? 0xFFF43F5E : Pal.text, f));
+    }
+
+    void refreshRepeat() {
+        int r = PrefsX.repeat();
+        repeatIc.setImageDrawable(new Icon(r == 0 ? Icon.REPEAT : Icon.REPEAT, r == 0 ? Pal.muted : Pal.accent));
+    }
+
+    void refreshMode() {
+        modeChip.setText(T.s(PlayerService.videoMode ? "mu_mode_video" : "mu_mode_audio"));
+        Icon ic = new Icon(PlayerService.videoMode ? Icon.VIDEO : Icon.HEADPHONES, Pal.accent);
+        ic.setBounds(0, 0, Ui.dp(18), Ui.dp(18));
+        modeChip.setCompoundDrawables(ic, null, null, null);
+    }
+
+    void pickSpeed() {
+        final float[] v = {0.5f, 0.75f, 1f, 1.25f, 1.5f, 1.75f, 2f};
+        String[] n = new String[v.length];
+        for (int i = 0; i < v.length; i++) n[i] = String.format(Locale.US, "%.2gx", v[i]);
+        new AlertDialog.Builder(this).setTitle(T.s("mu_speed")).setItems(n, (d, w) -> PlayerService.speed(v[w])).show();
+    }
+
+    void pickSleep() {
+        final int[] v = {0, 15, 30, 45, 60, 90, -1};
+        String[] n = {T.s("mu_sleep_off"), T.f("mu_min", 15), T.f("mu_min", 30), T.f("mu_min", 45), T.f("mu_min", 60), T.f("mu_min", 90), T.s("mu_sleep_end")};
+        new AlertDialog.Builder(this).setTitle(T.s("mu_sleep")).setItems(n, (d, w) -> {
+            PlayerService.sleep(v[w]);
+            Ui.toast(this, v[w] == 0 ? T.s("mu_sleep_off") : n[w]);
+        }).show();
+    }
+
+    static String t(int ms) { int s = Math.max(0, ms / 1000); return s >= 3600 ? String.format(Locale.US, "%d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60) : String.format(Locale.US, "%d:%02d", s / 60, s % 60); }
+
+    @Override protected void onDestroy() { h.removeCallbacksAndMessages(null); super.onDestroy(); }
+}

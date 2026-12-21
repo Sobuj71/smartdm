@@ -18,7 +18,9 @@ final class AdBlock {
             "monetag.com", "a-ads.com", "mgid.com", "revcontent.com", "zedo.com", "adform.net", "yieldmo.com", "media.net",
             "adskeeper.com", "bidvertiser.com", "richpush.co", "pushnami.com", "highperformanceformat.com", "profitablecpmrate.com",
             "effectiveratecpm.com", "displaycontentnetwork.com", "acint.net", "adcash.com", "galaksion.com", "ad-maven.com",
-            "facebook.com/tr", "connect.facebook.net/en_US/fbevents.js", "scorecardresearch.com", "quantserve.com", "hotjar.com"};
+            "facebook.com/tr", "connect.facebook.net/en_US/fbevents.js", "scorecardresearch.com", "quantserve.com", "hotjar.com",
+            // YouTube-এর বিজ্ঞাপনের হিসাব আর ছবি-বিজ্ঞাপন (ভিডিও চলে, বিজ্ঞাপনের ঘর আসে না)
+            "youtube.com/pagead/", "youtube.com/api/stats/ads", "youtube.com/ptracking", "youtube.com/get_midroll_", "m.youtube.com/pagead/"};
 
     static int blocked;
 

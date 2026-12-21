@@ -19,15 +19,18 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** মূল স্ক্রিন: নিচে চারটা ট্যাব — ডাউনলোড, ব্রাউজার, কিউ, সেটিংস */
+/** মূল স্ক্রিন: নিচে পাঁচটা ট্যাব — ডাউনলোড, ব্রাউজার, মিউজিক, কিউ, সেটিংস (ক্রমিক নম্বর: মিউজিক = ৪, যাতে পুরনো নম্বর না বদলায়) */
 public class MainActivity extends Activity {
     FrameLayout content;
     TabDownloads tDl;
     TabBrowser tBr;
     TabQueue tQ;
     TabSettings tSet;
+    TabMusic tMu;
+    MiniPlayer mini;
+    static final int[] ORDER = {0, 1, 4, 2, 3};   // নিচের সারিতে ট্যাবের ক্রম
     int tab;
-    final LinearLayout[] navItems = new LinearLayout[4];
+    final LinearLayout[] navItems = new LinearLayout[5];
     final Handler h = new Handler(Looper.getMainLooper());
     boolean running;
 
@@ -43,6 +46,8 @@ public class MainActivity extends Activity {
         build();
         select(tab);
         askPermissions();
+        String ou = getIntent().getStringExtra("open_url");
+        if (ou != null) h.post(() -> openUrl(ou));
         if (!debuggable(this)) UpdateCheck.check(this, false); // দিনে একবার সাইট থেকে নতুন ভার্সন দেখা
     }
 
@@ -62,6 +67,20 @@ public class MainActivity extends Activity {
             for (Item x : Hub.snapshot()) if (x.status == Item.DONE && !Vault.has(x)) { Vault.moveIn(this, x, null); break; }
             h.postDelayed(() -> { if (tDl != null) tDl.types.pick(ListFilter.VAULT); }, 2500);
         }
+        // মিউজিক আর ব্রাউজারের নতুন অংশের পরীক্ষা
+        if (i.hasExtra("test_bar_bottom")) { PrefsX.barBottom(i.getBooleanExtra("test_bar_bottom", false)); tBr = null; }
+        if (i.hasExtra("test_bar_compact")) { PrefsX.barCompact(i.getBooleanExtra("test_bar_compact", false)); tBr = null; }
+        if (i.hasExtra("test_music_play")) { String u = i.getStringExtra("test_music_play"); h.postDelayed(() -> Music.playLink(this, u, ""), 600); }
+        if (i.hasExtra("test_spotify")) {
+            String u = i.getStringExtra("test_spotify");
+            h.postDelayed(() -> { select(4); if (tMu != null) tMu.importSpotify(u); }, 600);
+        }
+        if (i.hasExtra("test_music_query")) {
+            String q = i.getStringExtra("test_music_query");
+            h.postDelayed(() -> { select(4); if (tMu != null) tMu.run(q, null); }, 600);
+        }
+        if ("history".equals(i.getStringExtra("test_open"))) h.postDelayed(() -> startActivity(new Intent(this, HistoryActivity.class).putExtra("kind", i.getIntExtra("test_kind", 0))), 500);
+        if ("nowplaying".equals(i.getStringExtra("test_open"))) h.postDelayed(() -> NowPlayingActivity.open(this), 500);
         if (i.getBooleanExtra("test_open_detail", false)) {
             java.util.List<Item> all = Hub.snapshot();
             if (!all.isEmpty()) h.postDelayed(() -> startActivity(new Intent(this, DetailActivity.class).putExtra("id", all.get(0).id)), 400);
@@ -77,6 +96,7 @@ public class MainActivity extends Activity {
             return;
         }
         if (debuggable(this)) testHooks(i);
+        if (i.getStringExtra("open_url") != null) { openUrl(i.getStringExtra("open_url")); return; }
         if (i.hasExtra("tab")) select(i.getIntExtra("tab", 0));
     }
 
@@ -87,21 +107,26 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(Pal.bg);
         content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(Ui.MATCH, 0, 1));
+        mini = new MiniPlayer(this);
+        root.addView(mini.view);
         root.addView(Ui.hline(this));
         LinearLayout nav = Ui.row(this);
         nav.setBackgroundColor(Pal.dark ? Pal.bg2 : Pal.card);
-        nav.setPadding(0, Ui.dp(6), 0, Ui.dp(6));
-        int[] icons = {Icon.DOWNLOAD, Icon.GLOBE, Icon.QUEUE, Icon.GEAR};
-        String[] names = {T.s("tab_downloads"), T.s("tab_browser"), T.s("tab_queue"), T.s("tab_settings")};
-        for (int i = 0; i < 4; i++) {
+        nav.setPadding(Ui.dp(4), Ui.dp(6), Ui.dp(4), Ui.dp(6));
+        int[] icons = {Icon.DOWNLOAD, Icon.GLOBE, Icon.QUEUE, Icon.GEAR, Icon.MUSIC};
+        String[] names = {T.s("tab_downloads"), T.s("tab_browser"), T.s("tab_queue"), T.s("tab_settings"), T.s("tab_music")};
+        for (int i : ORDER) {
             final int k = i;
             LinearLayout it = Ui.col(this);
             it.setGravity(Gravity.CENTER);
-            it.setPadding(0, Ui.dp(4), 0, Ui.dp(4));
+            it.setPadding(0, Ui.dp(2), 0, Ui.dp(2));
+            FrameLayout pill = new FrameLayout(this);
+            pill.setTag("pill");
             ImageView iv = new ImageView(this);
             iv.setTag("icon");
-            it.addView(iv, Ui.lp(Ui.dp(26), Ui.dp(26)));
-            TextView tv = Ui.one(this, names[i], 12, Pal.sub, false);
+            pill.addView(iv, new FrameLayout.LayoutParams(Ui.dp(24), Ui.dp(24), Gravity.CENTER));
+            it.addView(pill, Ui.lp(Ui.dp(56), Ui.dp(32)));
+            TextView tv = Ui.one(this, names[i], 11.5f, Pal.sub, false);
             tv.setTag("label");
             it.addView(tv, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 3, 0, 0));
             it.setTag(icons[i]);
@@ -115,6 +140,7 @@ public class MainActivity extends Activity {
     }
 
     void select(int k) {
+        if (k < 0 || k > 4) k = 0;
         tab = k;
         content.removeAllViews();
         View v;
@@ -122,24 +148,35 @@ public class MainActivity extends Activity {
             case 1: if (tBr == null) tBr = new TabBrowser(this); v = tBr.view; break;
             case 2: if (tQ == null) tQ = new TabQueue(this); v = tQ.view; tQ.refresh(); break;
             case 3: if (tSet == null) tSet = new TabSettings(this); v = tSet.view; break;
+            case 4: if (tMu == null) tMu = new TabMusic(this); v = tMu.view; break;
             default: if (tDl == null) tDl = new TabDownloads(this); v = tDl.view; tDl.rebuild(); tDl.refresh(); break;
         }
         content.addView(v, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
-        for (int i = 0; i < 4; i++) {
+        for (int i = 0; i < 5; i++) {
             boolean on = i == k;
             LinearLayout it = navItems[i];
             ImageView iv = it.findViewWithTag("icon");
             TextView tv = it.findViewWithTag("label");
+            View pill = it.findViewWithTag("pill");
+            pill.setBackground(on ? Ui.round(Pal.glow, 16) : null);
             iv.setImageDrawable(new Icon((Integer) it.getTag(), on ? Pal.accent : Pal.sub, on && i == 0));
             tv.setTextColor(on ? Pal.accent : Pal.sub);
+            tv.setTypeface(null, on ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
         }
+        if (mini != null) mini.refresh();
+    }
+
+    /** কোনো ঠিকানা ভেতরের ব্রাউজারে খোলা (হিস্টরি বা মিউজিক থেকে) */
+    void openUrl(String url) {
+        select(1);
+        if (tBr != null) tBr.open(url);
     }
 
     /** থিম বা ভাষা বদলালে পুরো স্ক্রিন নতুন করে আঁকে */
     void restartUi(int toTab) {
         Pal.apply(this);
         Pal.window(this);
-        tDl = null; tBr = null; tQ = null; tSet = null;
+        tDl = null; tBr = null; tQ = null; tSet = null; tMu = null;
         build();
         select(toTab);
     }
@@ -150,6 +187,7 @@ public class MainActivity extends Activity {
             try {
                 if (tab == 0 && tDl != null) tDl.refresh();
                 if (tab == 2 && tQ != null) tQ.refresh();
+                if (mini != null) mini.refresh();
             } catch (Exception ignored) { }
             h.postDelayed(this, 500);
         }
