@@ -24,6 +24,11 @@ public class Item {
     public volatile int active;
     long lastDone = -1;
     long lastTick;
+    // নতুন সুবিধা: কেন অপেক্ষায় (নেট নেই, ডেটা সীমা, রাতের সময়…), আর নেট ফিরলে আবার চেষ্টার সময়
+    public volatile String waitReason;
+    volatile boolean autoHold;
+    long retryAt, counted = -1;
+    int netTries;
 
     public boolean isActive() { return status == RUNNING || status == CONNECTING || status == SAVING; }
     public boolean isWaiting() { return status == QUEUED || status == PAUSED || status == ERROR; }

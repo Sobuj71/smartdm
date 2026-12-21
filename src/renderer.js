@@ -1,7 +1,7 @@
 const $ = (s) => document.querySelector(s);
 const items = new Map();
 let filter = 'all', selected = null, query = '';
-const ST = { queued: 'অপেক্ষায়', downloading: 'চলছে', paused: 'বিরতি', done: 'সম্পন্ন', error: 'ত্রুটি', scheduled: 'শিডিউল' };
+const ST = { queued: 'অপেক্ষায়', downloading: 'চলছে', paused: 'বিরতি', done: 'সম্পন্ন', error: 'ত্রুটি', scheduled: 'শিডিউল', waiting: 'অপেক্ষা' };
 const CATS = { compressed: ['zip', 'rar', '7z', 'tar', 'gz', 'bz2', 'xz', 'iso'], document: ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'epub', 'csv'],
   program: ['exe', 'msi', 'apk', 'dmg', 'deb', 'bat'], video: ['mp4', 'mkv', 'webm', 'avi', 'mov', 'flv', 'wmv', 'm4v', 'ts'], music: ['mp3', 'm4a', 'wav', 'flac', 'aac', 'ogg', 'opus'], image: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'] };
 const CAT_LABEL = { compressed: ['🗜', 'কমপ্রেসড'], document: ['📄', 'ডকুমেন্ট'], program: ['⚙', 'প্রোগ্রাম'], video: ['🎬', 'ভিডিও'], music: ['🎵', 'মিউজিক'], image: ['🖼', 'ছবি'] };
@@ -22,7 +22,7 @@ const NI = { all: '<path d="M3 6h6l2 2h10v11H3z"/>', video: '<rect x="3" y="5" w
   program: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18"/>', document: '<path d="M6 3h8l4 4v14H6z"/><path d="M9 13h6M9 17h6"/>', music: '<circle cx="8" cy="17" r="3"/><path d="M11 17V5l9-2v12"/>',
   image: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-6-6-9 8"/>', other: '<circle cx="12" cy="12" r="8"/>',
   queue: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>', active: '<path d="M12 4v13M6 11l6 6 6-6"/>', done: '<path d="M5 12l5 5 9-10"/>', other2: '<path d="M8 5v14M16 5v14"/>', scheduled: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>' };
-const FILTERS = [['all', 'all', 'সব ডাউনলোড', () => true], ['active', 'active', 'চলছে', (i) => ['downloading', 'queued'].includes(i.status)],
+const FILTERS = [['all', 'all', 'সব ডাউনলোড', () => true], ['active', 'active', 'চলছে', (i) => ['downloading', 'queued', 'waiting'].includes(i.status)],
   ['done', 'done', 'সম্পন্ন', (i) => i.status === 'done'], ['other', 'other2', 'বিরতি / ত্রুটি', (i) => ['paused', 'error'].includes(i.status)],
   ['scheduled', 'scheduled', 'শিডিউল', (i) => i.status === 'scheduled' && !i.inQueue], ['queue', 'queue', 'মূল কিউ', (i) => i.inQueue && i.status !== 'done']];
 const fnOf = (k) => (FILTERS.find((f) => f[0] === k) || [])[3] || ((i) => catOf(i) === k);
@@ -54,7 +54,7 @@ function row(i) {
   let st = ST[i.status], sub = '';
   if (i.status === 'downloading') sub = i.conns > 1 ? `${i.conns} কানেকশন` : (i.type === 'video' ? 'ভিডিও' : '');
   if (i.status === 'scheduled') { st = i.inQueue ? 'কিউতে' : 'শিডিউল'; sub = i.scheduledAt ? new Date(i.scheduledAt).toLocaleString() : ''; }
-  if (i.status === 'error') sub = i.error || '';
+  if (i.status === 'error' || i.status === 'waiting') sub = i.error || ''; // নেটের বা ডেটা সীমার অপেক্ষার কারণ
   const prog = i.status === 'downloading' ? cellsHtml(i) : `<div class="pbar"><i style="width:${i.percent.toFixed(1)}%"></i></div>`;
   const psub = i.status === 'done' ? '100%' : `${i.percent.toFixed(1)}%${i.status === 'downloading' && i.conns > 1 ? ' • ' + i.conns + ' কানেকশন' : ''}${i.status === 'paused' ? ' • বিরতি' : ''}${i.status === 'scheduled' && i.inQueue ? ' • কিউতে' : ''}`;
   const tag = i.scan && SCAN[i.scan] ? `<span class="tag ${SCAN[i.scan][0]}">${SCAN[i.scan][1]}</span>` : '';
@@ -82,7 +82,7 @@ function render() {
 $('#navs').onclick = (e) => { const n = e.target.closest('.nav'); if (n) { filter = n.dataset.f; render(); } };
 $('#q').oninput = (e) => { query = e.target.value; render(); };
 const targets = (pred) => (selected && items.get(selected) ? [items.get(selected)] : [...items.values()]).filter(pred);
-$('#btnPauseAll').onclick = () => targets((i) => ['downloading', 'queued'].includes(i.status)).forEach((i) => dm.pause(i.id));
+$('#btnPauseAll').onclick = () => targets((i) => ['downloading', 'queued', 'waiting'].includes(i.status)).forEach((i) => dm.pause(i.id));
 $('#btnResumeAll').onclick = () => targets((i) => ['paused', 'error', 'scheduled'].includes(i.status)).forEach((i) => dm.resume(i.id));
 $('#btnRemove').onclick = () => { if (selected && items.get(selected)) askDelete(selected); };
 $('#btnOpenDir').onclick = () => (selected && items.get(selected) ? dm.openFolder(selected) : dm.openDir());
@@ -95,7 +95,7 @@ function askDelete(id) { const i = items.get(id); if (!i) return; if (!confirm(T
 // রাইট-ক্লিক মেনু
 $('#list').addEventListener('contextmenu', (e) => {
   const c = e.target.closest('tr.row'); if (!c) return; e.preventDefault(); selected = c.dataset.id; render();
-  const i = items.get(selected), done = i.status === 'done', run = ['downloading', 'queued'].includes(i.status);
+  const i = items.get(selected), done = i.status === 'done', run = ['downloading', 'queued', 'waiting'].includes(i.status);
   const m = (a, t, dis) => `<div data-a="${a}"${dis ? ' class="dis"' : ''}>${t}</div>`;
   const x = $('#ctx'); x.innerHTML = m('open', 'খুলুন', !done) + m('folder', 'ফোল্ডার খুলুন') + m('detail', 'বিস্তারিত দেখুন', done) + '<hr>' + m('resume', 'চালু করুন', run || done) + m('pause', 'বিরতি', !run) + '<hr>' + m('redo', 'আবার ডাউনলোড') + m('url', 'লিংক বদলান (মেয়াদ শেষ হলে)', done || i.type === 'video') + m('queue', i.inQueue ? 'কিউ থেকে সরান' : 'কিউতে যোগ করুন', done) + m('copy', 'লিংক কপি') + '<hr>' + m('del', 'মুছুন') + m('prop', 'প্রপার্টিজ');
   x.hidden = false; x.style.left = Math.min(e.clientX, innerWidth - 240) + 'px'; x.style.top = Math.min(e.clientY, innerHeight - 400) + 'px';
@@ -153,7 +153,7 @@ async function showFree() { const f = await dm.freeSpace(curDir); $('#free').tex
 function applyCat() { if (!dirManual) { curDir = joinDir(baseDir, CAT_DIR[$('#cat').value]); $('#dir').value = curDir; showFree(); } }
 function setAddIcon(name, video) { const c = catOf({ filename: name, type: video ? 'video' : 'file' }); const e = (extOf(name) || (video ? 'vid' : '?')).toUpperCase(); $('#addIco').className = 'ico big c-' + c; $('#addIco').innerHTML = `${ICON[c]}<span>${esc(e)}</span>`; }
 let fromBrowser = null; // ব্রাউজার থেকে এলে referrer/cookie মনে রাখা
-async function resetAdd() { fromBrowser = null; const s = await dm.settings(); baseDir = s.defaultDir; dirManual = false; $('#cat').value = 'other'; applyCat(); ['#url', '#fname', '#when', '#aUser', '#aPass'].forEach((k) => ($(k).value = '')); $('#useAuth').checked = false; $('#authRow').hidden = true; $('#dupWarn').hidden = true; $('#toQueue').checked = true; $('#fsize').textContent = ''; $('#isVideo').checked = false; $('#vbox').hidden = true; $('#schedRow').hidden = true; $('#addErr').textContent = ''; fmtSel = null; setAddIcon('', false); }
+async function resetAdd() { fromBrowser = null; const s = await dm.settings(); baseDir = s.defaultDir; dirManual = false; $('#cat').value = 'other'; applyCat(); ['#url', '#fname', '#when', '#aUser', '#aPass'].forEach((k) => ($(k).value = '')); $('#useAuth').checked = false; $('#authRow').hidden = true; $('#dupWarn').hidden = true; $('#toQueue').checked = true; $('#fsize').textContent = ''; $('#isVideo').checked = false; $('#vbox').hidden = true; $('#schedRow').hidden = true; $('#addErr').textContent = ''; fmtSel = null; setAddIcon('', false); if (window.SDMX) SDMX.reset(); }
 $('#btnAdd').onclick = async () => { await resetAdd(); $('#dlgAdd').showModal(); $('#url').focus(); };
 $('#cancelAdd').onclick = () => $('#dlgAdd').close();
 $('#pick').onclick = async () => { const d = await dm.chooseDir(); if (d) { dirManual = true; curDir = d; $('#dir').value = d; showFree(); } };
@@ -164,6 +164,8 @@ $('#isVideo').onchange = inspect;
 async function inspect() {
   const url = $('#url').value.trim(); if (!/^https?:\/\//i.test(url)) return; const seq = ++probeSeq; $('#addErr').textContent = '';
   $('#dupWarn').hidden = !(await dm.findUrl(url)); if (seq !== probeSeq) return;
+  const sx = { dir: () => curDir, close: () => $('#dlgAdd').close() }; // প্লেলিস্ট (extras.js)
+  if (window.SDMX && await SDMX.isPlaylistOnly(url)) { if (seq !== probeSeq) return; $('#isVideo').checked = true; $('#cat').value = 'video'; applyCat(); setAddIcon('x.mp4', true); SDMX.playlist(url, { ...sx, onlyPlaylist: true }); return; }
   const video = $('#isVideo').checked || VIDEO_SITES.test(url);
   if (video) {
     $('#isVideo').checked = true; $('#fsize').textContent = 'যাচাই হচ্ছে…';
@@ -173,6 +175,7 @@ async function inspect() {
     $('#fname').value = v.title || ''; setAddIcon('x.mp4', true); $('#cat').value = 'video'; applyCat();
     $('#vchips').innerHTML = v.options.map((o, k) => `<div class="chip${k === (v.options.length > 2 ? 1 : 0) ? ' on' : ''}" data-k="${k}"><b>${esc(o.ext)}</b>${esc(o.label)}</div>`).join('');
     const pre = v.options.length > 2 ? 1 : 0; fmtSel = v.options[pre].format; $('#vchips').onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; document.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c)); fmtSel = v.options[+c.dataset.k].format; };
+    if (window.SDMX) SDMX.videoExtras(v, url, sx);
   } else {
     $('#vbox').hidden = true; $('#fsize').textContent = 'যাচাই হচ্ছে…';
     const r = await dm.probe(url, fromBrowser); if (seq !== probeSeq) return;
@@ -188,7 +191,7 @@ $('#doAdd').onclick = async () => {
   if (later && $('#when').value) { at = new Date($('#when').value).getTime(); if (isNaN(at)) { $('#addErr').textContent = 'সময় ঠিক নয়'; return; } }
   const video = $('#isVideo').checked, auth = $('#useAuth').checked;
   const r = await dm.add({ url, filename: video ? '' : $('#fname').value.trim(), dir: curDir, video, scheduledAt: at, format: video ? fmtSel : null,
-    queue: later && !at && $('#toQueue').checked, user: auth ? $('#aUser').value : '', pass: auth ? $('#aPass').value : '',
+    queue: later && !at && $('#toQueue').checked, user: auth ? $('#aUser').value : '', pass: auth ? $('#aPass').value : '', subs: video && window.SDMX ? SDMX.opts().subs : false,
     referrer: fromBrowser && fromBrowser.referrer, cookie: fromBrowser && fromBrowser.cookie });
   if (!r.ok) { $('#addErr').textContent = r.error; return; }
   const wasBrowser = !!fromBrowser; $('#dlgAdd').close(); fromBrowser = null;

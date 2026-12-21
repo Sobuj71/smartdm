@@ -52,6 +52,8 @@ public class AddActivity extends Activity {
     Engine.Probe probe;
     VideoInfo info;
     String quality = "best";
+    boolean subs;   // সাবটাইটেলও নামানো
+    LinearLayout pcRow;   // যুক্ত পিসিতে পাঠানোর বোতাম
     final ArrayList<TextView> qChips = new ArrayList<>();
     final ArrayList<String> qKeys = new ArrayList<>();
 
@@ -178,6 +180,10 @@ public class AddActivity extends Activity {
         actions.addView(Ui.button(this, Icon.QUEUE, T.s("later"), 2, v -> start(false)), Ui.margins(Ui.lpw(1), 10, 0, 0, 0));
         actions.setVisibility(View.GONE);
         sheet.addView(actions, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 16, 0, 0));
+        pcRow = Ui.row(this);
+        pcRow.addView(Ui.button(this, Icon.FWD, T.s("pc_send"), 2, v -> sendToPc()), Ui.lpw(1));
+        pcRow.setVisibility(View.GONE);
+        sheet.addView(pcRow, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 10, 0, 0));
 
         setContentView(root);
         getWindow().setStatusBarColor(0x00000000);
@@ -202,6 +208,8 @@ public class AddActivity extends Activity {
         info = null; probe = null;
         busy(true);
         boolean video = !forceFile && Sites.isVideoSite(url);
+        pcRow.setVisibility(View.GONE);
+        if (video && Playlist.only(url)) { Playlist.show(this, my, url); return; }   // শুধু প্লেলিস্টের লিংক
         msg(video ? T.f("checking_video", Sites.siteName(url)) : T.s("checking_link"), Pal.sub);
         new Thread(() -> {
             try {
@@ -288,9 +296,31 @@ public class AddActivity extends Activity {
         result.addView(nameBox);
         result.addView(Ui.one(this, T.f("will_use_conns", p.resumable ? Prefs.conns() : 1), 12.5f, Pal.sub, false), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 2, 8, 0, 0));
         String u = urlBox.getText().toString().trim();
-        msg(Hub.duplicate(u) ? T.s("duplicate") : "", Pal.amber);
+        msg(Hub.duplicate(u) ? T.s("duplicate") : bigOnMobile(p.total), Pal.amber);
         actions.setVisibility(View.VISIBLE);
+        pcRow.setVisibility(PcLink.addr().isEmpty() ? View.GONE : View.VISIBLE);
         if (autostart) start(true);
+    }
+
+    /** মোবাইল ডেটায় বড় ফাইল (১০০ MB-এর বেশি) হলে কত ডেটা যাবে তা জানানো */
+    static String bigOnMobile(long size) {
+        return size > 100L * 1024 * 1024 && !Hub.onWifi() ? T.f("big_mobile", Fmt.size(size)) : "";
+    }
+
+    void sendToPc() {
+        String url = urlBox.getText().toString().trim();
+        if (url.isEmpty()) return;
+        String title = info != null ? info.getTitle() : (probe != null ? probe.name : "");
+        boolean video = isVideo;
+        busy(true);
+        new Thread(() -> {
+            String err = PcLink.send(url, title, video);
+            h.post(() -> {
+                busy(false);
+                if (err == null) { Ui.toast(this, T.s("pc_sent")); finish(); }
+                else msg(err, Pal.red);
+            });
+        }, "pc-send").start();
     }
 
     void showVideo(String url, VideoInfo vi, Bitmap thumb) {
@@ -352,14 +382,28 @@ public class AddActivity extends Activity {
             addQ(qr, String.valueOf(hh), hh + "p", s > 0 ? s + audioSize : 0);
         }
         addQ(qr, "audio", T.s("q_audio_m4a"), audioSize);
+        addQ(qr, "mp3", T.s("q_mp3"), audioSize);
         quality = qKeys.contains(want) ? want : "best";
         String tq = autostart ? getIntent().getStringExtra("test_quality") : null;
         if (tq != null) quality = tq;
         markQ();
         result.addView(qr);
+        // সাবটাইটেল (থাকলে বাংলা/ইংরেজি)
+        subs = false;
+        LinearLayout sr = Ui.row(this);
+        sr.setPadding(Ui.dp(4), Ui.dp(6), 0, Ui.dp(2));
+        sr.addView(Ui.text(this, T.f("subs_toggle", T.s("lang_bn") + " / " + T.s("lang_en")), 13.5f, Pal.text, false), Ui.lpw(1));
+        sr.addView(Ui.toggle(this, false, (b, v) -> subs = v));
+        result.addView(sr);
         String u = urlBox.getText().toString().trim();
-        msg(Hub.duplicate(u) ? T.s("duplicate") : T.s("public_only"), Hub.duplicate(u) ? Pal.amber : Pal.sub);
+        if (Playlist.any(u)) {   // ভিডিওটা কোনো প্লেলিস্টের ভেতরে
+            final int my = job;
+            result.addView(Ui.button(this, Icon.QUEUE, T.s("pl_check"), 2, v -> Playlist.show(this, my, u)), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 10, 0, 0));
+        }
+        String big = bigOnMobile(best);
+        msg(Hub.duplicate(u) ? T.s("duplicate") : !big.isEmpty() ? big : T.s("public_only"), Hub.duplicate(u) || !big.isEmpty() ? Pal.amber : Pal.sub);
         actions.setVisibility(View.VISIBLE);
+        pcRow.setVisibility(PcLink.addr().isEmpty() ? View.GONE : View.VISIBLE);
         if (autostart) start(true);
     }
 
@@ -405,10 +449,11 @@ public class AddActivity extends Activity {
         it.conns = Prefs.conns();
         if (isVideo && info != null) {
             it.kind = Item.KIND_VIDEO;
-            it.format = quality;
+            boolean audioOnly = "audio".equals(quality) || "mp3".equals(quality);
+            it.format = quality + (subs && !audioOnly ? "|subs" : "");
             it.site = Sites.siteName(url);
             String title = info.getTitle() == null ? "video" : info.getTitle();
-            it.name = Store.clean(title) + ("audio".equals(quality) ? ".m4a" : ".mp4");
+            it.name = Store.clean(title) + ("mp3".equals(quality) ? ".mp3" : "audio".equals(quality) ? ".m4a" : ".mp4");
         } else if (probe != null) {
             it.kind = Item.KIND_FILE;
             String n = nameBox.getText().toString().trim();

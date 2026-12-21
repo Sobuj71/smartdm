@@ -42,11 +42,17 @@ public class VideoJob implements Hub.Job {
 
     /** মানের বাছাই থেকে yt-dlp-এর -f লেখা বানায় */
     public static String formatFor(String q) {
+        q = base(q);
         if (q == null || q.isEmpty() || "best".equals(q)) return "bv*+ba/b";
         if ("audio".equals(q)) return "ba[ext=m4a]/ba/b";
+        if ("mp3".equals(q)) return "ba/b";
         if (q.matches("\\d+")) return "bv*[height<=" + q + "]+ba/b[height<=" + q + "]/b";
         return q;
     }
+
+    /** format-এ মান আর বাড়তি চাওয়া একসাথে থাকে, যেমন "720|subs" (ডাটাবেস না বদলাতে) */
+    static String base(String f) { if (f == null) return null; int i = f.indexOf('|'); return i < 0 ? f : f.substring(0, i); }
+    static boolean wantsSubs(String f) { return f != null && f.contains("|subs"); }
 
     private void run() {
         it.status = Item.CONNECTING;
@@ -63,49 +69,32 @@ public class VideoJob implements Hub.Job {
             File dir = new File(it.tempPath);
             dir.mkdirs();
 
-            YoutubeDLRequest r = new YoutubeDLRequest(it.url);
-            boolean audio = "audio".equals(it.format);
-            r.addOption("-f", formatFor(it.format));
-            r.addOption("-o", dir.getAbsolutePath() + "/%(title).80B [%(id)s].%(ext)s");
-            r.addOption("--no-playlist");
-            r.addOption("--no-mtime");
-            r.addOption("--newline");
-            if (!audio) r.addOption("--merge-output-format", "mp4");
-            r.addOption("-N", String.valueOf(Math.max(1, Math.min(16, it.conns))));
-            r.addOption("--retries", "10");
-            r.addOption("--fragment-retries", "10");
-            if (it.limit > 0) r.addOption("-r", String.valueOf(it.limit));
-            if (it.referer != null && !it.referer.isEmpty()) r.addOption("--referer", it.referer);
-
+            boolean mp3 = "mp3".equals(base(it.format));
+            boolean audio = mp3 || "audio".equals(base(it.format));
+            boolean subs = wantsSubs(it.format) && !audio;
+            YoutubeDLRequest r = request(audio, mp3, subs, dir);
             it.status = Item.RUNNING;
             it.stateText = T.s("st_receiving");
             seg.owned = true;
             seg.state = T.s("st_receiving");
             it.resumable = true;
 
-            YoutubeDL.getInstance().execute(r, pid(), (Float progress, Long eta, String line) -> {
-                onLine(seg, progress == null ? 0f : progress, line == null ? "" : line);
-                return Unit.INSTANCE;
-            });
+            try {
+                YoutubeDL.getInstance().execute(r, pid(), (Float progress, Long eta, String line) -> {
+                    onLine(seg, progress == null ? 0f : progress, line == null ? "" : line);
+                    return Unit.INSTANCE;
+                });
+            } catch (Throwable first) {
+                // সাবটাইটেলে সমস্যা হলে (যেমন বেশি অনুরোধ) শুধু ভিডিওটা নামানো
+                if (!subs || stop || Hub.netFail(withError(first))) throw first;
+                android.util.Log.i("SmartDM", "subs failed, retry without: " + first.getMessage());
+                YoutubeDL.getInstance().execute(request(audio, mp3, false, dir), pid(), (Float progress, Long eta, String line) -> {
+                    onLine(seg, progress == null ? 0f : progress, line == null ? "" : line);
+                    return Unit.INSTANCE;
+                });
+            }
             if (stop) { stopped(); return; }
-
-            File out = newest(dir);
-            if (out == null) throw new Exception(T.s("err_no_output"));
-            it.status = Item.SAVING;
-            it.stateText = T.s("st_saving");
-            it.speed = 0;
-            it.name = Store.clean(out.getName());
-            it.total = out.length();
-            it.done = it.total;
-            synchronized (it) { seg.end = Math.max(0, it.total - 1); seg.pos = it.total; seg.owned = false; seg.state = T.s("st_done"); }
-            it.mime = Store.mimeOf(it.name, null);
-            it.finalUri = Store.publish(ctx, out, it.name, it.mime);
-            Store.rm(dir);
-            it.status = Item.DONE;
-            it.finished = System.currentTimeMillis();
-            it.stateText = T.s("st_done");
-            Hub.save(it);
-            Hub.onFinished(it);
+            finish(dir, seg);
         } catch (Throwable e) {
             if (stop) { stopped(); return; }
             it.status = Item.ERROR;
@@ -117,6 +106,58 @@ public class VideoJob implements Hub.Job {
             Hub.save(it);
             Hub.onFailed(it);
         }
+    }
+
+    private Item withError(Throwable e) { it.error = friendly(e); return it; }
+
+    private YoutubeDLRequest request(boolean audio, boolean mp3, boolean subs, File dir) {
+            YoutubeDLRequest r = new YoutubeDLRequest(it.url);
+            r.addOption("-f", formatFor(it.format));
+            if (mp3) { r.addOption("-x"); r.addOption("--audio-format", "mp3"); r.addOption("--audio-quality", "0"); }
+            if (subs) {   // বাংলা আর ইংরেজি সাবটাইটেল, ভিডিওর পাশে আলাদা .srt
+                r.addOption("--write-subs");
+                r.addOption("--write-auto-subs");
+                r.addOption("--sub-langs", "bn.*,en.*,-live_chat");
+                r.addOption("--convert-subs", "srt");
+            }
+            r.addOption("-o", dir.getAbsolutePath() + "/%(title).80B [%(id)s].%(ext)s");
+            r.addOption("--no-playlist");
+            r.addOption("--no-mtime");
+            r.addOption("--newline");
+            if (!audio) r.addOption("--merge-output-format", "mp4");
+            r.addOption("-N", String.valueOf(Math.max(1, Math.min(16, it.conns))));
+            r.addOption("--retries", "10");
+            r.addOption("--fragment-retries", "10");
+            if (it.limit > 0) r.addOption("-r", String.valueOf(it.limit));
+            if (it.referer != null && !it.referer.isEmpty()) r.addOption("--referer", it.referer);
+            return r;
+    }
+
+    private void finish(File dir, Seg seg) throws Exception {
+            File out = newest(dir);
+            if (out == null) throw new Exception(T.s("err_no_output"));
+            it.status = Item.SAVING;
+            it.stateText = T.s("st_saving");
+            it.speed = 0;
+            it.name = Store.clean(out.getName());
+            it.total = out.length();
+            it.done = it.total;
+            synchronized (it) { seg.end = Math.max(0, it.total - 1); seg.pos = it.total; seg.owned = false; seg.state = T.s("st_done"); }
+            it.mime = Store.mimeOf(it.name, null);
+            it.finalUri = Store.publish(ctx, out, it.name, it.mime);
+            File[] subsFiles = dir.listFiles();   // সাবটাইটেল ফাইলও একই ফোল্ডারে
+            if (subsFiles != null) for (File f : subsFiles) {
+                String n = f.getName().toLowerCase(Locale.ROOT);
+                if (f.isFile() && (n.endsWith(".srt") || n.endsWith(".vtt"))) {
+                    try { Store.publish(ctx, f, Store.clean(f.getName()), n.endsWith(".srt") ? "application/x-subrip" : "text/vtt"); } catch (Exception ignored) { }
+                }
+            }
+            Store.rm(dir);
+            it.status = Item.DONE;
+            it.finished = System.currentTimeMillis();
+            it.stateText = T.s("st_done");
+            Hub.save(it);
+            Hub.onFinished(it);
     }
 
     private void stopped() {
@@ -174,6 +215,8 @@ public class VideoJob implements Hub.Job {
             String n = f.getName();
             if (!f.isFile() || n.endsWith(".part") || n.endsWith(".ytdl") || n.contains(".part-Frag") || n.endsWith(".temp")) continue;
             if (n.matches(".*\\.f\\d+\\.[A-Za-z0-9]+$")) continue;   // আলাদা ভিডিও/অডিও টুকরা, মেশানোর আগের
+            String ln = n.toLowerCase(Locale.ROOT);
+            if (ln.endsWith(".srt") || ln.endsWith(".vtt")) continue;   // সাবটাইটেল
             if (best == null || f.length() > best.length()) best = f;
         }
         return best;

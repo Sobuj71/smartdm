@@ -1,0 +1,42 @@
+package com.mohammadia.smartdm;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+/** নতুন সুবিধার সেটিংস (আলাদা ফাইলে, যাতে পুরনো সেটিংসে হাত না পড়ে) */
+final class PrefsX {
+    private static SharedPreferences sp;
+    static SharedPreferences sp() {
+        if (sp == null) sp = Hub.app.getSharedPreferences("smartdm_x", Context.MODE_PRIVATE);
+        return sp;
+    }
+
+    // দৈনিক মোবাইল ডেটা সীমা (MB, 0 = নেই)
+    static long capMb() { return sp().getLong("cap_mb", 0); }
+    static void capMb(long v) { sp().edit().putLong("cap_mb", Math.max(0, v)).apply(); }
+
+    // শুধু রাতে (মিনিট হিসেবে, দিনের শুরু থেকে)
+    static boolean night() { return sp().getBoolean("night", false); }
+    static void night(boolean v) { sp().edit().putBoolean("night", v).apply(); }
+    static int nightFrom() { return sp().getInt("night_from", 0); }        // রাত ১২টা
+    static void nightFrom(int v) { sp().edit().putInt("night_from", v).apply(); }
+    static int nightTo() { return sp().getInt("night_to", 8 * 60); }      // সকাল ৮টা
+    static void nightTo(int v) { sp().edit().putInt("night_to", v).apply(); }
+
+    static boolean chargeOnly() { return sp().getBoolean("charge_only", false); }
+    static void chargeOnly(boolean v) { sp().edit().putBoolean("charge_only", v).apply(); }
+    static boolean lowBattery() { return sp().getBoolean("low_batt", false); }
+    static void lowBattery(boolean v) { sp().edit().putBoolean("low_batt", v).apply(); }
+
+    // ফাইলের ধরনের ছাঁকনি (ডাউনলোড ট্যাব)
+    static int typeFilter() { return sp().getInt("type_filter", 0); }
+    static void typeFilter(int v) { sp().edit().putInt("type_filter", v).apply(); }
+
+    // যুক্ত পিসি
+    static String pcAddr() { return sp().getString("pc_addr", ""); }
+    static String pcCode() { return sp().getString("pc_code", ""); }
+    static String pcName() { return sp().getString("pc_name", ""); }
+    static void pc(String addr, String code, String name) { sp().edit().putString("pc_addr", addr).putString("pc_code", code).putString("pc_name", name).apply(); }
+
+    static String hm(int min) { return String.format(java.util.Locale.US, "%02d:%02d", (min / 60) % 24, min % 60); }
+}

@@ -195,3 +195,18 @@ dialog.wiz{width:920px}
 .wz-live.ok .spin{animation:none;border:0;background:var(--ok);display:grid;place-items:center}.wz-live.ok .spin::after{content:"✓";color:#fff;font-size:10px}
 @keyframes wzspin{to{transform:rotate(360deg)}}
 .btn:disabled{opacity:.45;cursor:default}
+
+/* ===== নতুন সুবিধা (extras.js) ===== */
+.sdmx{margin-top:10px}.sdmx-row{margin-top:8px;display:flex}
+.sdmx-pl{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:var(--card)}
+.sdmx-plh{display:flex;gap:10px;align-items:baseline;justify-content:space-between;margin-bottom:6px}
+.sdmx-list{max-height:130px;overflow:auto;font-size:12.5px;line-height:1.7;white-space:nowrap}
+.sdmx-list div{overflow:hidden;text-overflow:ellipsis}
+.sdmx-usage{align-items:flex-start}.sdmx-usage span{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
+.sdmx-usage b{font-size:12.5px;color:var(--ink);font-weight:600}.sdmx-usage small{font-size:11px}
+.sdmx-cap{display:block;height:4px;border-radius:3px;background:var(--seg-bg);overflow:hidden;margin-top:3px}.sdmx-cap i{display:block;height:100%;width:0;background:var(--accent)}
+.sdmx-usage.full .sdmx-cap i{background:var(--danger)}.sdmx-usage.full b{color:var(--danger)}
+.sdmx-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.sdmx-ph{display:flex;gap:16px;align-items:flex-start;margin-top:12px}
+.sdmx-qr{width:180px;height:180px;flex:none;background:#fff;border-radius:10px;padding:6px}.sdmx-qr svg{width:100%;height:100%}
+.sdmx-kv{display:flex;gap:10px;align-items:baseline;margin-top:10px}.sdmx-kv span{width:100px;color:var(--muted);font-size:12.5px}.sdmx-kv b{font-size:20px;letter-spacing:1px;font-family:ui-monospace,Consolas,monospace}

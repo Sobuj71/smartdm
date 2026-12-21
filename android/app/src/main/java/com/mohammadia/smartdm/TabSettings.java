@@ -62,6 +62,7 @@ public class TabSettings {
         dl.addView(sw(T.s("s_wifi"), T.s("s_wifi_hint"), Prefs.wifiOnly(), v -> { Prefs.wifiOnly(v); Hub.kick(); }));
         dl.addView(sw(T.s("s_bg"), T.s("s_bg_hint"), Prefs.background(), Prefs::background));
         dl.addView(sw(T.s("s_clip"), T.s("s_clip_hint"), Prefs.clipboard(), Prefs::clipboard));
+        SettingsX.build(this);   // ডেটা ও সময়, পিসি (SettingsX.java)
 
         // শেষ হলে
         LinearLayout done = section(T.s("s_done"));

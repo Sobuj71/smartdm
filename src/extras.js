@@ -1,0 +1,116 @@
+// নতুন সুবিধার পর্দার অংশ (মূল জানালা আর "নতুন ডাউনলোড" জানালা দুটোতেই চলে):
+// সাবটাইটেল, পুরো প্লেলিস্ট, ডেটার হিসাব ও দৈনিক সীমা, ফোন থেকে লিংক।
+(function () {
+  const q = (s, r) => (r || document).querySelector(s);
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const fmt = (b) => { if (!b) return '0 B'; const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return b.toFixed(i ? (b < 10 ? 2 : 1) : 0) + ' ' + u[i]; };
+  const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
+  const S = { subs: false, playlist: null };
+  const X = {};
+
+  // ===== নতুন ডাউনলোড: সাবটাইটেল আর প্লেলিস্ট =====
+  function box() {
+    let b = q('#sdmxBox'); const vbox = q('#vbox');
+    if (!b && vbox) { b = el('<div id="sdmxBox" class="sdmx"></div>'); vbox.appendChild(b); }
+    return b;
+  }
+  X.reset = () => { S.subs = false; S.playlist = null; const b = q('#sdmxBox'); if (b) b.remove(); const d = q('#doAdd'); if (d) d.hidden = false; const t = q('#vthumb'); if (t) t.hidden = false; const lb = q('#vbox > .muted'); if (lb) lb.hidden = false; };
+  X.opts = () => ({ subs: S.subs });
+
+  // একটা ভিডিওর তথ্য আসার পর: সাবটাইটেলের বাছাই, আর লিংকে প্লেলিস্ট থাকলে "পুরো প্লেলিস্ট" বোতাম
+  X.videoExtras = async (v, url, ctx) => {
+    const b = box(); if (!b) return; b.innerHTML = '';
+    if (v.subs && v.subs.length) {
+      const names = v.subs.map((l) => (l === 'bn' ? 'বাংলা' : 'ইংরেজি')).join(' ও ');
+      const row = el(`<label class="chk sdmx-row"><input type="checkbox" id="sdmxSubs"> সাবটাইটেলও নামান (${names}, আলাদা .srt ফাইল)</label>`);
+      row.querySelector('input').onchange = (e) => { S.subs = e.target.checked; };
+      b.appendChild(row);
+    }
+    const pl = await dm.isPlaylist(url);
+    if (pl && pl.any) {
+      const btn = el('<button class="btn ghost sdmx-row" type="button">▤ এই ভিডিওর পুরো প্লেলিস্ট দেখুন</button>');
+      btn.onclick = () => X.playlist(url, ctx);
+      b.appendChild(btn);
+    }
+  };
+
+  // পুরো প্লেলিস্ট: তালিকা, মান বাছাই, সব একসাথে কিউতে বা এখনই
+  const PQ = [['', 'সেরা'], ['h1080', '1080p'], ['h720', '720p'], ['h480', '480p'], ['h360', '360p'], ['mp3', 'MP3 (গান)']];
+  X.playlist = async (url, ctx) => {
+    const vbox = q('#vbox'); if (!vbox) return;
+    vbox.hidden = false; const b = box(); if (!b) return;
+    b.innerHTML = '<div class="muted sdmx-row">প্লেলিস্টের ভিডিওর তালিকা আনা হচ্ছে…</div>';
+    if (ctx && ctx.onlyPlaylist) { q('#vtitle').textContent = ''; q('#vmeta').textContent = ''; q('#vthumb').hidden = true; q('#vchips').innerHTML = ''; const lb = q('#vbox > .muted'); if (lb) lb.hidden = true; const d = q('#doAdd'); if (d) d.hidden = true; }
+    const r = await dm.playlistInfo(url);
+    if (!r.ok) { b.innerHTML = `<div class="err sdmx-row">${esc(r.error)}</div>`; return; }
+    const p = r.v; S.playlist = p; let fmtSel = '';
+    if (ctx && ctx.onlyPlaylist) { q('#vtitle').textContent = p.title || 'প্লেলিস্ট'; q('#vmeta').textContent = [p.uploader, p.count + 'টা ভিডিও'].filter(Boolean).join(' • '); }
+    const more = p.total > p.count ? ` (মোট ${p.total}টার প্রথম ${p.count}টা)` : '';
+    b.innerHTML = `<div class="sdmx-pl"><div class="sdmx-plh"><b>${esc(p.title || 'প্লেলিস্ট')}</b><span class="muted">${p.count}টা ভিডিও${more}</span></div>
+      <div class="sdmx-list">${p.entries.slice(0, 200).map((e, k) => `<div><span class="muted">${k + 1}.</span> ${esc(e.title || e.url)}</div>`).join('')}</div>
+      <div class="muted" style="margin:8px 0 4px">সব ভিডিওর মান</div><div class="chips sdmx-q">${PQ.map(([f, l], k) => `<div class="chip${k === 0 ? ' on' : ''}" data-f="${f}">${l}</div>`).join('')}</div>
+      <label class="chk sdmx-row"><input type="checkbox" id="sdmxPlQueue"> কিউতে রাখুন (শিডিউলারের সময়ে শুরু হবে, যেমন রাতে)</label>
+      <div class="dfoot"><div class="grow"></div><button class="btn green" type="button" id="sdmxPlAdd">সব ${p.count}টা নামান ⬇</button></div><div class="err" id="sdmxPlErr"></div></div>`;
+    b.querySelector('.sdmx-q').onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; b.querySelectorAll('.sdmx-q .chip').forEach((x) => x.classList.toggle('on', x === c)); fmtSel = c.dataset.f; };
+    q('#sdmxPlAdd').onclick = async () => {
+      q('#sdmxPlAdd').disabled = true;
+      const res = await dm.addMany(p.entries.map((e) => ({ url: e.url })), { video: true, format: fmtSel || null, dir: ctx && ctx.dir ? ctx.dir() : undefined, queue: q('#sdmxPlQueue').checked });
+      if (res.errs && res.errs.length) { q('#sdmxPlErr').textContent = `${res.n}টা যোগ হয়েছে, ${res.errs.length}টা হয়নি`; q('#sdmxPlAdd').disabled = false; return; }
+      if (ctx && ctx.close) ctx.close();
+    };
+  };
+  X.isPlaylistOnly = async (url) => { try { const r = await dm.isPlaylist(url); return !!(r && r.only); } catch (e) { return false; } };
+
+  // ===== মূল জানালা: ডেটার হিসাব আর ফোন থেকে লিংক =====
+  function mainWindow() {
+    const side = q('#side'), anchor = q('#btnSet2'); if (!side || !anchor) return;
+    const w = el(`<button class="side-link sdmx-usage" id="sdmxUsage" title="ডেটার হিসাব ও দৈনিক সীমা"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span><b id="sdmxToday">আজ —</b><small id="sdmxMonth"></small><i class="sdmx-cap"><i id="sdmxCapBar"></i></i></span></button>`);
+    const ph = el(`<button class="side-link" id="sdmxPhone" title="ফোনে Share করা লিংক এই পিসিতে নামান"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><span>ফোন থেকে লিংক</span><em class="badge" id="sdmxPhoneOn" hidden>চালু</em></button>`);
+    side.insertBefore(w, anchor); side.insertBefore(ph, anchor);
+    document.body.appendChild(el(`<dialog id="sdmxDlgUsage" class="glass"><div class="dhead">ডেটার হিসাব ও দৈনিক সীমা</div>
+      <div class="sdmx-tiles"><div class="tile"><span>আজ নামানো</span><b id="sdmxUT">0</b></div><div class="tile"><span>এই মাসে</span><b id="sdmxUM">0</b></div><div class="tile"><span>আজকের সীমা</span><b id="sdmxUC">নেই</b></div></div>
+      <div class="muted" style="margin:12px 0 8px">মোবাইল হটস্পট বা কম MB-এর প্যাকেজে চালালে দিনের একটা সীমা দিন। সীমা শেষ হলে সব ডাউনলোড থেমে যাবে, পরের দিন নিজে আবার চালু হবে।</div>
+      <div class="chips4" id="sdmxCapChips"><button class="btn" data-m="0">সীমা নেই</button><button class="btn" data-m="500">500 MB</button><button class="btn" data-m="1024">1 GB</button><button class="btn" data-m="2048">2 GB</button><button class="btn" data-m="5120">5 GB</button></div>
+      <div class="frow"><span class="lbl">দৈনিক সীমা (MB)</span><input id="sdmxCapVal" class="in" type="number" min="0" step="100"></div>
+      <div class="dfoot"><div class="grow"></div><button class="btn ghost" id="sdmxUClose">বন্ধ</button><button class="btn green" id="sdmxUSave">সেভ</button></div></dialog>`));
+    document.body.appendChild(el(`<dialog id="sdmxDlgPhone" class="glass"><div class="dhead">ফোন থেকে লিংক নিন</div>
+      <div class="muted">ফোনে Facebook, YouTube বা যেকোনো অ্যাপ থেকে Share চেপে SmartDM বাছুন, তারপর "পিসিতে পাঠান" চাপুন। ফাইলটা এই পিসিতে নামবে। ফোন আর পিসি একই Wi-Fi-তে থাকতে হবে।</div>
+      <div class="frow" style="margin-top:12px"><label class="chk"><input type="checkbox" id="sdmxPhOn"> চালু রাখুন</label><span class="grow"></span><span class="muted" id="sdmxPhState"></span></div>
+      <div id="sdmxPhBody" hidden><div class="sdmx-ph"><div id="sdmxQr" class="sdmx-qr"></div><div><div class="muted">ফোনের SmartDM-এ সেটিংস → "পিসি যুক্ত করুন" → QR স্ক্যান করুন। স্ক্যান না হলে নিজে লিখুন:</div>
+        <div class="sdmx-kv"><span>পিসির ঠিকানা</span><b id="sdmxPhAddr"></b></div><div class="sdmx-kv"><span>কোড</span><b id="sdmxPhCode"></b></div>
+        <button class="btn ghost" id="sdmxPhNew" style="margin-top:8px">নতুন কোড (আগের ফোনগুলো আর পাঠাতে পারবে না)</button></div></div>
+        <div class="warn" style="margin-top:12px">প্রথমবার চালু করলে Windows Firewall জিজ্ঞেস করতে পারে। সেখানে "Private networks" টিক দিয়ে Allow চাপুন, নইলে ফোনের লিংক আসবে না।</div></div>
+      <div class="err" id="sdmxPhErr"></div><div class="dfoot"><div class="grow"></div><button class="btn green" id="sdmxPhClose">বন্ধ</button></div></dialog>`));
+
+    let usage = null;
+    const refresh = async () => {
+      usage = await dm.usage();
+      q('#sdmxToday').textContent = 'আজ ' + fmt(usage.today);
+      q('#sdmxMonth').textContent = 'এই মাসে ' + fmt(usage.month) + (usage.cap ? ` • সীমা ${fmt(usage.cap)}` : '');
+      q('#sdmxCapBar').style.width = usage.cap ? Math.min(100, usage.today / usage.cap * 100).toFixed(0) + '%' : '0';
+      q('#sdmxUsage').classList.toggle('full', !!usage.capReached);
+    };
+    refresh(); setInterval(refresh, 4000);
+    const capText = (u) => (u.cap ? fmt(u.cap) + (u.capReached ? ' (শেষ)' : '') : 'নেই');
+    w.onclick = async () => { await refresh(); q('#sdmxUT').textContent = fmt(usage.today); q('#sdmxUM').textContent = fmt(usage.month); q('#sdmxUC').textContent = capText(usage); q('#sdmxCapVal').value = Math.round(usage.cap / 1048576); q('#sdmxDlgUsage').showModal(); };
+    q('#sdmxCapChips').onclick = (e) => { const b = e.target.closest('[data-m]'); if (b) q('#sdmxCapVal').value = b.dataset.m; };
+    q('#sdmxUClose').onclick = () => q('#sdmxDlgUsage').close();
+    q('#sdmxUSave').onclick = async () => { await dm.setCap(Math.max(0, +q('#sdmxCapVal').value || 0)); await refresh(); q('#sdmxDlgUsage').close(); };
+
+    const showPhone = (st) => {
+      q('#sdmxPhOn').checked = st.enabled; q('#sdmxPhoneOn').hidden = !st.running; q('#sdmxPhBody').hidden = !st.enabled;
+      q('#sdmxPhState').textContent = st.enabled ? (st.running ? 'চালু আছে' : 'চালু হয়নি') : 'বন্ধ';
+      q('#sdmxPhErr').textContent = st.error || (st.enabled && !st.addrs.length ? 'এই পিসি কোনো Wi-Fi বা LAN-এ যুক্ত নেই।' : '');
+      q('#sdmxPhAddr').textContent = st.addrs.length ? st.addrs[0] + ':' + st.port : '—';
+      q('#sdmxPhCode').textContent = st.code.replace(/(.{4})/, '$1-');
+      if (st.enabled && window.qrcode) { const qr = qrcode(0, 'M'); qr.addData(st.pair); qr.make(); q('#sdmxQr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
+    };
+    dm.phone().then((st) => { q('#sdmxPhoneOn').hidden = !st.running; });
+    ph.onclick = async () => { showPhone(await dm.phone()); q('#sdmxDlgPhone').showModal(); };
+    q('#sdmxPhOn').onchange = async (e) => showPhone(await dm.phoneSet(e.target.checked));
+    q('#sdmxPhNew').onclick = async () => showPhone(await dm.phoneNewCode());
+    q('#sdmxPhClose').onclick = () => q('#sdmxDlgPhone').close();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mainWindow); else mainWindow();
+  window.SDMX = X;
+})();
