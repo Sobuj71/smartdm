@@ -269,6 +269,8 @@ final class Music {
     static final String AUDIO_FMT = "ba[ext=m4a]/ba[acodec^=mp4a]/ba/b";
     static final String SAVER_FMT = "wa[ext=m4a]/wa[acodec^=mp4a]/wa/ba";
     static final String VIDEO_FMT = "b[height<=720][ext=mp4][vcodec!=none][acodec!=none]/b[vcodec!=none][acodec!=none]/b";
+    /** প্রথম ঠিকানা না চললে: একসাথে ভিডিও-অডিও থাকা সাধারণ MP4 (প্রায় সব ফোনে চলে) */
+    static final String ALT_FMT = "18/b[ext=mp4][vcodec!=none][acodec!=none]/b[ext=mp4]/b";
 
     /** নাম দিয়ে আনা গান হলে আগে YouTube Music-এ খুঁজে ঠিকানা বসায় */
     static void lookup(Track t) throws Exception {
@@ -282,10 +284,12 @@ final class Music {
     }
 
     /** yt-dlp দিয়ে সরাসরি শোনার/দেখার ঠিকানা (৪ ঘণ্টা মনে রাখে) */
-    static Stream resolve(Track t, boolean video) throws Exception {
+    static Stream resolve(Track t, boolean video) throws Exception { return resolve(t, video, false); }
+
+    static Stream resolve(Track t, boolean video, boolean alt) throws Exception {
         if (!Hub.waitYt(120_000)) throw new Exception(T.s("err_yt_init"));
         lookup(t);
-        String key = (video ? "v|" : (PrefsX.dataSaver() ? "s|" : "a|")) + t.url;
+        String key = (alt ? "x|" : video ? "v|" : (PrefsX.dataSaver() ? "s|" : "a|")) + t.url;
         synchronized (streams) {
             Stream s = streams.get(key);
             if (s != null && System.currentTimeMillis() - s.at < 4 * 3600_000L) return s;
@@ -293,7 +297,7 @@ final class Music {
         YoutubeDLRequest r = new YoutubeDLRequest(t.url);
         r.addOption("-j");
         r.addOption("--no-playlist");
-        r.addOption("-f", video ? VIDEO_FMT : (PrefsX.dataSaver() ? SAVER_FMT : AUDIO_FMT));
+        r.addOption("-f", alt ? ALT_FMT : video ? VIDEO_FMT : (PrefsX.dataSaver() ? SAVER_FMT : AUDIO_FMT));
         YoutubeDLResponse res = YoutubeDL.getInstance().execute(r, null, null);
         JSONObject j = new JSONObject(res.getOut());
         Stream s = new Stream();
@@ -313,7 +317,7 @@ final class Music {
         if (t.dur == 0) t.dur = info.dur;
         if (t.thumb.isEmpty()) t.thumb = j.optString("thumbnail", info.thumb);
         synchronized (streams) { streams.put(key, s); }
-        android.util.Log.i(TAG, "MUSIC resolved video=" + video + " id=" + t.id + " host=" + Sites.host(s.url));
+        android.util.Log.i(TAG, "MUSIC resolved video=" + video + " alt=" + alt + " id=" + t.id + " ext=" + j.optString("ext") + " host=" + Sites.host(s.url));
         return s;
     }
 

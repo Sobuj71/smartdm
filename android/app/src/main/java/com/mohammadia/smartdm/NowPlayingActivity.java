@@ -233,7 +233,7 @@ public class NowPlayingActivity extends Activity {
         }
         if (!t.key().equals(shownKey) || !title.getText().toString().equals(t.title)) {
             shownKey = t.key();
-            title.setText(t.title.isEmpty() ? T.s("mu_loading") : t.title);
+            title.setText(t.title.isEmpty() ? (PlayerService.loading ? T.s("mu_loading") : Sites.siteName(t.url)) : t.title);
             artist.setText(t.artist);
             refreshHeart();
         }
@@ -258,7 +258,7 @@ public class NowPlayingActivity extends Activity {
         dur.setText(t(d));
         String err = PlayerService.error;
         errText.setVisibility(err != null && !PlayerService.loading ? View.VISIBLE : View.GONE);
-        if (err != null) errText.setText(T.s("cant_play") + ": " + err + " • " + T.s("mu_try_dl"));
+        if (err != null) errText.setText((err.equals(T.s("cant_play")) ? err : T.s("cant_play") + ": " + err) + " • " + T.s("mu_try_dl"));
         speedChip.setText(String.format(Locale.US, "%.2gx", PrefsX.speed()));
         long left = PlayerService.sleepAt - System.currentTimeMillis();
         sleepChip.setText(PlayerService.sleepEndOfTrack ? T.s("mu_sleep_end") : PlayerService.sleepAt > 0 && left > 0 ? T.f("mu_sleep_left", (int) Math.ceil(left / 60000.0)) : T.s("mu_sleep"));

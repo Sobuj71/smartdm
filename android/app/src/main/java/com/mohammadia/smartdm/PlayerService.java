@@ -55,6 +55,7 @@ public class PlayerService extends Service {
     static boolean sleepEndOfTrack; // এই গান শেষ হলে থামবে
     static int loadToken;
     static int pendingSeek;
+    static boolean altTried;        // প্রথম ঠিকানা না চললে একবার সাধারণ MP4 দিয়ে চেষ্টা
 
     final Handler h = new Handler(Looper.getMainLooper());
     MediaSession session;
@@ -209,7 +210,9 @@ public class PlayerService extends Service {
     }
 
     /** এখনকার গান চালু করা (দরকার হলে আগে ঠিকানা খুঁজে) */
-    void load() {
+    void load() { altTried = false; load(false); }
+
+    void load(boolean alt) {
         final Music.Track t = current();
         if (t == null) { stopAll(); return; }
         release();
@@ -230,7 +233,7 @@ public class PlayerService extends Service {
             try {
                 if (t.isLocal()) uri = Uri.parse(t.local);
                 else {
-                    Music.Stream s = Music.resolve(t, video);
+                    Music.Stream s = Music.resolve(t, video, alt);
                     uri = Uri.parse(s.url);
                     headers = s.headers;
                 }
@@ -271,8 +274,15 @@ public class PlayerService extends Service {
             });
             mp.setOnCompletionListener(m -> onDone());
             mp.setOnErrorListener((m, what, extra) -> {
-                android.util.Log.w(Music.TAG, "PLAYER error what=" + what + " extra=" + extra);
+                android.util.Log.w(Music.TAG, "PLAYER error what=" + what + " extra=" + extra + " alt=" + altTried);
                 synchronized (Music.streams) { Music.streams.clear(); }   // পুরনো ঠিকানা বাদ
+                if (token != loadToken) return true;
+                if (!t.isLocal() && !altTried) {   // এই ধরনের ফাইল ফোন চালাতে পারেনি: সাধারণ MP4 দিয়ে আরেকবার
+                    altTried = true;
+                    pendingSeek = Math.max(seek, 0);
+                    load(true);
+                    return true;
+                }
                 failed(T.s("cant_play"));
                 return true;
             });
@@ -290,7 +300,7 @@ public class PlayerService extends Service {
         release();
         notifyNow();
         updateSession();
-        Ui.toast(this, T.s("cant_play") + (m == null || m.equals(T.s("cant_play")) ? "" : ": " + m));
+        Ui.toast(this, m == null || m.equals(T.s("cant_play")) ? T.s("cant_play") : T.s("cant_play") + ": " + m);
     }
 
     void onDone() {
