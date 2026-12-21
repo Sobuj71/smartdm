@@ -134,5 +134,19 @@ final class TxMusic {
         T.p("s_history_open", "হিস্টরি দেখুন", "Open history");
         T.p("s_data_saver", "কম ডেটায় গান", "Data saver for music");
         T.p("s_data_saver_hint", "গান কম মানে চলবে, মোবাইল ডেটা কম লাগবে", "Streams lower quality audio to use less data");
+
+        // ভাসমান ভিডিও, পুরো পর্দা, অ্যাপের মতো সাইট
+        T.p("s_autohide", "স্ক্রল করলে বার লুকানো", "Hide bars while scrolling");
+        T.p("s_autohide_hint", "নিচে স্ক্রল করলে উপর-নিচের বার সরে পুরো পর্দা, উপরে টানলে ফিরে আসে", "Scroll down for a full screen page, scroll up to bring the bars back");
+        T.p("s_appmode", "সাইট অ্যাপের মতো দেখানো", "Show sites like apps");
+        T.p("s_appmode_hint", "শুরুর পাতা থেকে খোলা সাইটে ঠিকানার জায়গায় সাইটের লোগো, নাম আর রং", "Sites opened from the start page show their logo, name and colour instead of the address");
+        T.p("s_pip", "ভাসমান ছোট ভিডিও", "Floating mini video");
+        T.p("s_pip_hint", "ভিডিও চলার সময় অ্যাপ ছাড়লে ভিডিওটা ছোট জানালায় ভাসতে থাকে, অন্য কাজও করা যায়", "When you leave the app while a video plays, it keeps playing in a small floating window");
+        T.p("br_m_full", "পুরো পর্দায় দেখুন", "Full screen");
+        T.p("br_m_full_exit", "পুরো পর্দা বন্ধ", "Exit full screen");
+        T.p("br_m_address", "ঠিকানা দেখান", "Show address");
+        T.p("br_m_pip", "ভাসমান ভিডিও", "Floating video");
+        T.p("br_full_hint", "বের হতে পেছনের বোতাম চাপুন", "Press back to exit");
+        T.p("pip_no_video", "এখন কোনো ভিডিও চলছে না", "No video is playing");
     }
 }

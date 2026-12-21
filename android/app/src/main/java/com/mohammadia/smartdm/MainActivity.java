@@ -28,6 +28,8 @@ public class MainActivity extends Activity {
     TabSettings tSet;
     TabMusic tMu;
     MiniPlayer mini;
+    View navBar, navLine;
+    long selfStart;   // নিজের পাতা খোলার সময় (তখন ভাসমান ভিডিও নয়)
     static final int[] ORDER = {0, 1, 4, 2, 3};   // নিচের সারিতে ট্যাবের ক্রম
     int tab;
     final LinearLayout[] navItems = new LinearLayout[5];
@@ -79,6 +81,13 @@ public class MainActivity extends Activity {
             String q = i.getStringExtra("test_music_query");
             h.postDelayed(() -> { select(4); if (tMu != null) tMu.run(q, null); }, 600);
         }
+        if (i.getBooleanExtra("test_music_video", false)) {   // এখন-চলছে পাতায় ভিডিও, তারপর হোম চাপলে ভাসমান জানালা
+            String u = i.getStringExtra("test_video_url");
+            PlayerService.videoMode = true;
+            h.postDelayed(() -> Music.playLink(this, u, ""), 600);
+        }
+        if (i.getBooleanExtra("test_browser_pip", false)) h.postDelayed(() -> { if (tBr != null) tBr.enterPip(); }, 9000);
+        if (i.getBooleanExtra("test_full", false)) h.postDelayed(() -> { if (tBr != null) tBr.full(true); }, 6000);
         if ("history".equals(i.getStringExtra("test_open"))) h.postDelayed(() -> startActivity(new Intent(this, HistoryActivity.class).putExtra("kind", i.getIntExtra("test_kind", 0))), 500);
         if ("nowplaying".equals(i.getStringExtra("test_open"))) h.postDelayed(() -> NowPlayingActivity.open(this), 500);
         if (i.getBooleanExtra("test_open_detail", false)) {
@@ -109,8 +118,10 @@ public class MainActivity extends Activity {
         root.addView(content, new LinearLayout.LayoutParams(Ui.MATCH, 0, 1));
         mini = new MiniPlayer(this);
         root.addView(mini.view);
-        root.addView(Ui.hline(this));
+        navLine = Ui.hline(this);
+        root.addView(navLine);
         LinearLayout nav = Ui.row(this);
+        navBar = nav;
         nav.setBackgroundColor(Pal.dark ? Pal.bg2 : Pal.card);
         nav.setPadding(Ui.dp(4), Ui.dp(6), Ui.dp(4), Ui.dp(6));
         int[] icons = {Icon.DOWNLOAD, Icon.GLOBE, Icon.QUEUE, Icon.GEAR, Icon.MUSIC};
@@ -164,6 +175,48 @@ public class MainActivity extends Activity {
             tv.setTypeface(null, on ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
         }
         if (mini != null) mini.refresh();
+        if (k == 1 && tBr != null) tBr.onShown();
+        else { chrome(true); Pal.window(this); }
+    }
+
+    /** ব্রাউজারে স্ক্রল করলে নিচের সারি আর ছোট প্লেয়ার লুকানো/দেখানো */
+    void chrome(boolean show) {
+        if (navBar == null) return;
+        int v = show ? View.VISIBLE : View.GONE;
+        navBar.setVisibility(v);
+        navLine.setVisibility(v);
+        if (mini != null) { mini.suppressed = !show; mini.refresh(); }
+    }
+
+    // ---------------- ভাসমান ছোট ভিডিও ----------------
+
+    @Override public void startActivity(Intent i, Bundle o) {
+        selfStart = android.os.SystemClock.uptimeMillis();
+        super.startActivity(i, o);
+    }
+
+    @Override protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (android.os.SystemClock.uptimeMillis() - selfStart < 1500) return;   // নিজের অন্য পাতা খুলছে
+        if (tab == 1 && tBr != null && tBr.wantsPip()) tBr.enterPip();
+    }
+
+    @Override public void onPictureInPictureModeChanged(boolean on, android.content.res.Configuration c) {
+        super.onPictureInPictureModeChanged(on, c);
+        if (tBr != null) tBr.onPip(on);
+        chrome(!on && (tBr == null || !tBr.barsHidden));
+        if (!on && !started && tBr != null) tBr.stopVideos();   // ছোট জানালাটা বন্ধ করা হলো
+        android.util.Log.i("SmartDM", "PIP " + on);
+    }
+
+    boolean started;
+
+    @Override protected void onStart() { super.onStart(); started = true; }
+
+    @Override protected void onStop() {
+        super.onStop();
+        started = false;
+        if (Pip.inPip(this) && tBr != null) tBr.stopVideos();
     }
 
     /** কোনো ঠিকানা ভেতরের ব্রাউজারে খোলা (হিস্টরি বা মিউজিক থেকে) */

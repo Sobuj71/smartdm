@@ -73,9 +73,39 @@ music_tests() {
   start_main --es test_theme dark --ei tab 4
 }
 
+# সাইট অ্যাপের মতো, স্ক্রলে বার লুকানো, পুরো পর্দা, ভাসমান ছোট ভিডিও
+app_tests() {
+  start_main --es test_theme dark --es open_url "https://www.dailymotion.com/"
+  shot 30a-site-splash-dark 1
+  shot 30-site-app-mode-dark 12
+  adb shell input swipe 540 1700 540 500 300
+  adb shell input swipe 540 1700 540 500 300
+  shot 31-bars-hidden-dark 2
+  adb shell input swipe 540 500 540 1600 300
+  shot 31b-bars-back-dark 2
+  start_main --ez test_full true --es open_url "https://www.dailymotion.com/"
+  shot 32-full-screen-dark 10
+  adb shell input keyevent 4
+  N0=$(adb logcat -d -s SmartDM:* | grep -cE "PLAYER (playing|failed)")
+  start_main --ez test_music_video true --es test_video_url "https://archive.org/details/Popeye_forPresident"
+  for i in $(seq 1 120); do [ "$(adb logcat -d -s SmartDM:* | grep -cE "PLAYER (playing|failed)")" -gt "$N0" ] && break; sleep 1; done
+  log "video play: $(adb logcat -d -s SmartDM:* | grep -E 'PLAYER (playing|failed)' | tail -1 | cut -c1-200)"
+  shot 33-player-video-dark 5
+  adb shell input keyevent 3
+  sleep 5
+  if adb logcat -d -s SmartDM:* | grep -q "PIP player true"; then log "PLAYER PIP OK"; else log "PLAYER PIP NOT SEEN"; fi
+  shot 34-pip-player-home 1
+  start_main --ez test_browser_pip true --es open_url "https://archive.org/details/Popeye_forPresident"
+  sleep 14
+  if adb logcat -d -s SmartDM:* | grep -q "PIP true"; then log "BROWSER PIP OK"; else log "BROWSER PIP NOT SEEN"; fi
+  shot 35-pip-browser 1
+  start_main --ei tab 1
+  sleep 3
+}
+
 finish() {
   log "---- SmartDM log (music) ----"
-  adb logcat -d -s SmartDM:* | grep -E "MUSIC|PLAYER" | cut -c1-300 | tee -a "$REPORT"
+  adb logcat -d -s SmartDM:* | grep -E "MUSIC|PLAYER|PIP|BROWSER" | cut -c1-300 | tee -a "$REPORT"
   adb logcat -d > "$OUT/logcat.txt"
   if grep -E "FATAL EXCEPTION" -A 25 "$OUT/logcat.txt" | grep -q "$PKG"; then
     log "APP CRASHED:"; grep -E "FATAL EXCEPTION" -A 25 "$OUT/logcat.txt" | tee -a "$REPORT"; FAIL=1
@@ -88,6 +118,7 @@ if [ "$SUITE" = "music" ]; then
   start_main --es test_theme dark --es test_lang bn --ei tab 0
   shot 01-downloads-empty-dark 20
   music_tests
+  app_tests
   finish
 fi
 
@@ -266,6 +297,7 @@ adb shell input keyevent 4
 
 # ৬. মিউজিক আর নতুন ব্রাউজার
 music_tests
+app_tests
 
 # ৭. ইংরেজি
 start_main --es test_lang en --ei tab 0

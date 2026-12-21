@@ -17,6 +17,7 @@ final class MiniPlayer {
     final TextView title, sub;
     final ProgressBar bar;
     String shownThumb = "";
+    boolean suppressed;   // ব্রাউজারে পুরো পর্দার সময় লুকানো
 
     MiniPlayer(Activity a) {
         this.a = a;
@@ -55,7 +56,7 @@ final class MiniPlayer {
 
     void refresh() {
         Music.Track t = PlayerService.current();
-        if (t == null || !PlayerService.active()) { view.setVisibility(View.GONE); return; }
+        if (suppressed || t == null || !PlayerService.active()) { view.setVisibility(View.GONE); return; }
         view.setVisibility(View.VISIBLE);
         title.setText(t.title.isEmpty() ? T.s("mu_loading") : t.title);
         sub.setText(PlayerService.loading ? T.s("mu_loading") : PlayerService.error != null ? PlayerService.error : t.artist);
