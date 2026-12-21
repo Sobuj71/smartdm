@@ -1,0 +1,80 @@
+shot 01-downloads-empty-dark
+reference size=10485760 sha256=e5b844cc57f57094ea4585e235f36c78c1cd222262bb89d53c94dcb4d6b3e55d
+pause ok: 12-21 06:09:53.181  3554  4758 I SmartDM : PAUSED id=1 done=4935261 total=10485760 segs=8
+shot 04-queue-paused-dark
+12-21 06:10:02.926  3554  5058 I SmartDM : DONE id=1 kind=0 size=10485760 name=10Mb.dat uri=content://media/external/downloads/1000000019
+INTEGRITY OK (10Mb.dat, 10485760 bytes, paused and resumed)
+net drop ok: 12-21 06:10:12.724  3554  3620 I SmartDM : HOLD id=2 reason=নেট নেই, নেট ফিরলে নিজে আবার চালু হবে
+shot 03a-netwait-dark
+network back after airplane mode: no
+NET RESUME OK (10Mb (1).dat resumed by itself after the internet came back)
+shot 02-detail-dark
+shot 03-downloads-dark
+shot 05-queue-dark
+shot 06-settings-dark
+shot 06b-settings-data-dark
+shot 06c-settings-pc-dark
+shot 07-browser-dark
+shot 08-downloads-light
+shot 09-detail-light
+shot 10-queue-light
+shot 11-settings-light
+shot 12-browser-light
+shot 13-add-video-light
+shot 14-add-video-dark
+no answer for https://www.facebook.com/watch/?v=10153231379946729
+no answer for https://www.youtube.com/watch?v=jNQXAC9IVRw
+cut file: content://media/external/downloads/1000000023
+cut duration=10s
+CUT OK
+mp3 file: content://media/external/downloads/1000000024
+stream|codec_name=mp3|codec_type=audio
+stream|codec_name=mjpeg|codec_type=video
+format|tag:artist=Paramount Pictures|tag:title=Popeye for President
+MP3 COVER OK
+shot 15-downloads-videos-dark
+shot 17-linklist-dark
+shot 18-search-dark
+shot 18b-browser-sites-dark
+shot 18c-browser-sites-more-dark
+shot 19-settings-new-dark
+shot 20-vault-dark
+shot 15c-add-playlist-dark
+---- SmartDM log ----
+--------- beginning of main
+12-21 06:09:22.371  3554  3620 I SmartDM : GATE open
+12-21 06:09:36.680  3554  3624 I SmartDM : YT ready
+12-21 06:09:37.402  3554  3624 I SmartDM : YT update DONE yt-dlp 2026.12.12
+12-21 06:09:53.181  3554  4758 I SmartDM : PAUSED id=1 done=4935261 total=10485760 segs=8
+12-21 06:10:02.926  3554  5058 I SmartDM : DONE id=1 kind=0 size=10485760 name=10Mb.dat uri=content://media/external/downloads/1000000019
+12-21 06:10:12.723  3554  3620 I SmartDM : GATE নেট নেই, নেট ফিরলে নিজে আবার চালু হবে
+12-21 06:10:12.724  3554  3620 I SmartDM : HOLD id=2 reason=নেট নেই, নেট ফিরলে নিজে আবার চালু হবে
+12-21 06:10:12.841  3554  5244 I SmartDM : PAUSED id=2 done=4206173 total=10485760 segs=8
+12-21 06:10:19.589  3554  3620 I SmartDM : GATE open
+12-21 06:10:32.386  3554  5636 I SmartDM : DONE id=2 kind=0 size=10485760 name=10Mb.dat uri=content://media/external/downloads/1000000020
+12-21 06:15:23.645  3554  6417 I SmartDM : PAUSED id=3 done=13757313 total=1073741824 segs=8
+12-21 06:15:25.849  3554  6683 I SmartDM : INFO ok url=https://www.facebook.com/watch/?v=10153231379946729 title=How to Share With Just Friends formats=2
+12-21 06:16:14.515  3554  6832 I SmartDM : INFO ok url=https://www.dailymotion.com/video/x5kesuj title=Office Christmas Party Review –  Jason Bateman, Olivia Munn, T.J. Miller formats=1
+12-21 06:16:59.776  3554  6875 I SmartDM : INFO ok url=https://www.facebook.com/watch/?v=10153231379946729 title=How to Share With Just Friends formats=2
+12-21 06:17:07.914  3554  6908 I SmartDM : DONE id=4 kind=1 size=5388007 name=How to Share With Just Friends [10153231379946729].mp4 uri=content://media/external/downloads/1000000021
+12-21 06:18:37.037  3554  7251 W SmartDM : INFO failed url=https://www.instagram.com/reel/C2ZRkfdPmuv/ error=ভিডিওটা পাবলিক নয়। SmartDM-এর ব্রাউজার ট্যাবে ওই সাইটে লগইন করে আবার চেষ্টা করুন, যে ভিডিও আপনি দেখতে পান সেটা নামবে। raw=WARNING: [Instagram] C2ZRkfdPmuv: Instagram API is not granting access ERROR: [Instagram] C2ZRkfdPmuv: Instagram sent an empty media response. Check if this post is acc
+12-21 06:18:41.951  3554  7301 W SmartDM : INFO failed url=https://www.tiktok.com/@leenabhushan/video/6748451240264420610 error=সাইটটা এই ইন্টারনেট সংযোগ থেকে আপাতত ভিডিও দিচ্ছে না। একটু পরে, বা Wi-Fi/মোবাইল ডেটা বদলে আবার চেষ্টা করুন raw=WARNING: [TikTok] The extractor is attempting impersonation, but no impersonate target is available. If you encounter errors, then see  https://github.com/yt-dlp
+12-21 06:18:48.780  3554  7341 W SmartDM : INFO failed url=https://www.youtube.com/watch?v=jNQXAC9IVRw error=সাইটটা এই ইন্টারনেট সংযোগ থেকে আপাতত ভিডিও দিচ্ছে না। একটু পরে, বা Wi-Fi/মোবাইল ডেটা বদলে আবার চেষ্টা করুন raw=WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing ERROR: [youtube] jNQXAC9IVRw: Sign in to confirm 
+12-21 06:20:25.234  3554  7722 W SmartDM : INFO failed url=https://vimeo.com/76979871 error=ভিডিওটা পাবলিক নয়। SmartDM-এর ব্রাউজার ট্যাবে ওই সাইটে লগইন করে আবার চেষ্টা করুন, যে ভিডিও আপনি দেখতে পান সেটা নামবে। raw=WARNING: [vimeo] The extractor is attempting impersonation, but no impersonate target is available. If you encounter errors, then see  https://github.com/yt-dlp/yt-dlp#impersonation  fo
+12-21 06:20:27.036  3554  7684 I SmartDM : INFO ok url=https://www.dailymotion.com/video/x5kesuj title=Office Christmas Party Review –  Jason Bateman, Olivia Munn, T.J. Miller formats=1
+12-21 06:20:31.061  3554  7771 I SmartDM : INFO ok url=https://archive.org/details/Popeye_forPresident title=Popeye for President formats=2
+12-21 06:20:55.528  3554  7825 I SmartDM : DONE id=5 kind=1 size=26138707 name=Popeye for President [Popeye_forPresident].ogv uri=content://media/external/downloads/1000000022
+12-21 06:21:10.287  3554  7943 I SmartDM : INFO ok url=https://archive.org/details/Popeye_forPresident title=Popeye for President formats=2
+12-21 06:21:52.389  3554  7975 I SmartDM : DONE id=6 kind=1 size=332903 name=Popeye for President [Popeye_forPresident].ogv uri=content://media/external/downloads/1000000023
+12-21 06:21:58.712  3554  8271 I SmartDM : INFO ok url=https://archive.org/details/Popeye_forPresident title=Popeye for President formats=2
+12-21 06:22:37.723  3554  8305 I SmartDM : DONE id=7 kind=1 size=5167988 name=Popeye for President [Popeye_forPresident].mp3 uri=content://media/external/downloads/1000000024
+---- files in Download/SmartDM ----
+total 51620
+-rwxrwx--- 1 u0_a178 media_rw 10485760 2026-12-21 06:10 10Mb (1).dat
+-rwxrwx--- 1 u0_a178 media_rw 10485760 2026-12-21 06:10 10Mb.dat
+-rwxrwx--- 1 u0_a178 media_rw  5388007 2026-12-21 06:17 How to Share With Just Friends [10153231379946729].mp4
+-rwxrwx--- 1 u0_a178 media_rw   332903 2026-12-21 06:21 Popeye for President [Popeye_forPresident] (1).ogv
+-rwxrwx--- 1 u0_a178 media_rw 26138707 2026-12-21 06:20 Popeye for President [Popeye_forPresident].ogv
+shot 15b-detail-video-dark
+shot 16-downloads-en-dark
+result FAIL=0
