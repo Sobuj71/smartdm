@@ -49,6 +49,32 @@ final class SettingsX {
         p.addView(Ui.button(a, Icon.LINK, T.s("pc_scan"), linked ? 2 : 0, v -> scan(s)), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 12, 0, 0));
         p.addView(Ui.button(a, 0, T.s("pc_manual"), 2, v -> manual(s)), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 8, 0, 0));
         if (linked) p.addView(Ui.button(a, Icon.TRASH, T.s("pc_forget"), 1, v -> { PcLink.forget(); s.build(); }), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 8, 0, 0));
+
+        // ব্রাউজার ও গোপনীয়তা: বিজ্ঞাপন বন্ধ, লগইন দিয়ে প্রাইভেট ভিডিও, গোপন ফোল্ডার
+        LinearLayout b = s.section(T.s("s_browser"));
+        b.addView(s.sw(T.s("s_adblock"), T.s("s_adblock_hint"), PrefsX.adblock(), v -> PrefsX.adblock(v)));
+        b.addView(s.sw(T.s("s_login"), T.s("s_login_hint"), PrefsX.useLogin(), v -> PrefsX.useLogin(v)));
+        b.addView(Ui.gap(a, 10));
+        b.addView(s.label(T.s("s_vault"), T.f("s_vault_hint", Vault.ids().size())));
+
+        // চ্যানেলের নতুন ভিডিও
+        LinearLayout w = s.section(T.s("s_watch"));
+        java.util.ArrayList<Watch.W> ws = Watch.list();
+        if (ws.isEmpty()) w.addView(Ui.text(a, T.s("wa_none"), 13.5f, Pal.sub, false));
+        for (Watch.W x : ws) {
+            LinearLayout r = Ui.row(a);
+            LinearLayout c = Ui.col(a);
+            c.addView(Ui.one(a, x.title.isEmpty() ? x.url : x.title, 14, Pal.text, true));
+            c.addView(Ui.one(a, T.f("wa_line", x.q.equals("best") ? T.s("q_best") : x.q.equals("mp3") ? T.s("q_mp3") : x.q + "p", x.last > 0 ? android.text.format.DateUtils.getRelativeTimeSpanString(x.last).toString() : "—"), 12, Pal.sub, false));
+            r.addView(c, Ui.lpw(1));
+            r.addView(Ui.iconBtn(a, Icon.TRASH, Pal.red, 38, v -> { Watch.remove(a, x.url); s.build(); }));
+            w.addView(r, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 4, 0, 6));
+        }
+        if (!ws.isEmpty()) w.addView(Ui.button(a, Icon.REFRESH, T.s("wa_check_now"), 2, v -> {
+            Ui.toast(a, T.s("wa_checking"));
+            new Thread(() -> { int n = Watch.checkAll(); a.runOnUiThread(() -> { Ui.toast(a, T.f("wa_found", n)); s.build(); }); }, "watch-now").start();
+        }), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 8, 0, 0));
+        w.addView(Ui.text(a, T.s("wa_how"), 12, Pal.sub, false), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 2, 8, 0, 0));
     }
 
     static void pick(TabSettings s, boolean from) {

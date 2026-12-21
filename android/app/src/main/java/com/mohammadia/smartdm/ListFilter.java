@@ -13,7 +13,8 @@ import java.util.Locale;
 
 /** ডাউনলোড তালিকায় ফাইলের ধরন (ভিডিও, গান, অ্যাপ, ডকুমেন্ট, ছবি) আর নাম দিয়ে খোঁজা */
 final class ListFilter {
-    static final String[] KEYS = {"ty_all", "ty_video", "ty_music", "ty_apk", "ty_doc", "ty_image", "ty_other"};
+    static final String[] KEYS = {"ty_all", "ty_video", "ty_music", "ty_apk", "ty_doc", "ty_image", "ty_other", "ty_vault"};
+    static final int VAULT = 7;   // তালাবদ্ধ গোপন ফোল্ডার (Vault.java)
     static final String VIDEO = " mp4 mkv webm avi mov flv 3gp m4v ts wmv ", MUSIC = " mp3 m4a aac wav flac ogg opus amr wma ",
             APK = " apk xapk apks ", DOC = " pdf doc docx xls xlsx ppt pptx txt epub csv ", IMAGE = " jpg jpeg png gif webp bmp heic ";
 
@@ -23,7 +24,7 @@ final class ListFilter {
     final TextView none;
     final Activity a;
     final Runnable changed;
-    int type = PrefsX.typeFilter();
+    int type = PrefsX.typeFilter() == VAULT ? 0 : PrefsX.typeFilter();   // গোপন ফোল্ডার প্রতিবার PIN চায়
     String q = "";
 
     ListFilter(Activity a, Runnable changed) {
@@ -48,7 +49,7 @@ final class ListFilter {
         r.setPadding(0, Ui.dp(8), 0, Ui.dp(2));
         for (int i = 0; i < KEYS.length; i++) {
             final int k = i;
-            chips[i] = Ui.chip(a, T.s(KEYS[i]), i == type, v -> { type = k; PrefsX.typeFilter(k); restyle(); changed.run(); });
+            chips[i] = Ui.chip(a, T.s(KEYS[i]), i == type, v -> { if (k == VAULT) { Vault.unlock(a, () -> pick(k)); return; } pick(k); });
             r.addView(chips[i], Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 0, 8, 0));
         }
         HorizontalScrollView h = new HorizontalScrollView(a);
@@ -59,6 +60,8 @@ final class ListFilter {
         none.setVisibility(View.GONE);
         view.addView(none, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 4, 10, 0, 0));
     }
+
+    void pick(int k) { if (k != VAULT) Vault.unlocked = false; type = k; PrefsX.typeFilter(k == VAULT ? 0 : k); restyle(); changed.run(); }
 
     void restyle() {
         for (int i = 0; i < chips.length; i++) {
@@ -86,7 +89,10 @@ final class ListFilter {
     }
 
     boolean match(Item it) {
-        if (type != 0 && typeOf(it) != type) return false;
+        boolean v = Vault.has(it);
+        if (type == VAULT) { if (!v || !Vault.unlocked) return false; }
+        else if (v) return false;   // গোপন ফাইল শুধু তালা খুললে
+        else if (type != 0 && typeOf(it) != type) return false;
         if (q.isEmpty()) return true;
         String n = (it.name == null ? "" : it.name).toLowerCase(Locale.ROOT);
         String u = (it.url == null ? "" : it.url).toLowerCase(Locale.ROOT);

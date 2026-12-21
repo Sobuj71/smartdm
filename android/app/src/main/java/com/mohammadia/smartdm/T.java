@@ -17,7 +17,6 @@ public final class T {
     public static String f(String k, Object... a) { return String.format(Locale.US, s(k), a); }
 
     static void p(String k, String b, String e) { M.put(k, new String[]{b, e}); }
-    static { Tx.load(); }   // নতুন সুবিধার লেখা (Tx.java)
 
     static {
         p("tab_downloads", "ডাউনলোড", "Downloads");
@@ -205,4 +204,5 @@ public final class T {
         p("app_later", "পরে", "Later");
         p("app_downloading", "নতুন ভার্সন নামানো হচ্ছে, নোটিফিকেশনে দেখা যাবে", "Downloading the new version; see the notification");
     }
+    static { Tx.load(); }   // নতুন সুবিধার লেখা (Tx.java); শেষে চলে, তাই পুরনো কোনো লেখা বদলাতে পারে
 }

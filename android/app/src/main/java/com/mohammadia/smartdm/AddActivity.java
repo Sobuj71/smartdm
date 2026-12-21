@@ -71,6 +71,7 @@ public class AddActivity extends Activity {
         String url = i.getStringExtra("url");
         if (url == null && Intent.ACTION_SEND.equals(i.getAction())) {
             String txt = i.getStringExtra(Intent.EXTRA_TEXT);
+            if (LinkList.all(txt).size() > 1) { urlBox.setText(txt); analyze(); return; }
             url = Sites.extract(txt);
             if (url == null && txt != null) { msg(T.s("no_link_in_share"), Pal.red); urlBox.setText(txt); return; }
         }
@@ -96,6 +97,8 @@ public class AddActivity extends Activity {
             } catch (Exception ignored) { }
         }
     }
+
+    Cut cutUi;
 
     void build() {
         FrameLayout root = new FrameLayout(this);
@@ -151,6 +154,7 @@ public class AddActivity extends Activity {
         sheet.addView(Ui.text(this, T.s("share_hint"), 12, Pal.sub, false), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 2, 6, 0, 10));
 
         sheet.addView(Ui.button(this, Icon.LINK, T.s("check_link"), 2, v -> analyze()), Ui.lp(Ui.MATCH, Ui.WRAP));
+        sheet.addView(Ui.button(this, Icon.FOLDER, T.s("ll_from_file"), 2, v -> LinkList.pickFile(this)), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 8, 0, 0));
 
         LinearLayout mr = Ui.row(this);
         spin = new ProgressBar(this);
@@ -189,6 +193,11 @@ public class AddActivity extends Activity {
         getWindow().setStatusBarColor(0x00000000);
     }
 
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == LinkList.PICK && res == RESULT_OK && data != null && data.getData() != null) LinkList.onPicked(this, data.getData());
+    }
+
     void msg(String s, int color) {
         msg.setText(s);
         msg.setTextColor(color);
@@ -199,13 +208,15 @@ public class AddActivity extends Activity {
 
     void analyze() {
         String raw = urlBox.getText().toString().trim();
+        java.util.ArrayList<String> many = LinkList.all(raw);   // একসাথে অনেক লিংক (LinkList.java)
+        if (many.size() > 1) { LinkList.show(this, many); return; }
         String url = Sites.extract(raw);
         if (url == null) { msg(T.s("bad_link"), Pal.red); return; }
         if (!url.equals(raw)) urlBox.setText(url);
         final int my = ++job;
         result.removeAllViews();
         actions.setVisibility(View.GONE);
-        info = null; probe = null;
+        info = null; probe = null; cutUi = null;
         busy(true);
         boolean video = !forceFile && Sites.isVideoSite(url);
         pcRow.setVisibility(View.GONE);
@@ -241,6 +252,7 @@ public class AddActivity extends Activity {
             YoutubeDLRequest r = new YoutubeDLRequest(url);
             r.addOption("--no-playlist");
             if (referer != null && !referer.isEmpty()) r.addOption("--referer", referer);
+            VideoX.infoCookies(r, url);
             VideoInfo vi = YoutubeDL.getInstance().getInfo(r);
             android.util.Log.i("SmartDM", "INFO ok url=" + url + " title=" + vi.getTitle() + " formats=" + (vi.getFormats() == null ? 0 : vi.getFormats().size()));
             Bitmap thumb = loadThumb(vi.getThumbnail());
@@ -395,6 +407,8 @@ public class AddActivity extends Activity {
         sr.addView(Ui.text(this, T.f("subs_toggle", T.s("lang_bn") + " / " + T.s("lang_en")), 13.5f, Pal.text, false), Ui.lpw(1));
         sr.addView(Ui.toggle(this, false, (b, v) -> subs = v));
         result.addView(sr);
+        cutUi = Cut.ui(this, vi.getDuration());   // শুধু একটা অংশ নামানো (Cut.java)
+        result.addView(cutUi.view);
         String u = urlBox.getText().toString().trim();
         if (Playlist.any(u)) {   // ভিডিওটা কোনো প্লেলিস্টের ভেতরে
             final int my = job;
@@ -451,6 +465,11 @@ public class AddActivity extends Activity {
             it.kind = Item.KIND_VIDEO;
             boolean audioOnly = "audio".equals(quality) || "mp3".equals(quality);
             it.format = quality + (subs && !audioOnly ? "|subs" : "");
+            String cut = cutUi == null ? "" : cutUi.token();
+            if (cut == null) { msg(T.s("cut_bad"), Pal.red); return; }
+            it.format += cut;
+            String tc = autostart ? getIntent().getStringExtra("test_cut") : null;
+            if (tc != null && tc.matches("\\d+-\\d+")) it.format += "|cut=" + tc;
             it.site = Sites.siteName(url);
             String title = info.getTitle() == null ? "video" : info.getTitle();
             it.name = Store.clean(title) + ("mp3".equals(quality) ? ".mp3" : "audio".equals(quality) ? ".m4a" : ".mp4");

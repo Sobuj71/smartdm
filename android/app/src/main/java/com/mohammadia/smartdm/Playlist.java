@@ -54,6 +54,19 @@ final class Playlist {
         return out;
     }
 
+    /** চ্যানেল বা প্লেলিস্টের প্রথম n-টা (নজরের জন্য) */
+    static ArrayList<Entry> fetchLatest(String url, int n) throws Exception {
+        YoutubeDLRequest r = new YoutubeDLRequest(url);
+        r.addOption("-J");
+        r.addOption("--flat-playlist");
+        r.addOption("--yes-playlist");
+        r.addOption("-I", "1:" + n);
+        YoutubeDLResponse res = YoutubeDL.getInstance().execute(r, "smartdm-watch", null);
+        ArrayList<Entry> out = new ArrayList<>();
+        walk(new JSONObject(res.getOut()).optJSONArray("entries"), out);
+        return out;
+    }
+
     static void walk(JSONArray arr, ArrayList<Entry> out) {
         if (arr == null) return;
         for (int i = 0; i < arr.length() && out.size() < MAX; i++) {
@@ -83,7 +96,7 @@ final class Playlist {
                 int[] total = {0};
                 ArrayList<Entry> list = fetch(url, title, total);
                 if (list.isEmpty()) throw new Exception(T.s("pl_failed"));
-                a.post(my, () -> render(a, list, title[0], total[0]));
+                a.post(my, () -> render(a, list, title[0], total[0], url));
             } catch (Throwable e) {
                 String m = VideoJob.friendly(e);
                 a.post(my, () -> { a.busy(false); a.msg(T.s("pl_failed") + ": " + m, Pal.red); });
@@ -91,7 +104,7 @@ final class Playlist {
         }, "playlist").start();
     }
 
-    static void render(AddActivity a, ArrayList<Entry> list, String title, int total) {
+    static void render(AddActivity a, ArrayList<Entry> list, String title, int total, String srcUrl) {
         a.busy(false);
         a.msg("", Pal.sub);
         a.result.removeAllViews();
@@ -133,6 +146,12 @@ final class Playlist {
         act.addView(Ui.button(a, Icon.DOWNLOAD, T.f("pl_add", list.size()), 0, v -> addAll(a, list, sel[0], true)), Ui.lpw(1.4f));
         act.addView(Ui.button(a, Icon.QUEUE, T.s("pl_later"), 2, v -> addAll(a, list, sel[0], false)), Ui.margins(Ui.lpw(1), 10, 0, 0, 0));
         a.result.addView(act, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 16, 0, 0));
+        // নতুন ভিডিও এলে নিজে নামানো (Watch.java)
+        a.result.addView(Ui.button(a, Icon.REFRESH, T.s(Watch.has(srcUrl) ? "wa_on" : "wa_add"), 2, v -> {
+            Watch.add(a, srcUrl, title, sel[0], list);
+            Ui.toast(a, T.s("wa_added"));
+        }), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 10, 0, 0));
+        a.result.addView(Ui.text(a, T.s("wa_hint"), 12, Pal.sub, false), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 2, 6, 0, 0));
     }
 
     static void addAll(AddActivity a, ArrayList<Entry> list, String q, boolean now) {

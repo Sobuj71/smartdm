@@ -131,8 +131,57 @@ for v in "${VIDS[@]}"; do
   fi
   adb shell input keyevent 4
 done
+# ৫ক. নতুন সুবিধা: ভিডিওর একটা অংশ (৫-১৫ সেকেন্ড) আর MP3-তে কভার ছবি
+command -v ffprobe >/dev/null || sudo apt-get install -y -qq ffmpeg >/dev/null 2>&1 || true
+last_done() { adb logcat -d -s SmartDM:* | grep -E "DONE id=[0-9]+ kind=1" | tail -1 | sed -n 's/.* uri=\(content:[^ ]*\).*/\1/p' | tr -d '\r'; }
+pull_uri() { adb exec-out content read --uri "$1" > "$2" 2>/dev/null && [ -s "$2" ]; }
+ARCH="https://archive.org/details/Popeye_forPresident"
+N0=$(adb logcat -d -s SmartDM:* | grep -cE "DONE id=[0-9]+ kind=1")
+share "$ARCH" --ez test_autostart true --es test_quality 360 --es test_cut 5-15
+for i in $(seq 1 180); do [ "$(adb logcat -d -s SmartDM:* | grep -cE "DONE id=[0-9]+ kind=1")" -gt "$N0" ] && break; sleep 1; done
+adb shell input keyevent 4
+NM=$(last_done); log "cut file: $NM"
+if [ -n "$NM" ] && pull_uri "$NM" /tmp/cut.mp4 && command -v ffprobe >/dev/null; then
+  D=$(ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/cut.mp4 | cut -d. -f1)
+  log "cut duration=${D}s"
+  if [ -n "$D" ] && [ "$D" -ge 8 ] && [ "$D" -le 14 ]; then log "CUT OK"; else log "CUT CHECK FAILED"; fi
+else log "cut not checked"; fi
+N0=$(adb logcat -d -s SmartDM:* | grep -cE "DONE id=[0-9]+ kind=1")
+share "$ARCH" --ez test_autostart true --es test_quality mp3
+for i in $(seq 1 240); do [ "$(adb logcat -d -s SmartDM:* | grep -cE "DONE id=[0-9]+ kind=1")" -gt "$N0" ] && break; sleep 1; done
+adb shell input keyevent 4
+NM=$(last_done); log "mp3 file: $NM"
+if [ -n "$NM" ] && pull_uri "$NM" /tmp/song.mp3 && command -v ffprobe >/dev/null; then
+  ffprobe -v error -show_entries stream=codec_type,codec_name:format_tags=title,artist -of compact /tmp/song.mp3 | tee -a "$REPORT"
+  if ffprobe -v error -show_entries stream=codec_name -of csv=p=0 /tmp/song.mp3 | grep -qE "mjpeg|png"; then log "MP3 COVER OK"; else log "MP3 COVER MISSING"; fi
+else log "mp3 not checked"; fi
+
 start_main --ei tab 0
 shot 15-downloads-videos-dark 4
+# একসাথে অনেক লিংক (শেয়ার করা লেখায় ৩টা)
+share "এগুলো নামান https://proof.ovh.net/files/1Mb.dat https://archive.org/details/Popeye_forPresident https://proof.ovh.net/files/10Mb.dat"
+shot 17-linklist-dark 6
+adb shell input keyevent 4
+# অ্যাপের ভেতরে খোঁজা
+adb shell am start -W -n $PKG/.SearchActivity --es q "popeye cartoon" > /dev/null
+shot 18-search-dark 45
+adb shell input keyevent 4
+# ব্রাউজারের শুরুর পাতা: খোঁজার ঘর আর নতুন সাইটগুলো
+start_main --ei tab 1
+shot 18b-browser-sites-dark 6
+adb shell input swipe 540 1700 540 700 400
+shot 18c-browser-sites-more-dark 2
+# সেটিংসের নতুন অংশ (ব্রাউজার ও গোপনীয়তা, চ্যানেলে নজর)
+start_main --ei tab 3
+adb shell input swipe 540 1800 540 300 300
+adb shell input swipe 540 1800 540 300 300
+adb shell input swipe 540 1800 540 300 300
+shot 19-settings-new-dark 2
+# গোপন ফোল্ডার: PIN 1234, একটা ফাইল ভেতরে রেখে "গোপন" তালিকা
+start_main --ei tab 0 --ez test_vault true
+shot 20-vault-dark 8
+if adb logcat -d | grep -q "vault"; then :; fi
+start_main --ei tab 0
 # প্লেলিস্টের লিংক শেয়ার করলে সব ভিডিওর তালিকা
 share "https://www.youtube.com/playlist?list=PLzMcBGfZo4-mP7qA9cagf68V06sko5otr"
 shot 15c-add-playlist-dark 40

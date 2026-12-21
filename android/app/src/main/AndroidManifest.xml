@@ -66,6 +66,12 @@
 
         <!-- নামানো ভিডিও/গান অ্যাপের ভেতরেই চালানো -->
         <activity
+            android:name=".SearchActivity"
+            android:exported="false"
+            android:theme="@style/SmartDM"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode" />
+        <activity
             android:name=".PlayerActivity"
             android:exported="false"
             android:theme="@style/SmartDM"

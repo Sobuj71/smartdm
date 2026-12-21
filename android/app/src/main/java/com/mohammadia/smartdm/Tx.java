@@ -80,5 +80,6 @@ final class Tx {
         T.p("bg_play", "স্ক্রিন বন্ধ করলেও গান চলবে", "Keeps playing with the screen off");
         T.p("ch_player", "গান চলছে", "Now playing");
         T.p("cant_play", "এই ফাইলটা চালানো গেল না", "Couldn't play this file");
+        TxMore.load();   // Snaptube/Vidmate-এর মতো নতুন সুবিধার লেখা
     }
 }

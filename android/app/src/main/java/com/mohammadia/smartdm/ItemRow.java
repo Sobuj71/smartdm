@@ -62,6 +62,7 @@ public class ItemRow {
     }
 
     static void open(Activity a, Item it) {
+        if (Vault.has(it)) { Ui.toast(a, T.s("vault_only_inside")); return; }   // গোপন ফাইল বাইরের অ্যাপে যায় না
         try {
             Intent i = Store.openIntent(it);
             if (i != null) a.startActivity(i);
@@ -73,7 +74,9 @@ public class ItemRow {
         if (it == null) return;
         PopupMenu pm = new PopupMenu(a, anchor);
         if (it.status == Item.DONE && PlayerActivity.playable(it)) pm.getMenu().add(0, 6, 0, T.s("play"));
-        if (it.status == Item.DONE) pm.getMenu().add(0, 1, 0, PlayerActivity.playable(it) ? T.s("open_other") : T.s("open_file"));
+        boolean inVault = Vault.has(it);
+        if (it.status == Item.DONE && !inVault) pm.getMenu().add(0, 1, 0, PlayerActivity.playable(it) ? T.s("open_other") : T.s("open_file"));
+        if (it.status == Item.DONE) pm.getMenu().add(0, 8, 0, T.s(inVault ? "vault_out" : "vault_in"));
         if (!PcLink.addr().isEmpty()) pm.getMenu().add(0, 7, 0, T.s("pc_send"));
         pm.getMenu().add(0, 2, 0, T.s("copy_link"));
         pm.getMenu().add(0, 3, 0, T.s("restart"));
@@ -88,6 +91,8 @@ public class ItemRow {
                 case 5: Hub.remove(id, true); break;
                 case 6: PlayerActivity.play(a, it); break;
                 case 7: PcLink.sendAsync(a, it.url, it.name, it.kind == Item.KIND_VIDEO); break;
+                case 8: { Runnable r = () -> { if (a instanceof MainActivity && ((MainActivity) a).tDl != null) ((MainActivity) a).tDl.rebuild(); };
+                    if (Vault.has(it)) Vault.moveOut(a, it, r); else Vault.moveIn(a, it, r); break; }
             }
             return true;
         });

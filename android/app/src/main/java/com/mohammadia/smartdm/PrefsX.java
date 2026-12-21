@@ -38,5 +38,11 @@ final class PrefsX {
     static String pcName() { return sp().getString("pc_name", ""); }
     static void pc(String addr, String code, String name) { sp().edit().putString("pc_addr", addr).putString("pc_code", code).putString("pc_name", name).apply(); }
 
+    // ব্রাউজারে বিজ্ঞাপন বন্ধ, আর ব্রাউজারের লগইন দিয়ে প্রাইভেট ভিডিও (দুটোই শুরুতে চালু)
+    static boolean adblock() { return sp().getBoolean("adblock", true); }
+    static void adblock(boolean v) { sp().edit().putBoolean("adblock", v).apply(); }
+    static boolean useLogin() { return sp().getBoolean("use_login", true); }
+    static void useLogin(boolean v) { sp().edit().putBoolean("use_login", v).apply(); }
+
     static String hm(int min) { return String.format(java.util.Locale.US, "%02d:%02d", (min / 60) % 24, min % 60); }
 }

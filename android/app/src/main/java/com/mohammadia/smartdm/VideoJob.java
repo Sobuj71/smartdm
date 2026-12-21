@@ -130,6 +130,7 @@ public class VideoJob implements Hub.Job {
             r.addOption("--fragment-retries", "10");
             if (it.limit > 0) r.addOption("-r", String.valueOf(it.limit));
             if (it.referer != null && !it.referer.isEmpty()) r.addOption("--referer", it.referer);
+            VideoX.apply(r, it, mp3, audio, dir);   // লগইন, গানের কভার, অংশ কাটা (VideoX.java)
             return r;
     }
 
@@ -213,6 +214,7 @@ public class VideoJob implements Hub.Job {
         if (fs == null) return null;
         for (File f : fs) {
             String n = f.getName();
+            if (n.startsWith(".")) continue;   // লগইনের অস্থায়ী ফাইল
             if (!f.isFile() || n.endsWith(".part") || n.endsWith(".ytdl") || n.contains(".part-Frag") || n.endsWith(".temp")) continue;
             if (n.matches(".*\\.f\\d+\\.[A-Za-z0-9]+$")) continue;   // আলাদা ভিডিও/অডিও টুকরা, মেশানোর আগের
             String ln = n.toLowerCase(Locale.ROOT);
@@ -226,7 +228,7 @@ public class VideoJob implements Hub.Job {
         String m = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
         String low = m.toLowerCase(Locale.ROOT);
         if (low.contains("ip address is blocked") || low.contains("not a bot") || low.contains("rate-limit") || low.contains("too many requests") || low.contains("http error 429")) return T.s("err_blocked");
-        if (low.contains("login") || low.contains("log in") || low.contains("private") || low.contains("cookies")) return T.s("err_private");
+        if (low.contains("login") || low.contains("log in") || low.contains("private") || low.contains("cookies")) return T.s(PrefsX.useLogin() ? "err_private_login" : "err_private");
         if (low.contains("unsupported url")) return T.s("err_unsupported");
         if (low.contains("unable to download webpage") || low.contains("network") || low.contains("resolve")) return T.s("err_net");
         if (low.contains("http error 404")) return T.s("err_404");

@@ -10,7 +10,24 @@ import java.util.regex.Pattern;
 public final class Sites {
     static final String[] VIDEO_HOSTS = {"facebook.com", "fb.watch", "fb.com", "instagram.com", "tiktok.com", "youtube.com", "youtu.be",
             "twitter.com", "x.com", "vimeo.com", "dailymotion.com", "likee.video", "pinterest.com", "pin.it", "reddit.com", "threads.net",
-            "snapchat.com", "soundcloud.com", "twitch.tv", "bilibili.com"};
+            "snapchat.com", "soundcloud.com", "twitch.tv", "bilibili.com",
+            // নতুন সাইট (yt-dlp এগুলো চেনে)
+            "linkedin.com", "tumblr.com", "t.me", "imgur.com", "9gag.com", "vk.com", "vkvideo.ru", "ok.ru", "rumble.com", "streamable.com",
+            "audiomack.com", "bandcamp.com", "mixcloud.com", "kick.com", "bitchute.com", "ted.com"};
+
+    /** ভেতরের ব্রাউজারের শুরুর পাতার সাইটগুলো: নাম, ঠিকানা, রং */
+    static final String[][] TILES = {
+            {"Facebook", "https://m.facebook.com/watch/", "#1877F2"}, {"YouTube", "https://m.youtube.com/", "#FF0000"},
+            {"TikTok", "https://www.tiktok.com/", "#111111"}, {"Instagram", "https://www.instagram.com/", "#E1306C"},
+            {"X", "https://x.com/", "#222222"}, {"Likee", "https://likee.video/", "#FF3C6E"},
+            {"Dailymotion", "https://www.dailymotion.com/", "#0D0D0D"}, {"Vimeo", "https://vimeo.com/", "#1AB7EA"},
+            {"Pinterest", "https://www.pinterest.com/", "#E60023"}, {"Reddit", "https://www.reddit.com/", "#FF4500"},
+            {"SoundCloud", "https://soundcloud.com/", "#FF5500"}, {"LinkedIn", "https://www.linkedin.com/", "#0A66C2"},
+            {"Tumblr", "https://www.tumblr.com/", "#36465D"}, {"Telegram", "https://t.me/s/", "#229ED9"},
+            {"Twitch", "https://m.twitch.tv/", "#9146FF"}, {"Bilibili", "https://www.bilibili.tv/", "#00A1D6"},
+            {"9GAG", "https://9gag.com/", "#222222"}, {"Imgur", "https://imgur.com/", "#1BB76E"},
+            {"VK", "https://vk.com/video", "#0077FF"}, {"Rumble", "https://rumble.com/", "#85C742"},
+            {"Streamable", "https://streamable.com/", "#0F90FA"}, {"Google", "https://www.google.com/", "#4285F4"}};
 
     public static String host(String url) {
         try {

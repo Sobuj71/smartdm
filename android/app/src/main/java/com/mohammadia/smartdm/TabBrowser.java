@@ -77,6 +77,7 @@ public class TabBrowser {
         s.setDomStorageEnabled(true);
         s.setMediaPlaybackRequiresUserGesture(true);
         s.setSupportMultipleWindows(false);
+        s.setJavaScriptCanOpenWindowsAutomatically(!PrefsX.adblock());   // হঠাৎ খুলে যাওয়া বিজ্ঞাপনের জানালা বন্ধ
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setBuiltInZoomControls(true);
@@ -92,6 +93,8 @@ public class TabBrowser {
         web.setWebViewClient(new WebViewClient() {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString();
+                if (u.startsWith("smartdm://search")) { SearchActivity.open(a, r.getUrl().getQueryParameter("q")); return true; }   // ভেতরের খোঁজ
+                if (AdBlock.blockNav(u, r.hasGesture())) return true;   // বিজ্ঞাপনের পাতায় চলে যাওয়া আটকানো
                 if (u.startsWith("http://") || u.startsWith("https://")) return false;
                 try { a.startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (Exception ignored) { }
                 return true;
@@ -104,6 +107,8 @@ public class TabBrowser {
             @Override public void onPageFinished(WebView v, String url) { updateGrab(); }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString();
+                WebResourceResponse ad = AdBlock.check(u);   // বিজ্ঞাপন আটকানো (AdBlock.java)
+                if (ad != null) return ad;
                 String low = u.toLowerCase(Locale.ROOT);
                 int q = low.indexOf('?');
                 String path = q > 0 ? low.substring(0, q) : low;
@@ -150,9 +155,7 @@ public class TabBrowser {
         String bg = String.format("#%06X", Pal.bg & 0xFFFFFF), card = String.format("#%06X", Pal.card & 0xFFFFFF),
                 tx = String.format("#%06X", Pal.text & 0xFFFFFF), sub = String.format("#%06X", Pal.sub & 0xFFFFFF),
                 st = String.format("#%06X", Pal.stroke & 0xFFFFFF), ac = String.format("#%06X", Pal.accent & 0xFFFFFF);
-        String[][] sites = {{"Facebook", "https://m.facebook.com/watch/", "#1877F2"}, {"Instagram", "https://www.instagram.com/", "#E1306C"},
-                {"TikTok", "https://www.tiktok.com/", "#111111"}, {"YouTube", "https://m.youtube.com/", "#FF0000"},
-                {"Google", "https://www.google.com/", "#4285F4"}, {"X", "https://x.com/", "#222222"}};
+        String[][] sites = Sites.TILES;
         StringBuilder b = new StringBuilder();
         b.append("<html><head><meta name=viewport content='width=device-width,initial-scale=1'><style>body{margin:0;background:").append(bg)
                 .append(";color:").append(tx).append(";font-family:sans-serif;padding:22px 18px}h2{margin:6px 0 4px;font-size:20px}p{color:").append(sub)
@@ -160,7 +163,11 @@ public class TabBrowser {
                 .append(tx).append(";background:").append(card).append(";border:1px solid ").append(st)
                 .append(";border-radius:16px;padding:16px 6px;text-align:center;font-size:13px}i{display:block;width:40px;height:40px;border-radius:12px;margin:0 auto 8px;color:#fff;font-style:normal;font-weight:bold;line-height:40px;font-size:18px}.n{margin-top:22px;border-left:3px solid ")
                 .append(ac).append(";padding:6px 12px;color:").append(sub).append(";font-size:13px;line-height:1.6}</style></head><body><h2>")
-                .append(T.s("br_title")).append("</h2><p>").append(T.s("br_sub")).append("</p><div class=g>");
+                .append(T.s("br_title")).append("</h2><p>").append(T.s("br_sub")).append("</p>")
+                .append("<form action='smartdm://search' method=get style='display:flex;gap:8px;margin:0 0 18px'><input name=q placeholder='").append(T.s("sr_hint"))
+                .append("' style='flex:1;font-size:15px;padding:12px 14px;border-radius:14px;border:1px solid ").append(st).append(";background:").append(card).append(";color:").append(tx)
+                .append("'><button style='border:0;border-radius:14px;padding:0 16px;font-size:15px;font-weight:bold;color:#fff;background:").append(ac).append("'>").append(T.s("sr_go")).append("</button></form>")
+                .append("<div class=g>");
         for (String[] s : sites) b.append("<a href='").append(s[1]).append("'><i style='background:").append(s[2]).append("'>").append(s[0].charAt(0)).append("</i>").append(s[0]).append("</a>");
         b.append("</div><div class=n>").append(T.s("br_note")).append("</div></body></html>");
         home = "about:smartdm";
