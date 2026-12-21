@@ -1,0 +1,55 @@
+shot 01-downloads-empty-dark
+music search: 12-21 19:05:25.598  3434  4732 I SmartDM : MUSIC search ytmusic n=30 q=top hits 2026
+shot 21-music-home-dark
+shot 21b-music-results-dark
+youtube stream failed here (expected on GitHub servers): 12-21 19:06:26.958  3434  3434 W SmartDM : PLAYER failed: চালানো গেল না
+shot 22a-nowplaying-youtube-dark
+shot 22b-youtube-sign-in-page
+shot 22c-youtube-in-browser
+MUSIC STREAM OK: 12-21 19:07:14.604  3434  6500 I SmartDM : MUSIC resolved video=false alt=true id= ext=mp4 host=archive.org
+shot 22-nowplaying-dark
+media session state after leaving the app: 3 (3 = playing)
+BACKGROUND PLAY OK
+shot 23-notification-player
+shot 23b-mini-player-dark
+spotify: 12-21 19:07:44.411  3434  6671 I SmartDM : MUSIC spotify playlist tracks=50
+shot 24-spotify-import-dark
+shot 25-browser-home-logos-dark
+shot 25b-browser-home-more-dark
+shot 26-browser-bar-bottom-dark
+shot 27-history-played-dark
+shot 28-music-light
+shot 29-nowplaying-light
+shot 30a-site-splash-dark
+shot 30-site-app-mode-dark
+shot 31-bars-hidden-dark
+shot 31b-bars-back-dark
+shot 32-full-screen-dark
+video play: 12-21 19:09:23.133  3434  3434 I SmartDM : PLAYER playing id= video=true
+shot 33-player-video-dark
+PLAYER PIP OK
+shot 34-pip-player-home
+BROWSER PIP OK
+shot 35-pip-browser
+---- SmartDM log (music) ----
+12-21 19:05:25.598  3434  4732 I SmartDM : MUSIC search ytmusic n=30 q=top hits 2026
+12-21 19:05:45.998  3434  5024 W SmartDM : PLAYER resolve failed alt=false: WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing
+12-21 19:05:52.619  3434  5267 I SmartDM : MUSIC resolved video=false alt=true id=jNQXAC9IVRw ext=mp4 host=rr8---sn-ojq4f5-51.googlevideo.com
+12-21 19:06:26.958  3434  3434 W SmartDM : PLAYER error what=1 extra=-2147483648 alt=true
+12-21 19:06:26.958  3434  3434 W SmartDM : PLAYER failed: চালানো গেল না
+12-21 19:07:06.492  3434  6371 I SmartDM : MUSIC resolved video=false alt=false id= ext=ogv host=archive.org
+12-21 19:07:08.946  3434  3434 W SmartDM : PLAYER error what=1 extra=-2147483648 alt=false
+12-21 19:07:14.604  3434  6500 I SmartDM : MUSIC resolved video=false alt=true id= ext=mp4 host=archive.org
+12-21 19:07:18.467  3434  3434 I SmartDM : PLAYER playing id= video=false
+12-21 19:07:44.411  3434  6671 I SmartDM : MUSIC spotify playlist tracks=50
+12-21 19:08:13.867  3434  6797 I SmartDM : MUSIC search ytmusic n=30 q=top hits 2026
+12-21 19:08:27.540  3434  6847 I SmartDM : MUSIC search ytmusic n=30 q=top hits 2026
+12-21 19:09:09.865  3434  7053 I SmartDM : MUSIC resolved video=true alt=false id= ext=ogv host=archive.org
+12-21 19:09:13.791  3434  3434 W SmartDM : PLAYER error what=1 extra=-2147483648 alt=false
+12-21 19:09:18.255  3434  7116 I SmartDM : MUSIC resolved video=true alt=true id= ext=mp4 host=archive.org
+12-21 19:09:23.133  3434  3434 I SmartDM : PLAYER playing id= video=true
+12-21 19:09:32.644  3434  3434 I SmartDM : PIP player true
+12-21 19:09:49.825  3434  3434 I SmartDM : PIP player false
+12-21 19:09:50.650  3434  3434 I SmartDM : PIP true
+12-21 19:09:56.744  3434  3434 I SmartDM : PIP false
+result FAIL=0
