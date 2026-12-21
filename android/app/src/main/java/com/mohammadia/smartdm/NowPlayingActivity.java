@@ -41,6 +41,11 @@ public class NowPlayingActivity extends Activity {
     int shownQueue = -1, shownIndex = -2;
     boolean dragging;
     int baseColor;
+    LinearLayout col;
+    ScrollView sv;
+    LinearLayout.LayoutParams mediaLp;
+    long selfStart;
+    boolean pipPlaying;
 
     static void open(Context c) {
         Intent i = new Intent(c, NowPlayingActivity.class);
@@ -56,9 +61,9 @@ public class NowPlayingActivity extends Activity {
         baseColor = Pal.dark ? 0xFF1E293B : 0xFFE2E8F0;
         root = new FrameLayout(this);
         paintBg(baseColor);
-        ScrollView sv = new ScrollView(this);
+        sv = new ScrollView(this);
         sv.setFillViewport(true);
-        LinearLayout col = Ui.col(this);
+        col = Ui.col(this);
         col.setPadding(Ui.dp(20), Ui.dp(10), Ui.dp(20), Ui.dp(28));
         sv.addView(col);
         root.addView(sv, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
@@ -90,7 +95,8 @@ public class NowPlayingActivity extends Activity {
         spin.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
         media.addView(spin, new FrameLayout.LayoutParams(Ui.dp(48), Ui.dp(48), Gravity.CENTER));
         int side = getResources().getDisplayMetrics().widthPixels - Ui.dp(40);
-        col.addView(media, Ui.margins(Ui.lp(Ui.MATCH, Math.min(side, Ui.dp(360))), 0, 14, 0, 22));
+        mediaLp = Ui.margins(Ui.lp(Ui.MATCH, Math.min(side, Ui.dp(360))), 0, 14, 0, 22);
+        col.addView(media, mediaLp);
 
         // নাম আর শিল্পী
         LinearLayout nr = Ui.row(this);
@@ -245,6 +251,12 @@ public class NowPlayingActivity extends Activity {
         }
         boolean video = PlayerService.videoMode && !t.isLocal();
         surf.setVisibility(video ? View.VISIBLE : View.GONE);
+        if (video) fitSurface();
+        if (Pip.inPip(this) && pipPlaying != PlayerService.playing()) {   // ছোট জানালার চালান/থামান বোতাম ঠিক রাখা
+            pipPlaying = PlayerService.playing();
+            int[] vs = PlayerService.videoSize();
+            try { setPictureInPictureParams(Pip.params(this, vs[0], vs[1], true)); } catch (Exception ignored) { }
+        }
         art.setVisibility(video ? View.INVISIBLE : View.VISIBLE);
         spin.setVisibility(PlayerService.loading ? View.VISIBLE : View.GONE);
         boolean pl = PlayerService.playing();
@@ -323,6 +335,52 @@ public class NowPlayingActivity extends Activity {
             PlayerService.sleep(v[w]);
             Ui.toast(this, v[w] == 0 ? T.s("mu_sleep_off") : n[w]);
         }).show();
+    }
+
+    /** ভিডিওর আসল মাপ অনুযায়ী পর্দা বসানো (টেনে লম্বা না হয়) */
+    void fitSurface() {
+        int[] vs = PlayerService.videoSize();
+        int W = media.getWidth(), H = media.getHeight();
+        if (vs[0] <= 0 || vs[1] <= 0 || W <= 0 || H <= 0) return;
+        float sc = Math.min((float) W / vs[0], (float) H / vs[1]);
+        int w = Math.round(vs[0] * sc), hh = Math.round(vs[1] * sc);
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) surf.getLayoutParams();
+        if (lp.width == w && lp.height == hh) return;
+        lp.width = w;
+        lp.height = hh;
+        lp.gravity = Gravity.CENTER;
+        surf.setLayoutParams(lp);
+        media.setBackgroundColor(Color.BLACK);
+    }
+
+    // ---------------- ভাসমান ছোট ভিডিও ----------------
+
+    @Override public void startActivity(Intent i, Bundle o) { selfStart = android.os.SystemClock.uptimeMillis(); super.startActivity(i, o); }
+
+    @Override protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (android.os.SystemClock.uptimeMillis() - selfStart < 1500) return;
+        Music.Track t = PlayerService.current();
+        if (t == null || t.isLocal() || !PlayerService.videoMode || !PlayerService.playing()) return;   // শুধু গান হলে নোটিফিকেশনেই চলবে
+        int[] vs = PlayerService.videoSize();
+        pipPlaying = true;
+        Pip.enter(this, vs[0], vs[1], true);
+    }
+
+    @Override public void onPictureInPictureModeChanged(boolean on, android.content.res.Configuration c) {
+        super.onPictureInPictureModeChanged(on, c);
+        for (int i = 0; i < col.getChildCount(); i++) { View v = col.getChildAt(i); if (v != media) v.setVisibility(on ? View.GONE : View.VISIBLE); }
+        if (on) {
+            col.setPadding(0, 0, 0, 0);
+            LinearLayout.LayoutParams lp = Ui.lp(Ui.MATCH, Ui.MATCH);
+            media.setLayoutParams(lp);
+            art.setVisibility(View.GONE);
+        } else {
+            col.setPadding(Ui.dp(20), Ui.dp(10), Ui.dp(20), Ui.dp(28));
+            media.setLayoutParams(mediaLp);
+            errText.setVisibility(View.GONE);
+        }
+        android.util.Log.i("SmartDM", "PIP player " + on);
     }
 
     static String t(int ms) { int s = Math.max(0, ms / 1000); return s >= 3600 ? String.format(Locale.US, "%d:%02d:%02d", s / 3600, (s / 60) % 60, s % 60) : String.format(Locale.US, "%d:%02d", s / 60, s % 60); }

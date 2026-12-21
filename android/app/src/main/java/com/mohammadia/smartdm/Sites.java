@@ -51,6 +51,25 @@ public final class Sites {
                     {"9GAG", "https://9gag.com/", "#222222"}, {"Imgur", "https://imgur.com/", "#1BB76E"},
                     {"VK", "https://vk.com/video", "#0077FF"}, {"Google", "https://www.google.com/", "#4285F4"}}}};
 
+    static String base(String host) {
+        if (host == null) return "";
+        if (host.startsWith("www.")) host = host.substring(4);
+        else if (host.startsWith("m.")) host = host.substring(2);
+        return host;
+    }
+
+    /** শুরুর পাতার কোন সাইটের ঠিকানা এটা (নাম, ঠিকানা, রং), না হলে null */
+    static String[] tileFor(String url) {
+        if (url == null || !url.startsWith("http")) return null;
+        String h = base(host(url));
+        if (h.isEmpty()) return null;
+        for (Object[] g : GROUPS) for (String[] t : (String[][]) g[1]) {
+            String b = base(host(t[1]));
+            if (h.equals(b) || h.endsWith("." + b)) return t;
+        }
+        return null;
+    }
+
     public static String host(String url) {
         try {
             String h = Uri.parse(url).getHost();

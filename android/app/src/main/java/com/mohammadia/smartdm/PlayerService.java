@@ -125,6 +125,7 @@ public class PlayerService extends Service {
     static boolean playing() { try { return mp != null && prepared && mp.isPlaying(); } catch (Exception e) { return false; } }
     static void seekBy(int ms) { try { if (mp != null && prepared) mp.seekTo(Math.max(0, mp.getCurrentPosition() + ms)); } catch (Exception ignored) { } }
     static void seekTo(int ms) { try { if (mp != null && prepared) mp.seekTo(ms); } catch (Exception ignored) { } if (self != null) self.updateSession(); }
+    static int[] videoSize() { try { return mp != null && prepared ? new int[]{mp.getVideoWidth(), mp.getVideoHeight()} : new int[]{0, 0}; } catch (Exception e) { return new int[]{0, 0}; } }
     static int duration() { try { return mp != null && prepared ? mp.getDuration() : 0; } catch (Exception e) { return 0; } }
     static int position() { try { return mp != null && prepared ? mp.getCurrentPosition() : 0; } catch (Exception e) { return 0; } }
 

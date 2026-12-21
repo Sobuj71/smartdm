@@ -93,6 +93,9 @@ public class TabSettings {
         LinearLayout bm = section(T.s("s_brmu"));
         bm.addView(sw(T.s("s_bar_bottom"), T.s("s_bar_bottom_hint"), PrefsX.barBottom(), v -> { PrefsX.barBottom(v); a.tBr = null; }));
         bm.addView(sw(T.s("s_bar_compact"), T.s("s_bar_compact_hint"), PrefsX.barCompact(), v -> { PrefsX.barCompact(v); a.tBr = null; }));
+        bm.addView(sw(T.s("s_autohide"), T.s("s_autohide_hint"), PrefsX.autoHide(), PrefsX::autoHide));
+        bm.addView(sw(T.s("s_appmode"), T.s("s_appmode_hint"), PrefsX.appMode(), v -> { PrefsX.appMode(v); a.tBr = null; }));
+        bm.addView(sw(T.s("s_pip"), T.s("s_pip_hint"), PrefsX.pip(), PrefsX::pip));
         bm.addView(sw(T.s("s_yt_premium"), T.s("s_yt_premium_hint"), PrefsX.ytPremium(), PrefsX::ytPremium));
         bm.addView(sw(T.s("s_data_saver"), T.s("s_data_saver_hint"), PrefsX.dataSaver(), PrefsX::dataSaver));
         bm.addView(sw(T.s("s_history"), T.s("s_history_hint"), PrefsX.keepHistory(), PrefsX::keepHistory));

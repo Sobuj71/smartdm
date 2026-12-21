@@ -3,6 +3,13 @@ package com.mohammadia.smartdm;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.pm.ActivityInfo;
+import android.graphics.Color;
+import android.os.Build;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.webkit.JavascriptInterface;
+import android.widget.ImageView;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.view.Gravity;
@@ -46,6 +53,26 @@ public class TabBrowser {
     final LinkedHashSet<String> media = new LinkedHashSet<>();
     String home, mobileUa;
 
+    // অ্যাপের মতো চেহারা, বার লুকানো, পুরো পর্দা, ভাসমান ভিডিও
+    LinearLayout head, appBar;
+    FrameLayout splash, fullBox;
+    View custom;
+    WebChromeClient.CustomViewCallback customCb;
+    String[] tile;              // এখন খোলা সাইটটা শুরুর পাতার কোনটা
+    int appColor;
+    boolean forceAddr, barsHidden, fullScreen, inPip;
+    int scrollAcc;
+    volatile boolean playing;   // পাতায় ভিডিও চলছে কিনা (পাতার স্ক্রিপ্ট জানায়)
+    volatile int vw = 16, vh = 9;
+
+    /** পাতার স্ক্রিপ্ট শুধু ভিডিও চলছে কিনা আর তার মাপ জানাতে পারে, আর কিছু না */
+    final class Bridge {
+        @JavascriptInterface public void state(boolean p, int w, int h) {
+            playing = p;
+            if (w > 0 && h > 0) { vw = w; vh = h; }
+        }
+    }
+
     @SuppressLint("SetJavaScriptEnabled")
     public TabBrowser(Activity a) {
         this.a = a;
@@ -69,14 +96,18 @@ public class TabBrowser {
         s.setDisplayZoomControls(false);
         mobileUa = s.getUserAgentString();
         if (PrefsX.desktop()) s.setUserAgentString(DESKTOP_UA);
+        web.addJavascriptInterface(new Bridge(), "SmartDMBridge");
         CookieManager.getInstance().setAcceptCookie(true);
         web.setBackgroundColor(Pal.bg);
         web.setWebChromeClient(new WebChromeClient() {
             @Override public void onProgressChanged(WebView v, int p) {
                 prog.setProgress(p);
                 prog.setVisibility(p >= 100 ? View.INVISIBLE : View.VISIBLE);
-                if (p > 30) ytScript();
+                if (p > 30) { ytScript(); pageScript(); }
+                if (p >= 80) hideSplash();
             }
+            @Override public void onShowCustomView(View v, CustomViewCallback cb) { showCustom(v, cb); }
+            @Override public void onHideCustomView() { exitCustom(false); }
             @Override public void onReceivedTitle(WebView v, String title) { History.title(v.getUrl(), title); }
         });
         web.setWebViewClient(new WebViewClient() {
@@ -85,22 +116,29 @@ public class TabBrowser {
                 if (u.startsWith("smartdm://search")) { SearchActivity.open(a, r.getUrl().getQueryParameter("q")); return true; }   // ভেতরের খোঁজ
                 if (u.startsWith("smartdm://music")) { if (a instanceof MainActivity) ((MainActivity) a).select(4); return true; }
                 if (AdBlock.blockNav(u, r.hasGesture())) return true;   // বিজ্ঞাপনের পাতায় চলে যাওয়া আটকানো
-                if (u.startsWith("http://") || u.startsWith("https://")) return false;
+                if (u.startsWith("http://") || u.startsWith("https://")) {
+                    String cur = v.getUrl();
+                    if (cur != null && cur.startsWith("https://smartdm.local")) { forceAddr = false; showSplash(Sites.tileFor(u)); }   // শুরুর পাতা থেকে সাইট খুললে অ্যাপের মতো শুরু
+                    return false;
+                }
                 try { a.startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (Exception ignored) { }
                 return true;
             }
             @Override public void onPageStarted(WebView v, String url, Bitmap f) {
                 media.clear();
                 if (url != null && !url.startsWith("data:") && !url.startsWith("about:") && !url.startsWith("https://smartdm.local")) addr.setText(url);
+                playing = false;
+                updateHead(url);
                 updateGrab();
             }
-            @Override public void onPageFinished(WebView v, String url) { updateGrab(); ytScript(); }
+            @Override public void onPageFinished(WebView v, String url) { updateGrab(); ytScript(); pageScript(); themeColor(); hideSplash(); }
             @Override public void doUpdateVisitedHistory(WebView v, String url, boolean reload) {
                 // YouTube-এর মতো সাইট পাতা না বদলে ঠিকানা বদলায়, তাই এখানে হিস্টরি আর বোতাম ঠিক করা
                 if (url != null && !url.startsWith("https://smartdm.local") && !url.startsWith("about:") && !url.startsWith("data:")) {
                     if (!addr.hasFocus()) addr.setText(url);
                     History.add(History.WEB, v.getTitle(), url, null, null);
                 }
+                updateHead(url);
                 updateGrab();
                 ytScript();
             }
@@ -130,6 +168,10 @@ public class TabBrowser {
             a.startActivity(i);
         });
         page.addView(web, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+        web.setOnScrollChangeListener((v, x, y, ox, oy) -> onScroll(y - oy, y));
+        splash = new FrameLayout(a);
+        splash.setVisibility(View.GONE);
+        page.addView(splash, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
 
         // ভাসমান বোতাম: নামান, আর YouTube-এ "পেছনে চালান"
         fabs = Ui.row(a);
@@ -206,13 +248,17 @@ public class TabBrowser {
         view.removeAllViews();
         LinearLayout.LayoutParams pp = Ui.lp(Ui.MATCH, 0);
         pp.weight = 1;
+        if (head == null) head = Ui.col(a);
+        if (head.getParent() != null) ((android.view.ViewGroup) head.getParent()).removeView(head);
+        head.removeAllViews();
+        head.addView(showingApp() ? appBar : bar);
+        head.setVisibility(barsHidden ? View.GONE : View.VISIBLE);
         if (PrefsX.barBottom()) {
             view.addView(prog, Ui.lp(Ui.MATCH, Ui.dp(3)));
             view.addView(page, pp);
-            view.addView(Ui.hline(a));
-            view.addView(bar);
+            view.addView(head);
         } else {
-            view.addView(bar);
+            view.addView(head);
             view.addView(prog, Ui.lp(Ui.MATCH, Ui.dp(3)));
             view.addView(page, pp);
         }
@@ -220,6 +266,7 @@ public class TabBrowser {
 
     void rebuildBar() {
         String cur = addr == null ? "" : addr.getText().toString();
+        if (bar.getParent() != null) ((android.view.ViewGroup) bar.getParent()).removeView(bar);
         bar = buildBar();
         addr.setText(cur);
         layout();
@@ -240,6 +287,9 @@ public class TabBrowser {
         pm.getMenu().add(0, 8, 7, T.s(compact ? "br_m_bar_full" : "br_m_bar_compact"));
         pm.getMenu().add(0, 9, 8, T.s(PrefsX.desktop() ? "br_m_mobile" : "br_m_desktop"));
         pm.getMenu().add(0, 10, 9, T.s("br_m_share"));
+        pm.getMenu().add(0, 11, 10, T.s(fullScreen ? "br_m_full_exit" : "br_m_full"));
+        if (showingApp()) pm.getMenu().add(0, 12, 11, T.s("br_m_address"));
+        if (Pip.supported(a)) pm.getMenu().add(0, 13, 12, T.s("br_m_pip"));
         pm.setOnMenuItemClickListener(mi -> {
             switch (mi.getItemId()) {
                 case 1: if (web.canGoBack()) web.goBack(); break;
@@ -252,6 +302,9 @@ public class TabBrowser {
                 case 8: PrefsX.barCompact(!PrefsX.barCompact()); rebuildBar(); break;
                 case 9: desktop(!PrefsX.desktop()); break;
                 case 10: share(); break;
+                case 11: full(!fullScreen); break;
+                case 12: forceAddr = true; layout(); addr.requestFocus(); break;
+                case 13: if (playing) enterPip(); else Ui.toast(a, T.s("pip_no_video")); break;
             }
             return true;
         });
@@ -387,7 +440,247 @@ public class TabBrowser {
         a.startActivity(i);
     }
 
+    // ---------------- অ্যাপের মতো চেহারা ----------------
+
+    boolean showingApp() { return PrefsX.appMode() && tile != null && !forceAddr; }
+
+    /** ঠিকানা বদলালে: শুরুর পাতার সাইট হলে সাইটের লোগো-নাম-রঙের বার, নইলে সাধারণ ঠিকানার বার */
+    void updateHead(String url) {
+        if (url == null || url.startsWith("about:") || url.startsWith("data:")) return;
+        String[] t = url.startsWith("https://smartdm.local") ? null : Sites.tileFor(url);
+        boolean same = t == tile;
+        if (t == null) forceAddr = false;
+        tile = t;
+        if (!same && t != null) appColor = parse(t[2], Pal.card);
+        if (!same) { if (t != null) appBar = buildAppBar(); layout(); paintStatus(); }
+        if (url.startsWith("https://smartdm.local") && barsHidden) bars(true);
+    }
+
+    LinearLayout buildAppBar() {
+        boolean light = luminance(appColor) > 0.6;
+        int fg = light ? 0xFF111111 : 0xFFFFFFFF;
+        LinearLayout b = Ui.row(a);
+        b.setBackgroundColor(appColor);
+        b.setPadding(Ui.dp(4), Ui.dp(8), Ui.dp(4), Ui.dp(8));
+        b.addView(Ui.iconBtn(a, Icon.BACK, fg, 40, v -> { if (web.canGoBack() && !isFirstPage()) web.goBack(); else loadHome(); }));
+        ImageView logo = Img.round(a, 9);
+        logo.setBackground(Ui.round(0xFFFFFFFF, 9));
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        logo.setPadding(Ui.dp(3), Ui.dp(3), Ui.dp(3), Ui.dp(3));
+        Img.load(logo, Logos.url(Sites.host(tile[1])));
+        b.addView(logo, Ui.margins(Ui.lp(Ui.dp(30), Ui.dp(30)), 2, 0, 10, 0));
+        TextView name = Ui.one(a, tile[0], 17, fg, true);
+        b.addView(name, Ui.lpw(1));
+        name.setOnClickListener(v -> { forceAddr = true; layout(); addr.requestFocus(); });
+        b.addView(Ui.iconBtn(a, Icon.REFRESH, fg, 40, v -> web.reload()));
+        FrameLayout more = Ui.iconBtn(a, Icon.MORE, fg, 40, null);
+        more.setOnClickListener(this::menu);
+        b.addView(more);
+        return b;
+    }
+
+    boolean isFirstPage() { return web.copyBackForwardList().getCurrentIndex() <= 1; }
+
+    /** সাইটের নিজের রং (theme-color) পেলে বার আর স্ট্যাটাস বারে বসানো */
+    void themeColor() {
+        if (tile == null) return;
+        final String[] want = tile;
+        web.evaluateJavascript("(function(){var m=document.querySelector('meta[name=theme-color]');return m?m.content:''})()", v -> {
+            if (want != tile || v == null) return;
+            String c = v.replace("\"", "").trim();
+            int col = parse(c, 0);
+            if (col == 0 || col == appColor) return;
+            appColor = col;
+            appBar = buildAppBar();
+            layout();
+            paintStatus();
+        });
+    }
+
+    void paintStatus() {
+        if (!(a instanceof MainActivity) || ((MainActivity) a).tab != 1) return;
+        if (showingApp() && !PrefsX.barBottom()) {
+            a.getWindow().setStatusBarColor(appColor);
+            lightStatus(luminance(appColor) > 0.6);
+        } else Pal.window(a);
+    }
+
+    @SuppressWarnings("deprecation")
+    void lightStatus(boolean light) {
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = a.getWindow().getInsetsController();
+            if (c != null) c.setSystemBarsAppearance(light ? WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS : 0, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS);
+        } else if (Build.VERSION.SDK_INT >= 23) {
+            View d = a.getWindow().getDecorView();
+            int f = d.getSystemUiVisibility();
+            d.setSystemUiVisibility(light ? f | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR : f & ~View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        }
+    }
+
+    /** ব্রাউজার ট্যাবে ফিরলে রং আবার বসানো */
+    void onShown() { paintStatus(); if (barsHidden && a instanceof MainActivity) ((MainActivity) a).chrome(false); }
+
+    static int parse(String c, int fallback) {
+        try {
+            if (c == null || c.isEmpty()) return fallback;
+            if (c.startsWith("#") && c.length() == 4) c = "#" + c.charAt(1) + c.charAt(1) + c.charAt(2) + c.charAt(2) + c.charAt(3) + c.charAt(3);
+            if (c.startsWith("#")) return 0xFF000000 | Color.parseColor(c);
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("rgba?\\((\\d+)\\D+(\\d+)\\D+(\\d+)").matcher(c);
+            if (m.find()) return Color.rgb(Integer.parseInt(m.group(1)), Integer.parseInt(m.group(2)), Integer.parseInt(m.group(3)));
+        } catch (Exception ignored) { }
+        return fallback;
+    }
+
+    static double luminance(int c) { return (0.299 * Color.red(c) + 0.587 * Color.green(c) + 0.114 * Color.blue(c)) / 255.0; }
+
+    /** শুরুর পাতা থেকে সাইট খুললে অ্যাপের মতো শুরুর পর্দা: সাইটের রং, বড় লোগো আর নাম */
+    void showSplash(String[] t) {
+        if (t == null || !PrefsX.appMode()) return;
+        splash.removeAllViews();
+        int col = parse(t[2], Pal.card);
+        splash.setBackgroundColor(col);
+        LinearLayout c = Ui.col(a);
+        c.setGravity(android.view.Gravity.CENTER);
+        ImageView logo = Img.round(a, 26);
+        logo.setBackground(Ui.round(0xFFFFFFFF, 26));
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        logo.setPadding(Ui.dp(16), Ui.dp(16), Ui.dp(16), Ui.dp(16));
+        logo.setElevation(Ui.dp(8));
+        Img.load(logo, Logos.url(Sites.host(t[1])));
+        c.addView(logo, Ui.lp(Ui.dp(104), Ui.dp(104)));
+        TextView n = Ui.one(a, t[0], 22, luminance(col) > 0.6 ? 0xFF111111 : 0xFFFFFFFF, true);
+        c.addView(n, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 18, 0, 0));
+        splash.addView(c, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+        splash.setAlpha(1f);
+        splash.setVisibility(View.VISIBLE);
+        splash.postDelayed(this::hideSplash, 3500);   // সাইট ধীরে এলেও বেশিক্ষণ আটকে থাকবে না
+    }
+
+    void hideSplash() {
+        if (splash.getVisibility() != View.VISIBLE) return;
+        splash.animate().alpha(0f).setDuration(220).withEndAction(() -> { splash.setVisibility(View.GONE); splash.setAlpha(1f); }).start();
+    }
+
+    // ---------------- স্ক্রলে বার লুকানো, পুরো পর্দা ----------------
+
+    void onScroll(int dy, int y) {
+        if (!PrefsX.autoHide() || custom != null || fullScreen || inPip) return;
+        String u = web.getUrl();
+        if (u == null || u.startsWith("https://smartdm.local")) return;
+        if ((dy > 0) != (scrollAcc > 0)) scrollAcc = 0;
+        scrollAcc += dy;
+        if (!barsHidden && scrollAcc > Ui.dp(56) && y > Ui.dp(80)) bars(false);
+        else if (barsHidden && (scrollAcc < -Ui.dp(28) || y < Ui.dp(10))) bars(true);
+    }
+
+    /** উপরের (বা নিচের) ঠিকানার বার আর অ্যাপের নিচের সারি দেখানো/লুকানো */
+    void bars(boolean show) {
+        barsHidden = !show;
+        scrollAcc = 0;
+        if (show) {
+            head.setVisibility(View.VISIBLE);
+            head.setAlpha(0f);
+            head.animate().alpha(1f).setDuration(150).start();
+        } else head.setVisibility(View.GONE);
+        if (a instanceof MainActivity) ((MainActivity) a).chrome(show);
+    }
+
+    /** পুরো পর্দা: ফোনের ওপরের-নিচের বারও লুকায়; কিনারা থেকে টানলে সাময়িক দেখা যায়, পেছনে চাপলে বন্ধ */
+    void full(boolean on) {
+        fullScreen = on;
+        immersive(a, on);
+        bars(!on);
+        if (on) Ui.toast(a, T.s("br_full_hint"));
+    }
+
+    @SuppressWarnings("deprecation")
+    static void immersive(Activity a, boolean on) {
+        View d = a.getWindow().getDecorView();
+        if (Build.VERSION.SDK_INT >= 30) {
+            WindowInsetsController c = a.getWindow().getInsetsController();
+            if (c == null) return;
+            if (on) {
+                c.hide(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+                c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            } else c.show(WindowInsets.Type.statusBars() | WindowInsets.Type.navigationBars());
+        } else {
+            int f = View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+            d.setSystemUiVisibility(on ? d.getSystemUiVisibility() | f : d.getSystemUiVisibility() & ~f);
+        }
+    }
+
+    // ---------------- ভিডিও পুরো পর্দায় (পাতার ⛶ বোতাম) ----------------
+
+    void showCustom(View v, WebChromeClient.CustomViewCallback cb) {
+        if (custom != null) { cb.onCustomViewHidden(); return; }
+        custom = v;
+        customCb = cb;
+        FrameLayout decor = (FrameLayout) a.getWindow().getDecorView();
+        fullBox = new FrameLayout(a);
+        fullBox.setBackgroundColor(Color.BLACK);
+        fullBox.addView(v, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+        decor.addView(fullBox, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+        immersive(a, true);
+        if (vw > vh) a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE);
+        android.util.Log.i("SmartDM", "BROWSER fullscreen video");
+    }
+
+    void exitCustom(boolean tell) {
+        if (custom == null) return;
+        View v = custom;
+        WebChromeClient.CustomViewCallback cb = customCb;
+        custom = null;
+        customCb = null;
+        try { ((FrameLayout) a.getWindow().getDecorView()).removeView(fullBox); } catch (Exception ignored) { }
+        fullBox = null;
+        if (!fullScreen) immersive(a, false);
+        a.setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+        if (tell && cb != null) { try { cb.onCustomViewHidden(); } catch (Exception ignored) { } }
+    }
+
+    // ---------------- ভাসমান ছোট ভিডিও ----------------
+
+    /** পাতায় কোনো ভিডিও চলছে কিনা জানার ছোট স্ক্রিপ্ট (শুধু চলা/থামা আর মাপ জানায়) */
+    static final String VID_JS = "(function(){if(window.__sdmv)return;window.__sdmv=1;function r(){try{var a=document.querySelectorAll('video'),v=null;"
+            + "for(var i=0;i<a.length;i++){if(!a[i].paused&&!a[i].ended&&a[i].readyState>2){v=a[i];break;}}"
+            + "SmartDMBridge.state(!!v,v?v.videoWidth:0,v?v.videoHeight:0);}catch(e){}}"
+            + "['play','playing','pause','ended','loadedmetadata'].forEach(function(n){document.addEventListener(n,r,true)});setInterval(r,2000);r();})();";
+
+    void pageScript() {
+        String u = web.getUrl();
+        if (u == null || !u.startsWith("http") || u.startsWith("https://smartdm.local")) return;
+        try { web.evaluateJavascript(VID_JS, null); } catch (Exception ignored) { }
+    }
+
+    boolean wantsPip() { return playing && Pip.supported(a); }
+
+    /** চলমান ভিডিওটাকে পাতার ওপর পুরোটা জুড়ে দিয়ে ছোট জানালায় নেওয়া */
+    void enterPip() {
+        if (custom == null) web.evaluateJavascript(PIP_FILL, null);
+        if (!Pip.enter(a, vw, vh, false) && custom == null) web.evaluateJavascript(PIP_UNFILL, null);
+    }
+
+    static final String PIP_FILL = "(function(){var a=document.querySelectorAll('video'),v=null;for(var i=0;i<a.length;i++){if(!a[i].paused){v=a[i];break;}}if(!v)v=a[0];if(!v)return;"
+            + "window.__sdmPip=v;v.__sdmStyle=v.getAttribute('style')||'';try{v.scrollIntoView({block:'center'})}catch(e){}"
+            + "v.setAttribute('style','position:fixed!important;left:0!important;top:0!important;width:100vw!important;height:100vh!important;max-width:none!important;max-height:none!important;z-index:2147483647!important;background:#000!important;object-fit:contain!important;transform:none!important');"
+            + "document.documentElement.style.overflow='hidden';})()";
+    static final String PIP_UNFILL = "(function(){var v=window.__sdmPip;if(!v)return;v.setAttribute('style',v.__sdmStyle||'');window.__sdmPip=null;document.documentElement.style.overflow='';})()";
+
+    /** ছোট জানালায় শুধু ভিডিও, বড় হলে আগের মতো */
+    void onPip(boolean on) {
+        inPip = on;
+        head.setVisibility(on || barsHidden ? View.GONE : View.VISIBLE);
+        fabs.setVisibility(on ? View.GONE : fabs.getVisibility());
+        prog.setVisibility(View.INVISIBLE);
+        if (!on) { if (custom == null) web.evaluateJavascript(PIP_UNFILL, null); updateGrab(); }
+    }
+
+    /** ছোট জানালা বন্ধ করলে ভিডিও থামানো */
+    void stopVideos() { web.evaluateJavascript("document.querySelectorAll('video').forEach(function(v){v.pause()})", null); }
+
     public boolean back() {
+        if (custom != null) { exitCustom(true); return true; }
+        if (fullScreen) { full(false); return true; }
         if (web != null && web.canGoBack()) { web.goBack(); return true; }
         return false;
     }

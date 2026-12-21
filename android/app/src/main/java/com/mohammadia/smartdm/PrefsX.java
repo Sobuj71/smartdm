@@ -66,5 +66,13 @@ final class PrefsX {
     static boolean dataSaver() { return sp().getBoolean("data_saver", false); }   // কম মানের অডিও, কম ডেটা
     static void dataSaver(boolean v) { sp().edit().putBoolean("data_saver", v).apply(); }
 
+    // স্ক্রল করলে বার লুকানো, সাইট অ্যাপের মতো দেখানো, ভাসমান ছোট ভিডিও
+    static boolean autoHide() { return sp().getBoolean("auto_hide", true); }
+    static void autoHide(boolean v) { sp().edit().putBoolean("auto_hide", v).apply(); }
+    static boolean appMode() { return sp().getBoolean("app_mode", true); }
+    static void appMode(boolean v) { sp().edit().putBoolean("app_mode", v).apply(); }
+    static boolean pip() { return sp().getBoolean("pip", true); }
+    static void pip(boolean v) { sp().edit().putBoolean("pip", v).apply(); }
+
     static String hm(int min) { return String.format(java.util.Locale.US, "%02d:%02d", (min / 60) % 24, min % 60); }
 }
