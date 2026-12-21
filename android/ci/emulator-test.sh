@@ -44,9 +44,9 @@ music_tests() {
   # অ্যাপ ছেড়ে হোম স্ক্রিনে গেলেও চলছে কিনা
   adb shell input keyevent 3
   sleep 10
-  ST=$(adb shell dumpsys media_session | grep -m1 -oE "state=PlaybackState \{state=[0-9]+" | grep -oE "[0-9]+$")
+  ST=$(adb shell dumpsys media_session | grep -m1 -oE "state=PlaybackState \{state=[A-Z_]*\(?[0-9]+" | grep -oE "[0-9]+$")
   log "media session state after leaving the app: ${ST:-none} (3 = playing)"
-  [ "$ST" = "3" ] && log "BACKGROUND PLAY OK"
+  if [ "$ST" = "3" ]; then log "BACKGROUND PLAY OK"; else adb shell dumpsys media_session | grep -m3 -E "state=|SmartDM" | tee -a "$REPORT"; fi
   adb shell cmd statusbar expand-notifications; sleep 2
   adb exec-out screencap -p > "$OUT/23-notification-player.png"; log "shot 23-notification-player"
   adb shell cmd statusbar collapse

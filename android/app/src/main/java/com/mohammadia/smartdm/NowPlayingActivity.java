@@ -236,6 +236,7 @@ public class NowPlayingActivity extends Activity {
             title.setText(t.title.isEmpty() ? (PlayerService.loading ? T.s("mu_loading") : Sites.siteName(t.url)) : t.title);
             artist.setText(t.artist);
             refreshHeart();
+            shownQueue = -1;   // নাম পরে এলে পরের গানের তালিকাতেও বসানো
         }
         if (!t.thumb.equals(artKey)) {
             artKey = t.thumb;
