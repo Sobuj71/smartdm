@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "SmartDM Integration",
-  "version": "1.1.6",
+  "version": "1.1.7",
   "description": "ব্রাউজারের ডাউনলোড ও ভিডিও SmartDM অ্যাপে পাঠায়",
   "permissions": [
     "downloads",

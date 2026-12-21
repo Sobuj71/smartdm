@@ -41,6 +41,9 @@ chrome.downloads.onCreated.addListener(async (item) => {
   try {
     const { capture } = await chrome.storage.local.get({ capture: true });
     if (!capture || item.byExtensionId) return;
+    // Chrome চালুর সময় পুরনো (আগে শেষ বা বাতিল হওয়া) ডাউনলোডের জন্যও এই ঘটনা আসে; শুধু এইমাত্র শুরু হওয়াগুলো ধরা
+    if (item.state && item.state !== 'in_progress') return;
+    if (item.startTime && Date.now() - Date.parse(item.startTime) > 30000) return;
     const url = item.finalUrl || item.url;
     if (!/^https?:/i.test(url) || SKIP_EXT.test(new URL(url).pathname) && !item.filename) return;
     if (!(await alive())) return; // অ্যাপ বন্ধ থাকলে Chrome নিজেই ডাউনলোড করবে

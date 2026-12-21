@@ -6,7 +6,7 @@
   "author": "Sobuj",
   "scripts": {
     "start": "electron .",
-    "test": "node test/engine.test.js && node test/update-check.test.js && node test/self-update.test.js && node test/features.test.js",
+    "test": "node test/engine.test.js && node test/update-check.test.js && node test/self-update.test.js && node test/features.test.js && node test/ask-guard.test.js",
     "dist": "electron-builder --win nsis",
     "dist:dir": "electron-builder --win dir"
   },

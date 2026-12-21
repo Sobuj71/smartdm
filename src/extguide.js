@@ -42,7 +42,7 @@
     if (step >= 5) {
       s += `<rect x="${cx}" y="${cy}" width="${cw}" height="62" rx="8" fill="#fff" stroke="#dadce0"/>
         <image href="logo.png" x="${cx + 10}" y="${cy + 10}" width="26" height="26"/>
-        <text x="${cx + 44}" y="${cy + 20}" font-size="9.5" font-weight="600" fill="#202124">SmartDM Integration</text><text x="${cx + 44}" y="${cy + 32}" font-size="8" fill="#5f6368">1.1.6</text>
+        <text x="${cx + 44}" y="${cy + 20}" font-size="9.5" font-weight="600" fill="#202124">SmartDM Integration</text><text x="${cx + 44}" y="${cy + 32}" font-size="8" fill="#5f6368">1.1.7</text>
         ${toggle(cx + cw - 36, cy + 42, true)}`;
       s += ring(cx, cy, cw, 62, 8);
     } else {
