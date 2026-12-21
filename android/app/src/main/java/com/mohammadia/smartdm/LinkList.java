@@ -30,6 +30,16 @@ final class LinkList {
         return new ArrayList<>(out);
     }
 
+    /** ভিডিওর সাইট, বা ফাইলের নাম ছাড়া পাতার লিংক (ভেতরের ভিডিও খোঁজা হবে); .zip, .apk, .mp4-এর মতো সরাসরি ফাইল হলে ফাইল */
+    static boolean isVideo(String u) {
+        if (Sites.isVideoSite(u)) return true;
+        String p = android.net.Uri.parse(u).getPath();
+        p = p == null ? "" : p.toLowerCase(java.util.Locale.ROOT);
+        int slash = p.lastIndexOf('/'), dot = p.lastIndexOf('.');
+        boolean fileLike = dot > slash && p.length() - dot <= 6 && !p.matches(".*\\.(html?|php|aspx?|jsp)$");
+        return !fileLike;
+    }
+
     static void pickFile(AddActivity a) {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("text/*");
         try { a.startActivityForResult(i, PICK); } catch (Exception e) { Ui.toast(a, T.s("cant_open")); }
@@ -53,7 +63,7 @@ final class LinkList {
         a.actions.setVisibility(android.view.View.GONE);
         a.result.removeAllViews();
         int vids = 0;
-        for (String u : urls) if (Sites.isVideoSite(u)) vids++;
+        for (String u : urls) if (isVideo(u)) vids++;
         a.msg(T.f("ll_found", urls.size(), vids), Pal.sub);
         LinearLayout card = Ui.card(a);
         card.addView(Ui.text(a, T.f("ll_title", urls.size()), 15, Pal.text, true));
@@ -95,7 +105,7 @@ final class LinkList {
             Item it = new Item();
             it.url = u;
             it.conns = Prefs.conns();
-            if (Sites.isVideoSite(u)) {
+            if (isVideo(u)) {
                 it.kind = Item.KIND_VIDEO;
                 it.format = q;
                 it.site = Sites.siteName(u);

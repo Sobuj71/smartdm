@@ -163,7 +163,7 @@ share "এগুলো নামান https://proof.ovh.net/files/1Mb.dat https
 shot 17-linklist-dark 6
 adb shell input keyevent 4
 # অ্যাপের ভেতরে খোঁজা
-adb shell am start -W -n $PKG/.SearchActivity --es q "popeye cartoon" > /dev/null
+start_main --es test_search "popeye cartoon"
 shot 18-search-dark 45
 adb shell input keyevent 4
 # ব্রাউজারের শুরুর পাতা: খোঁজার ঘর আর নতুন সাইটগুলো

@@ -55,6 +55,7 @@ public class MainActivity extends Activity {
         if (i.hasExtra("test_tab")) i.putExtra("tab", i.getIntExtra("test_tab", 0));
         if (i.getBooleanExtra("test_pause_all", false)) Hub.pauseAll();
         if (i.getBooleanExtra("test_resume_all", false)) Hub.resumeAll();
+        if (i.hasExtra("test_search")) h.postDelayed(() -> SearchActivity.open(this, i.getStringExtra("test_search")), 400);
         if (i.getBooleanExtra("test_vault", false)) {   // গোপন ফোল্ডার পরীক্ষা: PIN 1234, শেষ হওয়া প্রথম ফাইলটা ভেতরে
             if (!Vault.hasPin()) Vault.setPin("1234");
             Vault.unlocked = true;
