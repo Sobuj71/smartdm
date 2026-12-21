@@ -75,7 +75,7 @@ music_tests() {
 
 # সাইট অ্যাপের মতো, স্ক্রলে বার লুকানো, পুরো পর্দা, ভাসমান ছোট ভিডিও
 app_tests() {
-  start_main --es test_theme dark --es open_url "https://www.dailymotion.com/"
+  start_main --es open_url "https://www.dailymotion.com/"
   shot 30a-site-splash-dark 1
   shot 30-site-app-mode-dark 12
   adb shell input swipe 540 1700 540 500 300

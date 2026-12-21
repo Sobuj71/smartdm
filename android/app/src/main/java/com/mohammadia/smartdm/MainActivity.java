@@ -102,6 +102,7 @@ public class MainActivity extends Activity {
             setIntent(i);
             testHooks(i);
             restartUi(i.getIntExtra("tab", 0));
+            if (i.getStringExtra("open_url") != null) openUrl(i.getStringExtra("open_url"));
             return;
         }
         if (debuggable(this)) testHooks(i);
