@@ -66,6 +66,9 @@ public class TabBrowser {
     volatile int vw = 16, vh = 9;
 
     /** পাতার স্ক্রিপ্ট শুধু ভিডিও চলছে কিনা আর তার মাপ জানাতে পারে, আর কিছু না */
+    /** এখন যে সাইটের পাতা খোলা (বিজ্ঞাপন আটকানোর সময় পেছনের থ্রেড থেকে পড়া হয়) */
+    volatile String pageHost = "";
+
     final class Bridge {
         @JavascriptInterface public void state(boolean p, int w, int h) {
             playing = p;
@@ -115,7 +118,7 @@ public class TabBrowser {
                 String u = r.getUrl().toString();
                 if (u.startsWith("smartdm://search")) { SearchActivity.open(a, r.getUrl().getQueryParameter("q")); return true; }   // ভেতরের খোঁজ
                 if (u.startsWith("smartdm://music")) { if (a instanceof MainActivity) ((MainActivity) a).select(4); return true; }
-                if (AdBlock.blockNav(u, r.hasGesture())) return true;   // বিজ্ঞাপনের পাতায় চলে যাওয়া আটকানো
+                if (AdBlock.blockNav(u, r.hasGesture(), pageHost)) return true;   // বিজ্ঞাপনের পাতায় চলে যাওয়া আটকানো
                 if (u.startsWith("http://") || u.startsWith("https://")) {
                     String cur = v.getUrl();
                     if (cur != null && cur.startsWith("https://smartdm.local")) { forceAddr = false; showSplash(Sites.tileFor(u)); }   // শুরুর পাতা থেকে সাইট খুললে অ্যাপের মতো শুরু
@@ -125,6 +128,7 @@ public class TabBrowser {
                 return true;
             }
             @Override public void onPageStarted(WebView v, String url, Bitmap f) {
+                pageHost = url == null ? "" : Sites.host(url);
                 media.clear();
                 if (url != null && !url.startsWith("data:") && !url.startsWith("about:") && !url.startsWith("https://smartdm.local")) addr.setText(url);
                 playing = false;
@@ -133,6 +137,7 @@ public class TabBrowser {
             }
             @Override public void onPageFinished(WebView v, String url) { updateGrab(); ytScript(); pageScript(); themeColor(); hideSplash(); }
             @Override public void doUpdateVisitedHistory(WebView v, String url, boolean reload) {
+                if (url != null && url.startsWith("http")) pageHost = Sites.host(url);
                 // YouTube-এর মতো সাইট পাতা না বদলে ঠিকানা বদলায়, তাই এখানে হিস্টরি আর বোতাম ঠিক করা
                 if (url != null && !url.startsWith("https://smartdm.local") && !url.startsWith("about:") && !url.startsWith("data:")) {
                     if (!addr.hasFocus()) addr.setText(url);
@@ -144,7 +149,7 @@ public class TabBrowser {
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString();
-                WebResourceResponse ad = AdBlock.check(u);   // বিজ্ঞাপন আটকানো (AdBlock.java)
+                WebResourceResponse ad = AdBlock.check(u, pageHost);   // বিজ্ঞাপন আটকানো (AdBlock.java); YouTube-এর পাতায় নয়
                 if (ad != null) return ad;
                 String low = u.toLowerCase(Locale.ROOT);
                 int q = low.indexOf('?');
@@ -379,17 +384,14 @@ public class TabBrowser {
         web.requestFocus();
     }
 
-    // ---------------- YouTube: বিজ্ঞাপন টপকানো, পেছনে চলা ----------------
+    // ---------------- YouTube: পেছনে চলা ----------------
 
-    /** YouTube-এর পাতায়: বিজ্ঞাপনের ভিডিও শেষ পর্যন্ত টেনে নেওয়া, Skip চাপা, বিজ্ঞাপনের ঘর সরানো, আর অন্য অ্যাপে গেলে না থামা */
+    /** YouTube-এর পাতায়: অন্য অ্যাপে গেলে পাতাটা নিজেকে লুকানো ভেবে না থামে। বিজ্ঞাপনে হাত দেওয়া হয় না;
+     *  বিজ্ঞাপন সরানো আপনার অ্যাকাউন্টের YouTube Premium-এর কাজ (আগে বিজ্ঞাপন টপকাতে গিয়ে ভিডিও আটকে যাচ্ছিল) */
     static final String YT_JS = "(function(){if(window.__sdm)return;window.__sdm=1;"
             + "try{Object.defineProperty(document,'hidden',{get:function(){return false}});Object.defineProperty(document,'visibilityState',{get:function(){return 'visible'}});}catch(e){}"
             + "['visibilitychange','webkitvisibilitychange'].forEach(function(n){document.addEventListener(n,function(e){e.stopImmediatePropagation()},true);});"
-            + "setInterval(function(){try{"
-            + "var v=document.querySelector('.ad-showing video,.ad-interrupting video');if(v&&isFinite(v.duration)&&v.duration>0){v.muted=true;v.currentTime=v.duration-0.1;}"
-            + "document.querySelectorAll('.ytp-ad-skip-button,.ytp-ad-skip-button-modern,.ytp-skip-ad-button,.ytm-skip-ad-button,button[class*=skip-ad]').forEach(function(b){b.click()});"
-            + "document.querySelectorAll('ytm-promoted-sparkles-web-renderer,ytm-companion-ad-renderer,ad-slot-renderer,ytm-ad-slot-renderer,ytm-promoted-video-renderer,.ytp-ad-overlay-container,ytd-ad-slot-renderer,ytd-in-feed-ad-layout-renderer,#player-ads,#masthead-ad').forEach(function(n){n.remove()});"
-            + "}catch(e){}},400);})();";
+            + "})();";
 
     void ytScript() {
         String u = web.getUrl();

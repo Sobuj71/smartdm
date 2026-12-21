@@ -34,6 +34,11 @@ music_tests() {
     if adb logcat -d -s SmartDM:* | grep -q "PLAYER playing"; then log "YOUTUBE STREAM OK: $(adb logcat -d -s SmartDM:* | grep -E 'MUSIC resolved' | tail -1)"; else log "youtube stream failed here (expected on GitHub servers): $(adb logcat -d -s SmartDM:* | grep -E 'PLAYER failed|PLAYER error' | tail -1 | cut -c1-220)"; fi
   else log "YOUTUBE STREAM NO ANSWER"; fi
   shot 22a-nowplaying-youtube-dark 3
+  # YouTube-এর পাতায় এখন কিছু আটকানো হয় না; Google-এর নিজের সাইন-ইন পাতা ভেতরের ব্রাউজারে কেমন দেখায়
+  start_main --es open_url "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F"
+  shot 22b-youtube-sign-in-page 12
+  start_main --es open_url "https://m.youtube.com/watch?v=jNQXAC9IVRw"
+  shot 22c-youtube-in-browser 15
   N0=$(adb logcat -d -s SmartDM:* | grep -cE "PLAYER (playing|failed)")
   start_main --es test_music_play "https://archive.org/details/Popeye_forPresident"
   for i in $(seq 1 120); do [ "$(adb logcat -d -s SmartDM:* | grep -cE "PLAYER (playing|failed)")" -gt "$N0" ] && break; sleep 1; done

@@ -127,8 +127,19 @@ final class TxMusic {
         T.p("s_bar_bottom_hint", "এক হাতে চালাতে সুবিধা", "Easier to reach with one hand");
         T.p("s_bar_compact", "ছোট বার", "Compact bar");
         T.p("s_bar_compact_hint", "পেছনে/সামনে/হোম বোতাম মেনুতে থাকবে, পাতার জন্য বেশি জায়গা", "Back, forward and home move to the menu for more page space");
-        T.p("s_yt_premium", "YouTube প্রিমিয়ামের মতো", "YouTube like Premium");
-        T.p("s_yt_premium_hint", "ব্রাউজারে YouTube-এর বিজ্ঞাপন টপকানো, আর \"পেছনে চালান\" বোতাম", "Skips YouTube ads in the browser and adds a \"Play in background\" button");
+        T.p("s_yt_premium", "YouTube পেছনেও চলবে", "Keep YouTube playing");
+        T.p("s_yt_premium_hint", "অন্য অ্যাপে গেলে YouTube না থামা, আর \"পেছনে চালান\" বোতাম। বিজ্ঞাপন সরায় আপনার অ্যাকাউন্টের YouTube Premium", "YouTube keeps playing when you switch apps, plus a \"Play in background\" button. Ads are removed by your account's YouTube Premium");
+        // YouTube অ্যাকাউন্ট
+        T.p("yt_acc_title", "আপনার YouTube অ্যাকাউন্টে সাইন ইন", "Sign in to your YouTube account");
+        T.p("yt_acc_sub", "নিজের Google অ্যাকাউন্টে সাইন ইন করুন। অ্যাকাউন্টে YouTube Premium থাকলে বিজ্ঞাপন ছাড়া চলবে", "Sign in with your own Google account. With YouTube Premium on it, there are no ads");
+        T.p("yt_acc_in", "YouTube অ্যাকাউন্টে সাইন ইন করা আছে", "Signed in to YouTube");
+        T.p("yt_acc_in_sub", "Premium থাকলে YouTube আর YouTube Music-এ বিজ্ঞাপন আসবে না; না থাকলে YouTube নিজেই বিজ্ঞাপন দেখাবে", "With Premium there are no ads on YouTube and YouTube Music; without it YouTube shows its own ads");
+        T.p("yt_acc_hint", "Google-এর নিজের পাতায় সাইন ইন করুন। পাসওয়ার্ড শুধু Google পায়, SmartDM নয়", "Sign in on Google's own page. Only Google sees your password, not SmartDM");
+        T.p("yt_acc_check", "Premium আছে কি না দেখুন", "Check my Premium");
+        T.p("yt_acc_open_music", "YouTube Music খুলুন", "Open YouTube Music");
+        T.p("yt_acc_switch", "অন্য অ্যাকাউন্টে সাইন ইন", "Sign in with another account");
+        T.p("mu_open_ytm", "YouTube Music-এ চালান (আপনার অ্যাকাউন্টে)", "Play on YouTube Music (your account)");
+        T.p("mu_try_ytm", "নিচের বোতামে YouTube Music-এ চালাতে পারেন", "you can play it on YouTube Music below");
         T.p("s_history", "হিস্টরি রাখা", "Keep history");
         T.p("s_history_hint", "খোলা পাতা আর শোনা গান ফোনেই থাকে, কোথাও পাঠানো হয় না", "Pages and songs stay on this phone and are never sent anywhere");
         T.p("s_history_open", "হিস্টরি দেখুন", "Open history");

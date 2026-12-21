@@ -175,6 +175,9 @@ public class TabMusic {
         sp.setOnClickListener(v -> askSpotify());
         body.addView(sp, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 16));
 
+        // আপনার YouTube অ্যাকাউন্ট (Premium থাকলে বিজ্ঞাপন ছাড়া)
+        body.addView(ytAccountCard(), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 16));
+
         // সম্প্রতি শোনা
         List<History.Entry> recent = History.of(History.PLAY, null);
         if (!recent.isEmpty() && results == null && imported == null) {
@@ -260,6 +263,37 @@ public class TabMusic {
             Music.Track tr = results.get(i);
             body.addView(trackRow(a, tr, false, v -> Music.play(a, results, k), v -> menu(v, tr)), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 8));
         }
+    }
+
+    // ---------------- YouTube অ্যাকাউন্ট ----------------
+
+    View ytAccountCard() {
+        boolean in = YtAccount.signedIn();
+        LinearLayout yc = Ui.row(a);
+        yc.setBackground(Ui.round(Pal.card, 18, Pal.stroke, 1));
+        yc.setPadding(Ui.dp(14), Ui.dp(12), Ui.dp(12), Ui.dp(12));
+        ImageView logo = Img.round(a, 12);
+        logo.setBackground(Ui.round(0xFFFF0033, 12));
+        Img.load(logo, Logos.url("music.youtube.com"));
+        yc.addView(logo, Ui.lp(Ui.dp(44), Ui.dp(44)));
+        LinearLayout st = Ui.col(a);
+        st.addView(Ui.one(a, T.s(in ? "yt_acc_in" : "yt_acc_title"), 15, Pal.text, true));
+        TextView sd = Ui.text(a, T.s(in ? "yt_acc_in_sub" : "yt_acc_sub"), 12.5f, Pal.sub, false);
+        sd.setMaxLines(3);
+        st.addView(sd);
+        yc.addView(st, Ui.margins(Ui.lpw(1), 12, 0, 8, 0));
+        yc.addView(Ui.icon(a, in ? Icon.CHECK : Icon.OPEN, in ? Pal.green : Pal.accent, 24));
+        Ui.press(yc, 18);
+        yc.setOnClickListener(v -> {
+            if (!YtAccount.signedIn()) { a.openUrl(YtAccount.SIGN_IN); Ui.toast(a, T.s("yt_acc_hint")); return; }
+            String[] items = {T.s("yt_acc_check"), T.s("yt_acc_open_music"), T.s("yt_acc_switch")};
+            new AlertDialog.Builder(a).setTitle(T.s("yt_acc_in")).setItems(items, (d, w) -> {
+                if (w == 0) a.openUrl(YtAccount.MEMBERSHIP);
+                else if (w == 1) a.openUrl(YtAccount.MUSIC_HOME);
+                else a.openUrl(YtAccount.SIGN_IN);
+            }).show();
+        });
+        return yc;
     }
 
     // ---------------- Spotify ----------------

@@ -240,7 +240,12 @@ public class PlayerService extends Service {
                 }
             } catch (Throwable e) {
                 String m = VideoJob.friendly(e);
-                h.post(() -> { if (token == loadToken) failed(m); });
+                android.util.Log.w(Music.TAG, "PLAYER resolve failed alt=" + alt + ": " + e.getMessage());
+                h.post(() -> {
+                    if (token != loadToken) return;
+                    if (!alt && !altTried && !t.isLocal()) { altTried = true; pendingSeek = Math.max(seek, 0); load(true); return; }   // অন্য ধরনের ঠিকানায় আরেকবার
+                    failed(m);
+                });
                 return;
             }
             final Uri fu = uri;
