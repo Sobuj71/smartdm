@@ -298,6 +298,8 @@ final class Music {
         r.addOption("-j");
         r.addOption("--no-playlist");
         r.addOption("-f", alt ? ALT_FMT : video ? VIDEO_FMT : (PrefsX.dataSaver() ? SAVER_FMT : AUDIO_FMT));
+        // দ্বিতীয়বার: YouTube-এর অন্য কয়েক ধরনের প্লেয়ার থেকে ঠিকানা চাওয়া (ফোনে JavaScript ছাড়া যেগুলো চলে)
+        if (alt && ytId(t.url) != null) r.addOption("--extractor-args", "youtube:player_client=default,android_vr,ios");
         YoutubeDLResponse res = YoutubeDL.getInstance().execute(r, null, null);
         JSONObject j = new JSONObject(res.getOut());
         Stream s = new Stream();

@@ -18,9 +18,16 @@ final class AdBlock {
             "monetag.com", "a-ads.com", "mgid.com", "revcontent.com", "zedo.com", "adform.net", "yieldmo.com", "media.net",
             "adskeeper.com", "bidvertiser.com", "richpush.co", "pushnami.com", "highperformanceformat.com", "profitablecpmrate.com",
             "effectiveratecpm.com", "displaycontentnetwork.com", "acint.net", "adcash.com", "galaksion.com", "ad-maven.com",
-            "facebook.com/tr", "connect.facebook.net/en_US/fbevents.js", "scorecardresearch.com", "quantserve.com", "hotjar.com",
-            // YouTube-এর বিজ্ঞাপনের হিসাব আর ছবি-বিজ্ঞাপন (ভিডিও চলে, বিজ্ঞাপনের ঘর আসে না)
-            "youtube.com/pagead/", "youtube.com/api/stats/ads", "youtube.com/ptracking", "youtube.com/get_midroll_", "m.youtube.com/pagead/"};
+            "facebook.com/tr", "connect.facebook.net/en_US/fbevents.js", "scorecardresearch.com", "quantserve.com", "hotjar.com"};
+
+    /** YouTube আর Google-এর নিজের পাতায় কিছুই আটকানো হয় না: আটকালে YouTube-এর ভিডিও আর গান চলে না।
+     *  বিজ্ঞাপন সরানো আপনার অ্যাকাউন্টের YouTube Premium-এর কাজ। */
+    static boolean exempt(String pageHost) {
+        if (pageHost == null || pageHost.isEmpty()) return false;
+        String h = pageHost.toLowerCase(Locale.ROOT);
+        return h.equals("youtube.com") || h.endsWith(".youtube.com") || h.equals("youtu.be") || h.equals("youtube-nocookie.com") || h.endsWith(".youtube-nocookie.com")
+                || h.equals("google.com") || h.endsWith(".google.com");
+    }
 
     static int blocked;
 
@@ -36,14 +43,14 @@ final class AdBlock {
     }
 
     /** বিজ্ঞাপন হলে খালি উত্তর, নইলে null (পাতা স্বাভাবিকভাবে চলবে) */
-    static WebResourceResponse check(String url) {
-        if (!PrefsX.adblock() || !isAd(url)) return null;
+    static WebResourceResponse check(String url, String pageHost) {
+        if (!PrefsX.adblock() || exempt(pageHost) || !isAd(url)) return null;
         blocked++;
         return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
     }
 
     /** পাতা নিজে থেকে বিজ্ঞাপনের সাইটে চলে যেতে চাইলে আটকানো */
-    static boolean blockNav(String url, boolean userTap) {
-        return PrefsX.adblock() && isAd(url);
+    static boolean blockNav(String url, boolean userTap, String pageHost) {
+        return PrefsX.adblock() && !exempt(pageHost) && isAd(url);
     }
 }
