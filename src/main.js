@@ -109,7 +109,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('dm:settings', () => ({ ...manager.settings, opt, version: app.getVersion(), ytdlpFound: !!binPath('yt-dlp.exe') || !!binPath('yt-dlp') }));
   ipcMain.handle('dm:setOpt', (e, o) => {
     if (!o || typeof o !== 'object') return opt;
-    for (const k of ['askFirst', 'clipboard', 'avScan', 'notify', 'stats']) if (k in o) opt[k] = !!o[k];
+    for (const k of ['askFirst', 'clipboard', 'avScan', 'notify', 'stats', 'doneDialog']) if (k in o) opt[k] = !!o[k];
     if (typeof o.avPath === 'string') opt.avPath = o.avPath.trim();
     if (['light', 'dark', 'brutal', 'mac'].includes(o.theme)) opt.theme = o.theme;
     if (['bn', 'en'].includes(o.lang)) opt.lang = o.lang;
@@ -177,6 +177,8 @@ app.whenReady().then(async () => {
     if (process.platform === 'win32') spawn('cmd', ['/c', 'start', '', 'chrome', 'chrome://extensions'], { detached: true, stdio: 'ignore', windowsHide: true }).unref();
     return { mode: 'manual', path: dest };
   });
+  // ডাউনলোড শেষে IDM-এর মতো জানালা আর তালিকায় ফাইলের আসল ছবি/আইকন (done-main.js)
+  require('./done-main').setup({ manager, opt, saveCfg, preload: path.join(__dirname, 'preload.js'), appIcon: APP_ICON, overlay });
   // ব্রাউজার থেকে একসাথে অনেক লিংক এলে অনেক জানালা নয়: প্রথমটা জানালায়, বাকিগুলো এক তালিকায় (ask-guard.js)
   const askBrowser = require('./ask-guard').createAskGuard({ open: openAddWindow, batch: (b) => toMain('dm:batch', b) });
   // নতুন সুবিধা: ডেটার হিসাব ও সীমা, নেট ফিরলে নিজে চালু, প্লেলিস্ট, ফোন থেকে লিংক (extras-main.js)

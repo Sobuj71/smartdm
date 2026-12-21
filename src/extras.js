@@ -112,5 +112,13 @@
     q('#sdmxPhClose').onclick = () => q('#sdmxDlgPhone').close();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mainWindow); else mainWindow();
+  // তালিকায় শেষ হওয়া ফাইলের আসল ছবি/আইকন (ভিডিওর দৃশ্য, ছবি, প্রোগ্রামের আইকন); না পেলে আগের রঙিন ঘর
+  const icons = new Map(), asked = new Set();
+  X.icon = (i, rerender) => {
+    if (i.status !== 'done') return '';
+    if (icons.has(i.id)) { const d = icons.get(i.id); return d ? `<div class="ficon${i.type === 'video' || /\.(mp4|mkv|webm|mov|avi|m4v|jpe?g|png|gif|webp)$/i.test(i.filename || '') ? ' pic' : ''}"><img src="${d}" alt=""></div>` : ''; }
+    if (!asked.has(i.id) && window.dm && dm.thumb) { asked.add(i.id); dm.thumb(i.id).then((d) => { icons.set(i.id, d || null); if (d && rerender) rerender(); }).catch(() => icons.set(i.id, null)); }
+    return '';
+  };
   window.SDMX = X;
 })();

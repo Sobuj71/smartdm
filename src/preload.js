@@ -62,4 +62,9 @@ contextBridge.exposeInMainWorld('dm', {
   phone: () => ipcRenderer.invoke('dm:phone'),
   phoneSet: (on) => ipcRenderer.invoke('dm:phoneSet', on),
   phoneNewCode: () => ipcRenderer.invoke('dm:phoneNewCode'),
+  thumb: (id) => ipcRenderer.invoke('dm:thumb', id),
+  doneInfo: () => ipcRenderer.invoke('dm:doneInfo'),
+  doneOpen: (what) => ipcRenderer.invoke('dm:doneOpen', what),
+  doneSet: (on) => ipcRenderer.invoke('dm:doneSet', on),
+  onDoneInfo: (cb) => ipcRenderer.on('dm:doneInfo', (e, v) => cb(v)),
 });

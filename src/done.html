@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
+<title>SmartDM — ডাউনলোড শেষ</title>
+<link rel="stylesheet" href="popup.css">
+<link rel="stylesheet" href="themes.css">
+<style>
+.dw{padding:6px 18px 14px;display:flex;flex-direction:column;gap:12px;height:calc(100% - 34px)}
+.head{display:flex;gap:14px;align-items:center}
+.pic{width:72px;height:72px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;overflow:hidden;flex:none}
+.pic img{max-width:100%;max-height:100%;object-fit:contain}
+.pic b{font-size:13px;color:var(--muted)}
+.ok{color:var(--ok);font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px}
+.nm{font-weight:600;font-size:14px;word-break:break-all;max-height:38px;overflow:hidden}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:12.5px}
+.kv span{color:var(--muted)}.kv div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.more{font-size:12px;color:var(--muted)}
+.foot{margin-top:auto;display:flex;gap:8px;align-items:center}
+</style>
+<script src="i18n.js"></script>
+</head><body class="dark">
+<div id="tb"><img class="tlogo" src="logo.png" alt=""><span>ডাউনলোড শেষ হয়েছে</span></div>
+<div class="dw">
+  <div class="head">
+    <div class="pic" id="pic"><b id="ext">FILE</b></div>
+    <div style="min-width:0">
+      <div class="ok"><svg class="i" viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg><span>ডাউনলোড সম্পন্ন</span></div>
+      <div class="nm" id="nm"></div>
+    </div>
+  </div>
+  <div class="kv">
+    <span>সাইজ</span><div id="sz"></div>
+    <span>কোথায় রাখা</span><div id="dir"></div>
+    <span>লিংক</span><div id="url"></div>
+  </div>
+  <div class="more" id="more" hidden></div>
+  <div class="foot">
+    <label class="chk"><input type="checkbox" id="never"> এই জানালা আর দেখাবেন না</label>
+    <span class="grow"></span>
+    <button class="b primary" id="bFile">ফাইল খুলুন</button>
+    <button class="b" id="bFolder">ফোল্ডার খুলুন</button>
+    <button class="b" id="bClose">বন্ধ</button>
+  </div>
+</div>
+<script src="done.js"></script>
+</body></html>
