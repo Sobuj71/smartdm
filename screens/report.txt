@@ -1,0 +1,54 @@
+shot 01-downloads-empty-dark
+reference size=10485760 sha256=e5b844cc57f57094ea4585e235f36c78c1cd222262bb89d53c94dcb4d6b3e55d
+pause ok: 12-21 03:36:45.553  3692  4787 I SmartDM : PAUSED id=1 done=4853341 total=10485760 segs=8
+shot 04-queue-paused-dark
+12-21 03:36:55.365  3692  4980 I SmartDM : DONE id=1 kind=0 size=10485760 name=10Mb.dat uri=content://media/external/downloads/1000000019
+INTEGRITY OK (10Mb.dat, 10485760 bytes, paused and resumed)
+net drop ok: 12-21 03:37:07.868  3692  3733 I SmartDM : HOLD id=2 reason=নেট নেই, নেট ফিরলে নিজে আবার চালু হবে
+shot 03a-netwait-dark
+network back after airplane mode: no
+NET RESUME OK (10Mb (1).dat resumed by itself after the internet came back)
+shot 02-detail-dark
+shot 03-downloads-dark
+shot 05-queue-dark
+shot 06-settings-dark
+shot 06b-settings-data-dark
+shot 06c-settings-pc-dark
+shot 07-browser-dark
+shot 08-downloads-light
+shot 09-detail-light
+shot 10-queue-light
+shot 11-settings-light
+shot 12-browser-light
+shot 13-add-video-light
+shot 14-add-video-dark
+no answer for https://www.facebook.com/watch/?v=10153231379946729
+no answer for https://www.instagram.com/reel/C2ZRkfdPmuv/
+no answer for https://www.tiktok.com/@leenabhushan/video/6748451240264420610
+no answer for https://www.youtube.com/watch?v=jNQXAC9IVRw
+no answer for https://www.dailymotion.com/video/x5kesuj
+no answer for https://vimeo.com/76979871
+no answer for https://archive.org/details/Popeye_forPresident
+shot 15-downloads-videos-dark
+shot 15c-add-playlist-dark
+---- SmartDM log ----
+--------- beginning of main
+12-21 03:36:13.325  3692  3733 I SmartDM : GATE open
+12-21 03:36:32.773  3692  3735 I SmartDM : YT ready
+12-21 03:36:34.172  3692  3735 I SmartDM : YT update DONE yt-dlp 2026.12.12
+12-21 03:36:45.553  3692  4787 I SmartDM : PAUSED id=1 done=4853341 total=10485760 segs=8
+12-21 03:36:55.365  3692  4980 I SmartDM : DONE id=1 kind=0 size=10485760 name=10Mb.dat uri=content://media/external/downloads/1000000019
+12-21 03:37:07.868  3692  3733 I SmartDM : GATE নেট নেই, নেট ফিরলে নিজে আবার চালু হবে
+12-21 03:37:07.868  3692  3733 I SmartDM : HOLD id=2 reason=নেট নেই, নেট ফিরলে নিজে আবার চালু হবে
+12-21 03:37:08.018  3692  5102 I SmartDM : PAUSED id=2 done=5115485 total=10485760 segs=8
+12-21 03:37:16.182  3692  3733 I SmartDM : GATE open
+12-21 03:37:27.520  3692  5516 I SmartDM : DONE id=2 kind=0 size=10485760 name=10Mb.dat uri=content://media/external/downloads/1000000020
+12-21 03:42:21.378  3692  6864 I SmartDM : INFO ok url=https://www.facebook.com/watch/?v=10153231379946729 title=How to Share With Just Friends formats=2
+12-21 03:42:24.262  3692  6585 I SmartDM : PAUSED id=3 done=48507777 total=1073741824 segs=8
+---- files in Download/SmartDM ----
+total 20488
+-rwxrwx--- 1 u0_a185 media_rw 10485760 2026-12-21 03:37 10Mb (1).dat
+-rwxrwx--- 1 u0_a185 media_rw 10485760 2026-12-21 03:36 10Mb.dat
+shot 15b-detail-video-dark
+shot 16-downloads-en-dark
+result FAIL=0
