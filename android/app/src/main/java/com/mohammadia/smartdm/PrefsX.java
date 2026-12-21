@@ -44,5 +44,27 @@ final class PrefsX {
     static boolean useLogin() { return sp().getBoolean("use_login", true); }
     static void useLogin(boolean v) { sp().edit().putBoolean("use_login", v).apply(); }
 
+    // ব্রাউজারের বার: উপরে না নিচে, আর পুরো না ছোট
+    static boolean barBottom() { return sp().getBoolean("bar_bottom", false); }
+    static void barBottom(boolean v) { sp().edit().putBoolean("bar_bottom", v).apply(); }
+    static boolean barCompact() { return sp().getBoolean("bar_compact", false); }
+    static void barCompact(boolean v) { sp().edit().putBoolean("bar_compact", v).apply(); }
+    static boolean desktop() { return sp().getBoolean("desktop", false); }
+    static void desktop(boolean v) { sp().edit().putBoolean("desktop", v).apply(); }
+
+    // হিস্টরি রাখা, আর YouTube-এ বিজ্ঞাপন টপকানো ও পেছনে চলা
+    static boolean keepHistory() { return sp().getBoolean("keep_history", true); }
+    static void keepHistory(boolean v) { sp().edit().putBoolean("keep_history", v).apply(); }
+    static boolean ytPremium() { return sp().getBoolean("yt_premium", true); }
+    static void ytPremium(boolean v) { sp().edit().putBoolean("yt_premium", v).apply(); }
+
+    // গানের প্লেয়ার
+    static float speed() { return sp().getFloat("speed", 1f); }
+    static void speed(float v) { sp().edit().putFloat("speed", v).apply(); }
+    static int repeat() { return sp().getInt("repeat", 0); }   // 0 = বন্ধ, 1 = পুরো তালিকা, 2 = একটা গান
+    static void repeat(int v) { sp().edit().putInt("repeat", v).apply(); }
+    static boolean dataSaver() { return sp().getBoolean("data_saver", false); }   // কম মানের অডিও, কম ডেটা
+    static void dataSaver(boolean v) { sp().edit().putBoolean("data_saver", v).apply(); }
+
     static String hm(int min) { return String.format(java.util.Locale.US, "%02d:%02d", (min / 60) % 24, min % 60); }
 }

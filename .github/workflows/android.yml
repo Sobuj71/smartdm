@@ -1,6 +1,11 @@
 name: Build Android APK
 on:
   workflow_dispatch:
+    inputs:
+      suite:
+        description: 'ইমুলেটর পরীক্ষা: full (সব) বা music (শুধু মিউজিক, ব্রাউজার, হিস্টরি)'
+        required: false
+        default: full
   push:
     branches: ['main', 'android']
     paths: ['android/**', '.github/workflows/android.yml', '.github/scripts/**']
@@ -127,7 +132,7 @@ jobs:
           disk-size: 6000M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash android/ci/emulator-test.sh apk/test-x86_64-debug.apk screens
+          script: bash android/ci/emulator-test.sh apk/test-x86_64-debug.apk screens ${{ github.event.inputs.suite || 'full' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: android-screens, path: screens }

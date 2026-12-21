@@ -12,7 +12,8 @@ import android.graphics.drawable.Drawable;
 public class Icon extends Drawable {
     public static final int DOWNLOAD = 1, GLOBE = 2, QUEUE = 3, GEAR = 4, PAUSE = 5, PLAY = 6, CLOSE = 7, GAUGE = 8, FOLDER = 9,
             COPY = 10, BACK = 11, MORE = 12, PLUS = 13, CHECK = 14, REFRESH = 15, LINK = 16, TRASH = 17, OPEN = 18, FWD = 19,
-            HOME = 20, VIDEO = 21, CLOSE_CIRCLE = 22, PAUSE_CIRCLE = 23, SUN = 24, MOON = 25;
+            HOME = 20, VIDEO = 21, CLOSE_CIRCLE = 22, PAUSE_CIRCLE = 23, SUN = 24, MOON = 25,
+            MUSIC = 26, NEXT = 27, PREV = 28, HISTORY = 29, HEART = 30, TIMER = 31, SEARCH = 32, HEADPHONES = 33, LIST = 34, SHUFFLE = 35, REPEAT = 36;
 
     final int type;
     final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -150,6 +151,50 @@ public class Icon extends Drawable {
                     line(c, (float) (12 + Math.cos(a) * 7), (float) (12 + Math.sin(a) * 7), (float) (12 + Math.cos(a) * 9.5), (float) (12 + Math.sin(a) * 9.5));
                 }
                 break;
+            case MUSIC:
+                path.moveTo(9, 17); path.lineTo(9, 5); path.lineTo(20, 3); path.lineTo(20, 15); c.drawPath(path, p);
+                c.drawCircle(6.5f, 17.5f, 2.6f, p); c.drawCircle(17.5f, 15.5f, 2.6f, p); break;
+            case NEXT:
+                p.setStyle(Paint.Style.FILL);
+                path.moveTo(5, 5); path.lineTo(15, 12); path.lineTo(5, 19); path.close(); c.drawPath(path, p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.6f); line(c, 18.5f, 5, 18.5f, 19); break;
+            case PREV:
+                p.setStyle(Paint.Style.FILL);
+                path.moveTo(19, 5); path.lineTo(9, 12); path.lineTo(19, 19); path.close(); c.drawPath(path, p);
+                p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(2.6f); line(c, 5.5f, 5, 5.5f, 19); break;
+            case HISTORY:
+                c.drawArc(new RectF(3.5f, 3.5f, 20.5f, 20.5f), 200, 300, false, p);
+                line(c, 3.5f, 6, 4.2f, 10.2f); line(c, 4.2f, 10.2f, 8.2f, 9.4f);
+                line(c, 12, 7.5f, 12, 12.5f); line(c, 12, 12.5f, 15.5f, 14.5f); break;
+            case HEART:
+                path.moveTo(12, 20);
+                path.cubicTo(5, 15, 2.5f, 11.5f, 3.2f, 8);
+                path.cubicTo(4, 4.5f, 9, 3.5f, 12, 7.5f);
+                path.cubicTo(15, 3.5f, 20, 4.5f, 20.8f, 8);
+                path.cubicTo(21.5f, 11.5f, 19, 15, 12, 20);
+                path.close();
+                if (fill) p.setStyle(Paint.Style.FILL);
+                c.drawPath(path, p); break;
+            case TIMER:
+                c.drawCircle(12, 13.5f, 7.5f, p); line(c, 12, 13.5f, 12, 9.5f); line(c, 9.5f, 3, 14.5f, 3); line(c, 18, 6.5f, 19.5f, 5); break;
+            case SEARCH:
+                c.drawCircle(10.5f, 10.5f, 6.5f, p); p.setStrokeWidth(2.4f); line(c, 15.5f, 15.5f, 20.5f, 20.5f); break;
+            case HEADPHONES:
+                c.drawArc(new RectF(4, 4, 20, 20), 180, 180, false, p);
+                c.drawRoundRect(new RectF(3.5f, 12.5f, 8, 20), 2, 2, p);
+                c.drawRoundRect(new RectF(16, 12.5f, 20.5f, 20), 2, 2, p); break;
+            case LIST:
+                line(c, 4, 6, 20, 6); line(c, 4, 12, 20, 12); line(c, 4, 18, 13, 18); break;
+            case SHUFFLE:
+                line(c, 4, 7, 8, 7); path.moveTo(8, 7); path.cubicTo(13, 7, 11, 17, 16, 17); path.lineTo(20, 17); c.drawPath(path, p);
+                path.reset(); path.moveTo(4, 17); path.lineTo(8, 17); path.cubicTo(10, 17, 11, 15.5f, 11.8f, 13.6f); c.drawPath(path, p);
+                path.reset(); path.moveTo(13.5f, 9.6f); path.cubicTo(14.2f, 8, 15, 7, 16, 7); path.lineTo(20, 7); c.drawPath(path, p);
+                line(c, 17.5f, 4.5f, 20, 7); line(c, 20, 7, 17.5f, 9.5f); line(c, 17.5f, 14.5f, 20, 17); line(c, 20, 17, 17.5f, 19.5f); break;
+            case REPEAT:
+                path.moveTo(4, 11); path.lineTo(4, 9); path.quadTo(4, 7, 6, 7); path.lineTo(19, 7); c.drawPath(path, p);
+                line(c, 16.5f, 4.5f, 19, 7); line(c, 19, 7, 16.5f, 9.5f);
+                path.reset(); path.moveTo(20, 13); path.lineTo(20, 15); path.quadTo(20, 17, 18, 17); path.lineTo(5, 17); c.drawPath(path, p);
+                line(c, 7.5f, 14.5f, 5, 17); line(c, 5, 17, 7.5f, 19.5f); break;
             case MOON:
                 path.moveTo(20, 14.5f);
                 path.cubicTo(18.5f, 19.5f, 11.5f, 22, 7, 18.5f);

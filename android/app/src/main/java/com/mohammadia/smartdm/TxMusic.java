@@ -1,0 +1,138 @@
+package com.mohammadia.smartdm;
+
+/** মিউজিক, প্লেয়ার, ব্রাউজারের বার আর হিস্টরির লেখা */
+final class TxMusic {
+    static void load() {
+        T.p("tab_music", "মিউজিক", "Music");
+        T.p("delete", "মুছুন", "Delete");
+        T.p("cant_play", "চালানো গেল না", "Couldn't play this");
+
+        // মিউজিক ট্যাব
+        T.p("mu_tagline", "বিজ্ঞাপন ছাড়া গান, স্ক্রিন বন্ধ করলেও চলে", "Ad-free music that keeps playing with the screen off");
+        T.p("mu_search_hint", "গান, শিল্পী বা Spotify লিংক", "Song, artist or Spotify link");
+        T.p("mu_home", "হোম", "Home");
+        T.p("mu_library", "নামানো", "Saved");
+        T.p("mu_lists", "প্লেলিস্ট", "Playlists");
+        T.p("mu_hist", "হিস্টরি", "History");
+        T.p("mu_m_top", "টপ হিট", "Top hits");
+        T.p("mu_m_bangla", "নতুন বাংলা", "New Bangla");
+        T.p("mu_m_hindi", "হিন্দি", "Hindi");
+        T.p("mu_m_romantic", "রোমান্টিক", "Romantic");
+        T.p("mu_m_folk", "লোকগীতি", "Folk");
+        T.p("mu_m_lofi", "লো-ফাই", "Lo-fi");
+        T.p("mu_m_english", "ইংরেজি পপ", "English pop");
+        T.p("mu_m_rabindra", "রবীন্দ্রসংগীত", "Rabindra Sangeet");
+        T.p("mu_m_nazrul", "নজরুলগীতি", "Nazrul Geeti");
+        T.p("mu_m_band", "বাংলা ব্যান্ড", "Bangla band");
+        T.p("mu_searching", "YouTube Music-এ খোঁজা হচ্ছে…", "Searching YouTube Music…");
+        T.p("mu_results_for", "\"%s\"-এর গান", "Songs for \"%s\"");
+        T.p("mu_play_all", "সব চালান", "Play all");
+        T.p("mu_shuffle", "এলোমেলো", "Shuffle");
+        T.p("mu_close", "বন্ধ", "Close");
+        T.p("mu_recent", "সম্প্রতি শোনা", "Recently played");
+        T.p("mu_lib_count", "ফোনে নামানো গান (%d)", "Songs on this phone (%d)");
+        T.p("mu_lib_empty", "এখনো কোনো গান নামানো হয়নি। কোনো গানের মেনু থেকে \"নামান\" চাপলে MP3 হিসেবে রাখা যায়।",
+                "No songs saved yet. Pick \"Download\" from a song's menu to keep it as MP3.");
+        T.p("mu_favs", "পছন্দের গান", "Liked songs");
+        T.p("mu_favs_empty", "এখনো কিছু নেই। প্লেয়ারে ♥ চাপলে গান এখানে জমা হয়।", "Nothing yet. Tap ♥ in the player to keep a song here.");
+        T.p("mu_n_songs", "%d টা গান", "%d songs");
+        T.p("mu_lists_hint", "Spotify থেকে আনা প্লেলিস্ট এখানে থাকে, পরে আবার চালানো যায়।", "Playlists you bring over from Spotify stay here.");
+        T.p("mu_del_list", "\"%s\" প্লেলিস্টটা মুছবেন?", "Delete the playlist \"%s\"?");
+        T.p("mu_play_next", "পরেরটা হিসেবে চালান", "Play next");
+        T.p("mu_add_queue", "তালিকার শেষে যোগ", "Add to queue");
+        T.p("mu_fav", "পছন্দে রাখুন ♥", "Like ♥");
+        T.p("mu_unfav", "পছন্দ থেকে সরান", "Remove from liked");
+        T.p("mu_dl", "নামান (MP3 বা ভিডিও)", "Download (MP3 or video)");
+        T.p("mu_open_browser", "ব্রাউজারে খুলুন", "Open in browser");
+        T.p("mu_added_next", "পরের গান হিসেবে বসানো হলো", "Will play next");
+        T.p("mu_added_queue", "তালিকায় যোগ হলো", "Added to queue");
+        T.p("mu_faved", "পছন্দের গানে রাখা হলো", "Added to liked songs");
+        T.p("mu_unfaved", "পছন্দ থেকে সরানো হলো", "Removed from liked songs");
+        T.p("mu_finding", "গানটা খোঁজা হচ্ছে…", "Finding the song…");
+        T.p("mu_not_found", "YouTube Music-এ গানটা পাওয়া গেল না", "Couldn't find this song on YouTube Music");
+
+        // Spotify
+        T.p("mu_sp_title", "Spotify-র গান আনুন", "Bring songs from Spotify");
+        T.p("mu_sp_sub", "প্লেলিস্ট, অ্যালবাম বা গানের লিংক দিন; একই গান YouTube Music থেকে চলবে", "Paste a playlist, album or song link; the same songs play from YouTube Music");
+        T.p("mu_sp_how", "Spotify অ্যাপে Share → Copy link চেপে এখানে বসান।", "In Spotify tap Share → Copy link and paste it here.");
+        T.p("mu_sp_go", "আনুন", "Bring");
+        T.p("mu_sp_loading", "Spotify থেকে গানের তালিকা আনা হচ্ছে…", "Getting the song list from Spotify…");
+        T.p("mu_sp_got", "%d টা গান পাওয়া গেছে", "%d songs found");
+        T.p("mu_sp_note", "Spotify থেকে শুধু গানের নাম আর শিল্পী নেওয়া হয়; প্রতিটা গান চালানোর সময় YouTube Music-এ খুঁজে চালানো হয়।",
+                "Only song names and artists come from Spotify; each song is found on YouTube Music when it plays.");
+        T.p("mu_sp_bad", "এটা Spotify-র গান, অ্যালবাম বা প্লেলিস্টের লিংক নয়", "This isn't a Spotify song, album or playlist link");
+        T.p("mu_sp_fail", "Spotify থেকে তালিকা আনা গেল না। প্লেলিস্টটা পাবলিক কিনা দেখুন।", "Couldn't read the list from Spotify. Check the playlist is public.");
+
+        // প্লেয়ার
+        T.p("mu_now", "এখন চলছে", "NOW PLAYING");
+        T.p("mu_nothing", "কিছু চলছে না", "Nothing playing");
+        T.p("mu_loading", "চালু হচ্ছে…", "Loading…");
+        T.p("mu_prev", "আগের", "Previous");
+        T.p("mu_next", "পরের", "Next");
+        T.p("mu_up_next", "পরের গান", "Up next");
+        T.p("mu_queue_hint", "গানের মেনু থেকে \"তালিকার শেষে যোগ\" চাপলে এখানে আসে।", "Use \"Add to queue\" from a song's menu to line up more.");
+        T.p("mu_mode_audio", "শুধু গান", "Audio");
+        T.p("mu_mode_video", "ভিডিও", "Video");
+        T.p("mu_video_na", "নামানো ফাইলে এটা নেই", "Not for saved files");
+        T.p("mu_speed", "গতি", "Speed");
+        T.p("mu_sleep", "ঘুমের টাইমার", "Sleep timer");
+        T.p("mu_sleep_off", "টাইমার বন্ধ", "Timer off");
+        T.p("mu_sleep_end", "এই গান শেষে", "End of song");
+        T.p("mu_sleep_left", "%d মি. বাকি", "%d min left");
+        T.p("mu_min", "%d মিনিট", "%d minutes");
+        T.p("mu_shuffled", "পরের গানগুলো এলোমেলো করা হলো", "Up next shuffled");
+        T.p("mu_rep0", "আবার চালানো বন্ধ", "Repeat off");
+        T.p("mu_rep1", "পুরো তালিকা আবার চলবে", "Repeat all");
+        T.p("mu_rep2", "এই গানটা বারবার চলবে", "Repeat this song");
+        T.p("mu_try_dl", "নামিয়ে শুনতে পারেন", "you can download it instead");
+
+        // ব্রাউজার
+        T.p("br_bg_play", "পেছনে চালান", "Play in background");
+        T.p("br_music_card", "YouTube Music-এর গান, বিজ্ঞাপন ছাড়া, স্ক্রিন বন্ধেও", "YouTube Music songs, ad-free, even with the screen off");
+        T.p("br_g_music", "গান", "Music");
+        T.p("br_g_video", "ভিডিও", "Video");
+        T.p("br_g_social", "সোশ্যাল আর অন্যান্য", "Social and more");
+        T.p("br_m_back", "পেছনে", "Back");
+        T.p("br_m_fwd", "সামনে", "Forward");
+        T.p("br_m_home", "শুরুর পাতা", "Home");
+        T.p("br_m_reload", "আবার লোড", "Reload");
+        T.p("br_m_bar_top", "বার উপরে নিন", "Move bar to top");
+        T.p("br_m_bar_bottom", "বার নিচে নিন", "Move bar to bottom");
+        T.p("br_m_bar_full", "পুরো বার দেখান", "Show full bar");
+        T.p("br_m_bar_compact", "ছোট বার", "Compact bar");
+        T.p("br_m_desktop", "ডেস্কটপ সাইট", "Desktop site");
+        T.p("br_m_mobile", "মোবাইল সাইট", "Mobile site");
+        T.p("br_m_share", "লিংক শেয়ার", "Share link");
+
+        // হিস্টরি
+        T.p("hi_title", "হিস্টরি", "History");
+        T.p("hi_web", "ব্রাউজিং", "Browsing");
+        T.p("hi_play", "শোনা ও দেখা", "Played");
+        T.p("hi_search", "হিস্টরিতে খুঁজুন", "Search history");
+        T.p("hi_empty", "এখানে এখনো কিছু নেই", "Nothing here yet");
+        T.p("hi_off", "হিস্টরি রাখা বন্ধ আছে (সেটিংস → ব্রাউজার ও মিউজিক)", "History is turned off (Settings → Browser and music)");
+        T.p("hi_all", "সব দেখুন", "See all");
+        T.p("hi_today", "আজ", "Today");
+        T.p("hi_yesterday", "গতকাল", "Yesterday");
+        T.p("hi_now", "এইমাত্র", "just now");
+        T.p("hi_min_ago", "%d মি. আগে", "%d min ago");
+        T.p("hi_hour_ago", "%d ঘ. আগে", "%d h ago");
+        T.p("hi_day_ago", "%d দিন আগে", "%d d ago");
+        T.p("hi_clear_web", "ব্রাউজিংয়ের সব হিস্টরি মুছবেন?", "Delete all browsing history?");
+        T.p("hi_clear_play", "শোনা ও দেখার সব হিস্টরি মুছবেন?", "Delete all played history?");
+
+        // সেটিংস
+        T.p("s_brmu", "ব্রাউজার ও মিউজিক", "Browser and music");
+        T.p("s_bar_bottom", "ঠিকানার বার নিচে", "Address bar at the bottom");
+        T.p("s_bar_bottom_hint", "এক হাতে চালাতে সুবিধা", "Easier to reach with one hand");
+        T.p("s_bar_compact", "ছোট বার", "Compact bar");
+        T.p("s_bar_compact_hint", "পেছনে/সামনে/হোম বোতাম মেনুতে থাকবে, পাতার জন্য বেশি জায়গা", "Back, forward and home move to the menu for more page space");
+        T.p("s_yt_premium", "YouTube প্রিমিয়ামের মতো", "YouTube like Premium");
+        T.p("s_yt_premium_hint", "ব্রাউজারে YouTube-এর বিজ্ঞাপন টপকানো, আর \"পেছনে চালান\" বোতাম", "Skips YouTube ads in the browser and adds a \"Play in background\" button");
+        T.p("s_history", "হিস্টরি রাখা", "Keep history");
+        T.p("s_history_hint", "খোলা পাতা আর শোনা গান ফোনেই থাকে, কোথাও পাঠানো হয় না", "Pages and songs stay on this phone and are never sent anywhere");
+        T.p("s_history_open", "হিস্টরি দেখুন", "Open history");
+        T.p("s_data_saver", "কম ডেটায় গান", "Data saver for music");
+        T.p("s_data_saver_hint", "গান কম মানে চলবে, মোবাইল ডেটা কম লাগবে", "Streams lower quality audio to use less data");
+    }
+}
