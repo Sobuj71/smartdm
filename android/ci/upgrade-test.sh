@@ -14,6 +14,12 @@ tap_text() {
   for i in $(seq 1 "${2:-15}"); do
     adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
     adb pull /sdcard/ui.xml /tmp/ui.xml > /dev/null 2>&1
+    # ইমুলেটরের লঞ্চার মাঝে মাঝে "isn't responding" দেখায়, সেটা সরিয়ে আবার দেখা
+    if grep -q "isn.t responding" /tmp/ui.xml; then
+      W=$(python3 -I -c "import re,sys;t=open(sys.argv[1]).read();m=re.search(r'text=\"Wait\"[^>]*bounds=\"\[(\d+),(\d+)\]\[(\d+),(\d+)\]',t);print((int(m[1])+int(m[3]))//2,(int(m[2])+int(m[4]))//2) if m else ''" /tmp/ui.xml)
+      [ -n "$W" ] && adb shell input tap $W && log "dismissed a launcher not-responding box"
+      sleep 2; continue
+    fi
     XY=$(python3 -I - "$1" /tmp/ui.xml <<'PY'
 import re, sys, xml.etree.ElementTree as ET
 pat = re.compile(sys.argv[1], re.I)
