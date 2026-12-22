@@ -1,5 +1,8 @@
 // ভিডিও পেজে ভাসমান "SmartDM দিয়ে নামান" বাটন + পেজে চলা ভিডিও/অডিওর তালিকা (IDM-এর প্যানেলের মতো)
 (function () {
+  // Chrome Web Store-এর কপিতে (build/webstore-pack.js এটাকে true করে) YouTube-এ এক্সটেনশন কিছুই দেখায় না
+  const STORE_BUILD = false;
+  if (STORE_BUILD && /(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be)$/i.test(location.hostname)) return;
   // পেজের সব লিংক (IDM-এর "Download All") — ফ্রেমের ভেতরেও কাজ করে
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (msg.type !== 'links') return;
