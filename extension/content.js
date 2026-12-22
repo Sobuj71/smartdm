@@ -43,7 +43,7 @@
     const au = list.filter((x) => x.kind === 'audio').sort((a, b) => (b.size || 0) - (a.size || 0))[0];
     list.slice(0, 10).forEach((m) => row(`${ICON[m.kind] || '🎬'} ${m.name}`, m.kind === 'stream' ? 'স্ট্রিম' : fmt(m.size) + (m.kind === 'video' && au ? ' • সাউন্ডসহ' : ''),
       () => ask(m.kind === 'stream' ? { type: 'video', url: m.url, referrer: location.href } : m.kind === 'video' && au ? { type: 'pair', video: m.url, audio: au.url, referrer: location.href } : { type: 'file', url: m.url, filename: '', referrer: location.href }, done)));
-    row('🌐 পুরো পেজ থেকে ভিডিও খুঁজুন (yt-dlp)', '', () => ask({ type: 'video', url: location.href, referrer: location.href }, done));
+    row('🌐 পুরো পেজ থেকে ভিডিও খুঁজুন', '', () => ask({ type: 'video', url: location.href, referrer: location.href }, done));
     (document.fullscreenElement || document.documentElement).appendChild(panel);
     place();
   }
