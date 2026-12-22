@@ -61,7 +61,9 @@ final class Restore {
         android.content.SharedPreferences sp = PrefsX.sp();
         if (sp.getBoolean("restore_checked", false)) return;
         sp.edit().putBoolean("restore_checked", true).apply();
-        if (!likelyLost()) return;
+        boolean lost = likelyLost();
+        android.util.Log.i("SmartDM", "RESTORE offer lost=" + lost);
+        if (!lost) return;
         ask(a);
     }
 

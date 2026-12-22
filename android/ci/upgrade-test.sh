@@ -29,7 +29,9 @@ PY
     if [ -n "$XY" ]; then adb shell input tap $XY; log "tapped '$1' at $XY"; return 0; fi
     sleep 1
   done
-  log "NOT FOUND on screen: $1"; return 1
+  log "NOT FOUND on screen: $1"
+  log "screen texts: $(grep -oE 'text="[^"]+"' /tmp/ui.xml | head -20 | tr '\n' ' ')"
+  return 1
 }
 
 adb wait-for-device
@@ -73,6 +75,7 @@ adb logcat -c
 adb shell am start -W -n $PKG/.MainActivity --ei tab 0 --ez test_restore_offer true > /dev/null
 wait_log "HUB loaded" 20 && log "after reinstall: $(adb logcat -d -s SmartDM:* | grep 'HUB loaded' | tail -1)"
 shot 03-reinstall-offer 4
+log "$(adb logcat -d -s SmartDM:* | grep 'RESTORE offer' | tail -1)"
 if tap_text "ফোল্ডার দেখান|Show folder" 15; then
   shot 04-folder-picker 4
   tap_text "use this folder" 20 && shot 05-allow 3
