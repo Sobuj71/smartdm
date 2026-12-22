@@ -43,6 +43,9 @@ public final class Hub {
                 items.add(it);
             }
         }
+        int doneN = 0;
+        for (Item it : all) if (it.status == Item.DONE) doneN++;
+        android.util.Log.i("SmartDM", "HUB loaded items=" + all.size() + " done=" + doneN);
         HandlerThread ht = new HandlerThread("smartdm-hub");
         ht.start();
         h = new Handler(ht.getLooper());
@@ -97,6 +100,12 @@ public final class Hub {
         synchronized (items) { items.add(0, it); }
         kick();
         return it;
+    }
+
+    /** আগে নামানো ফাইল তালিকায় ফেরানো (Restore.java): আবার নামানো হয় না, শুধু সম্পন্ন হিসেবে জমা */
+    static void addDone(Item it) {
+        db.insert(it);
+        synchronized (items) { items.add(0, it); }
     }
 
     public static boolean duplicate(String url) {

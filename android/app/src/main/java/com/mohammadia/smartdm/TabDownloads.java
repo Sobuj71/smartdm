@@ -30,6 +30,7 @@ public class TabDownloads {
     final TextView[] chips = new TextView[3];
     final ListFilter types;   // ফাইলের ধরন আর নাম দিয়ে খোঁজা (ListFilter.java)
     String clipLink;
+    View restoreBtn;
 
     public TabDownloads(Activity a) {
         this.a = a;
@@ -130,6 +131,9 @@ public class TabDownloads {
         TextView e2 = Ui.text(a, T.s("empty_hint"), 13.5f, Pal.sub, false);
         e2.setGravity(Gravity.CENTER);
         empty.addView(e2);
+        // অ্যাপ আবার বসালে তালিকা খালি হয়, ফাইল ফোনেই থাকে: সেগুলো ফেরানোর বোতাম (Restore.java)
+        restoreBtn = Ui.button(a, Icon.FOLDER, T.s("rs_btn"), 2, v -> Restore.ask(a));
+        empty.addView(restoreBtn, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 18, 0, 0));
         root.addView(empty);
     }
 
@@ -164,6 +168,7 @@ public class TabDownloads {
             list.addView(r.view, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 10));
         }
         empty.setVisibility(rows.isEmpty() && types.idle() ? View.VISIBLE : View.GONE);
+        if (restoreBtn != null) restoreBtn.setVisibility(Restore.noneDone() ? View.VISIBLE : View.GONE);
         types.noMatch(rows.isEmpty() && !types.idle());
     }
 
