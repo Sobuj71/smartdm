@@ -9,10 +9,10 @@ const NEED_OK = 'আগে খোলা পাতায় SmartDM-কে অন
 // স্টোরের কপিতে ব্যবহারকারী "রাজি আছি" না চাপা পর্যন্ত কোনো তথ্য SmartDM অ্যাপে যায় না
 let consent = !STORE_BUILD;
 if (STORE_BUILD) chrome.storage.local.get({ consent: false }, (v) => { consent = !!v.consent; });
-chrome.storage.onChanged.addListener((c, area) => { if (STORE_BUILD && area === 'local' && c.consent) consent = !!c.consent.newValue; });
+if (STORE_BUILD) chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && c.consent) consent = !!c.consent.newValue; });
 async function hasConsent() { if (!STORE_BUILD) return true; const v = await chrome.storage.local.get({ consent: false }); consent = !!v.consent; return consent; }
 function askConsent() { chrome.tabs.create({ url: chrome.runtime.getURL('consent.html') }); }
-chrome.runtime.onInstalled.addListener((d) => { if (STORE_BUILD && d.reason === 'install') askConsent(); });
+if (STORE_BUILD) chrome.runtime.onInstalled.addListener((d) => { if (d && d.reason === 'install') askConsent(); });
 
 const API = 'http://127.0.0.1:6800';
 const H = { 'Content-Type': 'application/json', 'X-SmartDM': '1' };
