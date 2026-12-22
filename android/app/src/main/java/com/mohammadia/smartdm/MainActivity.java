@@ -51,6 +51,12 @@ public class MainActivity extends Activity {
         String ou = getIntent().getStringExtra("open_url");
         if (ou != null) h.post(() -> openUrl(ou));
         if (!debuggable(this)) UpdateCheck.check(this, false); // দিনে একবার সাইট থেকে নতুন ভার্সন দেখা
+        if (!debuggable(this) || getIntent().getBooleanExtra("test_restore_offer", false)) h.postDelayed(() -> Restore.offerOnce(this), 1200);   // আবার বসানোর পর আগের ফাইল ফেরানোর প্রস্তাব, একবারই
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req == Restore.REQ && res == RESULT_OK) Restore.onResult(this, data, () -> { if (tDl != null) tDl.rebuild(); });
     }
 
     /** শুধু টেস্ট বিল্ডে: ইমুলেটরে স্ক্রিনশট নেওয়ার জন্য থিম/ভাষা/ট্যাব বদলানো */
@@ -90,6 +96,18 @@ public class MainActivity extends Activity {
         if (i.getBooleanExtra("test_full", false)) h.postDelayed(() -> { if (tBr != null) tBr.full(true); }, 6000);
         if ("history".equals(i.getStringExtra("test_open"))) h.postDelayed(() -> startActivity(new Intent(this, HistoryActivity.class).putExtra("kind", i.getIntExtra("test_kind", 0))), 500);
         if ("nowplaying".equals(i.getStringExtra("test_open"))) h.postDelayed(() -> NowPlayingActivity.open(this), 500);
+        if (i.getBooleanExtra("test_restore_pick", false)) h.postDelayed(() -> Restore.pick(this), 800);
+        if (i.getBooleanExtra("test_read_done", false)) new Thread(() -> {   // সম্পন্ন ফাইলগুলো সত্যিই পড়া যায় কিনা
+            for (Item it : Hub.snapshot()) {
+                if (it.status != Item.DONE || it.finalUri == null) continue;
+                long n = 0;
+                try (java.io.InputStream in = getContentResolver().openInputStream(android.net.Uri.parse(it.finalUri))) {
+                    byte[] b = new byte[65536]; int r;
+                    while ((r = in.read(b)) > 0) n += r;
+                } catch (Exception e) { n = -1; }
+                android.util.Log.i("SmartDM", "READ name=" + it.name + " bytes=" + n + " size=" + it.total);
+            }
+        }).start();
         if (i.getBooleanExtra("test_open_detail", false)) {
             java.util.List<Item> all = Hub.snapshot();
             if (!all.isEmpty()) h.postDelayed(() -> startActivity(new Intent(this, DetailActivity.class).putExtra("id", all.get(0).id)), 400);

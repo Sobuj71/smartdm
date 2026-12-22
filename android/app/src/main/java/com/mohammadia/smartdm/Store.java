@@ -142,6 +142,8 @@ public final class Store {
         try {
             Uri u = Uri.parse(it.finalUri);
             if ("file".equals(u.getScheme())) { new File(u.getPath()).delete(); return; }
+            // তালিকায় ফেরানো ফাইল (Restore.java) ফোল্ডার-অনুমতির ঠিকানায় থাকে, সেটা অন্যভাবে মোছে
+            if (android.provider.DocumentsContract.isDocumentUri(c, u)) { android.provider.DocumentsContract.deleteDocument(c.getContentResolver(), u); return; }
             c.getContentResolver().delete(u, null, null);
         } catch (Exception ignored) { }
     }

@@ -77,9 +77,10 @@ public class ItemRow {
         boolean inVault = Vault.has(it);
         if (it.status == Item.DONE && !inVault) pm.getMenu().add(0, 1, 0, PlayerActivity.playable(it) ? T.s("open_other") : T.s("open_file"));
         if (it.status == Item.DONE) pm.getMenu().add(0, 8, 0, T.s(inVault ? "vault_out" : "vault_in"));
-        if (!PcLink.addr().isEmpty()) pm.getMenu().add(0, 7, 0, T.s("pc_send"));
-        pm.getMenu().add(0, 2, 0, T.s("copy_link"));
-        pm.getMenu().add(0, 3, 0, T.s("restart"));
+        boolean hasUrl = it.url != null && !it.url.isEmpty();   // তালিকায় ফেরানো পুরনো ফাইলের লিংক জানা নেই
+        if (hasUrl && !PcLink.addr().isEmpty()) pm.getMenu().add(0, 7, 0, T.s("pc_send"));
+        if (hasUrl) pm.getMenu().add(0, 2, 0, T.s("copy_link"));
+        if (hasUrl) pm.getMenu().add(0, 3, 0, T.s("restart"));
         pm.getMenu().add(0, 4, 0, T.s("remove_list"));
         if (it.status == Item.DONE) pm.getMenu().add(0, 5, 0, T.s("delete_file"));
         pm.setOnMenuItemClickListener(m -> {

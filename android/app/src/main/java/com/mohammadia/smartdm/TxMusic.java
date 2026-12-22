@@ -159,5 +159,6 @@ final class TxMusic {
         T.p("br_m_pip", "ভাসমান ভিডিও", "Floating video");
         T.p("br_full_hint", "বের হতে পেছনের বোতাম চাপুন", "Press back to exit");
         T.p("pip_no_video", "এখন কোনো ভিডিও চলছে না", "No video is playing");
+        Restore.strings();   // আগের ডাউনলোড তালিকায় ফেরানো (Restore.java)
     }
 }

@@ -291,9 +291,10 @@ public class DetailActivity extends Activity {
         Item it = Hub.get(id);
         if (it == null) return;
         PopupMenu pm = new PopupMenu(this, anchor);
-        pm.getMenu().add(0, 1, 0, T.s("copy_link"));
+        boolean hasUrl = it.url != null && !it.url.isEmpty();   // তালিকায় ফেরানো পুরনো ফাইলের লিংক জানা নেই
+        if (hasUrl) pm.getMenu().add(0, 1, 0, T.s("copy_link"));
         pm.getMenu().add(0, 2, 0, T.s("open_folder"));
-        pm.getMenu().add(0, 3, 0, T.s("restart"));
+        if (hasUrl) pm.getMenu().add(0, 3, 0, T.s("restart"));
         pm.getMenu().add(0, 4, 0, T.s("remove_list"));
         if (it.status == Item.DONE) pm.getMenu().add(0, 5, 0, T.s("delete_file"));
         pm.setOnMenuItemClickListener(m -> {

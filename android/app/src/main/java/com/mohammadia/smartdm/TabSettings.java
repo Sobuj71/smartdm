@@ -108,6 +108,8 @@ public class TabSettings {
         ab.addView(Ui.text(a, "SmartDM " + ver + " • Mohammadia Digital", 13.5f, Pal.text, false));
         ab.addView(Ui.text(a, T.s("s_folder"), 12.5f, Pal.sub, false), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 4, 0, 10));
         ab.addView(Ui.button(a, Icon.GLOBE, T.s("check_update"), 2, v -> UpdateCheck.check(a, true)), Ui.lp(Ui.MATCH, Ui.WRAP));
+        ab.addView(Ui.text(a, T.s("rs_hint"), 12.5f, Pal.sub, false), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 14, 0, 8));
+        ab.addView(Ui.button(a, Icon.FOLDER, T.s("rs_btn"), 2, v -> Restore.pick(a)), Ui.lp(Ui.MATCH, Ui.WRAP));
     }
 
     String ytText() {
