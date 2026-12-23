@@ -374,7 +374,7 @@ $('#nuCancel').onclick = () => $('#dlgUrl').close();
 $('#nuOk').onclick = async () => { const r = await dm.updateUrl(nuId, $('#nuUrl').value); if (!r.ok) { $('#nuErr').textContent = r.error; return; } $('#dlgUrl').close(); };
 
 // ===== নতুন ভার্সন =====
-function showUpd(v) { if (!v || sessionStorage.getItem('updX') === v) return; $('#updTxt').textContent = `SmartDM-এর নতুন ভার্সন ${v} এসেছে।`; $('#upd').hidden = false; }
+function showUpd(v) { if (!v || sessionStorage.getItem('updX') === v) return; $('#updTxt').textContent = `SmartDM-এর নতুন ভার্সন ${v} এসেছে।`; $('#btnUpd').hidden = false; $('#btnUpd').disabled = false; $('#upd').hidden = false; }
 dm.latest().then(showUpd); dm.onNewVersion(showUpd);
 $('#btnUpd').onclick = () => { $('#btnUpd').disabled = true; $('#updTxt').textContent = 'নতুন ভার্সন নামানো হচ্ছে…'; dm.openReleases(); };
 dm.onUpdProgress((p) => {
@@ -383,4 +383,19 @@ dm.onUpdProgress((p) => {
   if (p.done) { $('#updTxt').textContent = 'নামানো শেষ। ইনস্টলার খুলছে, SmartDM বন্ধ হয়ে নতুন ভার্সন বসবে।'; return; }
   $('#updTxt').textContent = p.pct >= 0 ? `নতুন ভার্সন নামানো হচ্ছে… ${p.pct}%` : 'নতুন ভার্সন নামানো হচ্ছে…';
 });
+// "আপডেট দেখুন": এখনই দেখে, নতুন থাকলে সাথে সাথে নামানো শুরু
+let chkBusy = false;
+async function checkNow() {
+  if (chkBusy) return; chkBusy = true;
+  const t = $('#chkUpdTxt'); t.textContent = 'দেখা হচ্ছে…';
+  try {
+    const r = await dm.checkUpdate();
+    if (r.isNew) { sessionStorage.removeItem('updX'); showUpd(r.latest); t.textContent = 'আপডেট দেখুন'; $('#btnUpd').click(); return; }
+    $('#upd').hidden = false; $('#btnUpd').hidden = true;
+    $('#updTxt').textContent = r.latest ? `আপনার SmartDM ${r.current} সর্বশেষ ভার্সন।` : 'এখন নতুন ভার্সন দেখা গেল না, নেট সংযোগ দেখে আবার চাপুন।';
+    t.textContent = 'আপডেট দেখুন';
+  } finally { chkBusy = false; }
+}
+$('#btnChkUpd').onclick = checkNow;
+dm.onCheckNow(checkNow);
 $('#btnUpdX').onclick = () => { sessionStorage.setItem('updX', $('#updTxt').textContent); $('#upd').hidden = true; };

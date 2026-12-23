@@ -865,14 +865,16 @@ function startApi(manager, { port = 6800, onShow, onExtension, onBatch, onAsk } 
     const allowed = origin.startsWith('chrome-extension://') || origin.startsWith('moz-extension://');
     if (allowed) {
       res.setHeader('Access-Control-Allow-Origin', origin);
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-SmartDM, X-SmartDM-UA');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-SmartDM, X-SmartDM-UA, X-SmartDM-Ver');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     }
     if (req.method === 'OPTIONS') { res.writeHead(allowed ? 204 : 403); return res.end(); }
     const json = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
     if (req.headers['x-smartdm'] !== '1' || (origin && !allowed)) return json(403, { ok: false, error: 'forbidden' });
-    if (allowed && req.headers['x-smartdm-ua']) setBrowserUA(req.headers['x-smartdm-ua']);
-    if (allowed && onExtension) { const m = /[?&]v=([\d.]{1,20})/.exec(req.url); onExtension(m ? m[1] : (req.url === '/ping' ? '1.0.0' : null)); } // পুরনো এক্সটেনশন ভার্সন পাঠায় না
+    // এক্সটেনশনের GET অনুরোধে Chrome অনেক সময় Origin পাঠায় না; X-SmartDM হেডার থাকায় সেটা কোনো ওয়েব পেজ নয় (পেজ এই হেডার দিলে Origin যায়)
+    const fromExt = allowed || !origin;
+    if (fromExt && req.headers['x-smartdm-ua']) setBrowserUA(req.headers['x-smartdm-ua']);
+    if (fromExt && onExtension) { const m = /[?&]v=([\d.]{1,20})/.exec(req.url) || /^([\d.]{1,20})$/.exec(req.headers['x-smartdm-ver'] || ''); onExtension(m ? m[1] : (req.url === '/ping' ? '1.0.0' : null)); } // পুরনো এক্সটেনশন ভার্সন পাঠায় না
     if (req.method === 'GET' && /^\/ping(\?|$)/.test(req.url)) return json(200, { ok: true, app: 'SmartDM' });
     if (req.method === 'POST' && req.url === '/batch') { // পেজের সব লিংক (IDM-এর "Download All")
       let body = '';
