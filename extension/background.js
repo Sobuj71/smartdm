@@ -15,7 +15,8 @@ function askConsent() { chrome.tabs.create({ url: chrome.runtime.getURL('consent
 if (STORE_BUILD) chrome.runtime.onInstalled.addListener((d) => { if (d && d.reason === 'install') askConsent(); });
 
 const API = 'http://127.0.0.1:6800';
-const H = { 'Content-Type': 'application/json', 'X-SmartDM': '1' };
+// ব্রাউজারের আসল User-Agent অ্যাপকে জানানো: লগইন/Cloudflare-এর কুকি এই UA-র সাথে বাঁধা থাকে
+const H = { 'Content-Type': 'application/json', 'X-SmartDM': '1', ...(typeof navigator !== 'undefined' && navigator.userAgent ? { 'X-SmartDM-UA': navigator.userAgent } : {}) };
 const VIDEO_SITES = /^https?:\/\/([^/]*\.)?(youtube\.com|youtu\.be|facebook\.com|fb\.watch|vimeo\.com|dailymotion\.com|twitter\.com|x\.com|instagram\.com|tiktok\.com)\//i;
 const SKIP_EXT = /\.(html?|php|aspx?)(\?|$)/i;
 
@@ -27,6 +28,18 @@ async function send(payload) {
   if (!payload.cookie) payload.cookie = await cookieFor(payload.url);
   const r = await fetch(API + '/add', { method: 'POST', headers: H, body: JSON.stringify(payload) });
   return r.json();
+}
+// ব্রাউজারের ডাউনলোড বাতিলের আগে অ্যাপকে দিয়ে লিংকটা যাচাই: অ্যাপ নামাতে না পারলে Chrome-ই নামাবে, ফাইল হারাবে না।
+// পুরনো অ্যাপে /check নেই (404): তখন আগের মতো অ্যাপেই পাঠানো হয়।
+async function canTake(payload) {
+  try {
+    const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 20000);
+    const r = await fetch(API + '/check', { method: 'POST', headers: H, body: JSON.stringify(payload), signal: ctl.signal });
+    clearTimeout(t);
+    if (r.status === 404) return true;
+    const j = await r.json();
+    return !!(j && j.ok);
+  } catch (e) { return true; } // যাচাই সময়মতো না এলে আগের মতো
 }
 function badge(text, color) { chrome.action.setBadgeText({ text }); chrome.action.setBadgeBackgroundColor({ color }); setTimeout(() => chrome.action.setBadgeText({ text: '' }), 2500); }
 
@@ -69,7 +82,9 @@ chrome.downloads.onCreated.addListener(async (item) => {
     if (!/^https?:/i.test(url) || SKIP_EXT.test(new URL(url).pathname) && !item.filename) return;
     if (!(await alive())) return; // অ্যাপ বন্ধ থাকলে Chrome নিজেই ডাউনলোড করবে
     const name = item.filename ? item.filename.split(/[\\/]/).pop() : '';
-    const r = await send({ url, filename: name, referrer: item.referrer });
+    const cookie = await cookieFor(url);
+    if (!(await canTake({ url, filename: name, referrer: item.referrer, cookie, mime: item.mime || '' }))) { badge('!', '#f59e0b'); return; } // Chrome নিজেই নামাক
+    const r = await send({ url, filename: name, referrer: item.referrer, cookie });
     if (r.ok) { chrome.downloads.cancel(item.id, () => chrome.downloads.erase({ id: item.id })); badge('✔', '#16a34a'); }
   } catch (e) { /* Chrome-এর ডাউনলোড চলতে দিন */ }
 });

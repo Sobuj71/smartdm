@@ -2,7 +2,8 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, clipboard, Notification, net, powerSaveBlocker } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { DownloadManager, startApi, setProxy, expandBatch } = require('./engine');
+const { DownloadManager, startApi, setProxy, expandBatch, setAltOpener } = require('./engine');
+const { makeChromiumOpener } = require('./chromium-net');
 const { execFile, spawn } = require('child_process');
 const cfgExt = require('./config');
 const STATS_URL = 'https://smartdm.sksobuj7171.workers.dev/api/ping';
@@ -81,6 +82,8 @@ app.whenReady().then(async () => {
   let extSeenAt = cfg.extSeenAt || 0;
   // অতিরিক্ত সেটিংস: প্রক্সি, ক্লিপবোর্ড, অ্যান্টিভাইরাস, থিম, সম্পন্ন হলে নোটিফিকেশন
   const opt = { askFirst: true, clipboard: true, avScan: false, avPath: '', theme: 'dark', lang: 'bn', notify: true, stats: true, proxy: { enabled: false, host: '', port: 8080, user: '', pass: '' }, ...(cfg.opt || {}) };
+  // সাইট Node-এর সংযোগ আটকালে (লগইন/Cloudflare-সুরক্ষিত ফাইল) অ্যাপের Chromium নেটওয়ার্ক দিয়ে আবার চাওয়া
+  try { setAltOpener(makeChromiumOpener(net, { session: require('electron').session.fromPartition('smartdm-net') })); } catch (e) { /* পুরনো Electron */ }
   const applyProxy = () => setProxy(opt.proxy && opt.proxy.enabled ? opt.proxy : null);
   applyProxy(); currentTheme = opt.theme;
   const saveCfg = () => { try { Object.assign(cfg, { defaultDir: manager.settings.defaultDir, maxActive: manager.settings.maxActive, maxSegments: manager.settings.maxSegments, speedLimit: manager.settings.speedLimit, scheduler: manager.settings.scheduler, extSeenAt, opt }); fs.writeFileSync(cfgFile, JSON.stringify(cfg)); } catch (e) { /* ignore */ } };
