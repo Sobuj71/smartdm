@@ -49,13 +49,26 @@ function tunnel(u) {
     r.end();
   });
 }
+// ব্রাউজারের আসল User-Agent (এক্সটেনশন পাঠায়)। লগইন/Cloudflare-সুরক্ষিত সাইটের কুকি ব্রাউজারের UA-র সাথে বাঁধা থাকে,
+// তাই অন্য UA পাঠালে সাইট "যাচাই" পাতা দেয়।
+let BROWSER_UA = '';
+function setBrowserUA(ua) { ua = String(ua || ''); if (/^Mozilla\/5\.0 /.test(ua) && ua.length < 400 && !/[\r\n]/.test(ua)) BROWSER_UA = ua; }
+function getBrowserUA() { return BROWSER_UA || UA; }
+// বিকল্প সংযোগ (অ্যাপের Chromium নেটওয়ার্ক): Node-এর সংযোগ সাইট আটকে দিলে (HTTP 403/503) একই লিংক এই পথে আবার চাওয়া হয়।
+// Chromium-এর সংযোগ ব্রাউজারের মতো দেখায়, তাই Cloudflare-এর মতো সুরক্ষা সাধারণত খুলে দেয়।
+let ALT = null; const altHosts = new Set();
+function setAltOpener(fn) { ALT = typeof fn === 'function' ? fn : null; altHosts.clear(); }
+const BLOCKED = (res) => res.statusCode === 403 || res.statusCode === 503;
+const challenged = (res) => !!(res.headers && (res.headers['cf-mitigated'] || (/cloudflare/i.test(res.headers.server || '') && BLOCKED(res) && /text\/html/i.test(res.headers['content-type'] || ''))));
+// দুটো হোস্ট একই সাইটের কিনা (শেষ দুই অংশ মিলিয়ে): অন্য সাইটে রিডাইরেক্ট হলে কুকি পাঠানো হয় না, ব্রাউজারও পাঠায় না
+const siteOf = (h) => bare(String(h || '')).toLowerCase().split(':')[0].split('.').slice(-2).join('.');
 const basic = (user, pass) => 'Basic ' + Buffer.from(user + ':' + (pass || '')).toString('base64');
 
 async function open(url, { method = 'GET', headers = {} } = {}, left = 8) {
   let u;
   try { u = new URL(url); } catch (e) { throw new Error('অবৈধ লিংক'); }
   if (!/^https?:$/.test(u.protocol)) throw new Error('শুধু http/https লিংক চলবে');
-  const h = { 'User-Agent': UA, Accept: '*/*', ...headers };
+  const h = { 'User-Agent': getBrowserUA(), Accept: '*/*', ...headers };
   if (u.username && !h.Authorization) h.Authorization = basic(decodeURIComponent(u.username), decodeURIComponent(u.password));
   const clean = new URL(u.href); clean.username = ''; clean.password = '';
   let lib, opts;
@@ -68,17 +81,30 @@ async function open(url, { method = 'GET', headers = {} } = {}, left = 8) {
     lib = u.protocol === 'https:' ? https : http;
     opts = { protocol: u.protocol, hostname: bare(u.hostname), port: u.port, path: u.pathname + u.search, method, headers: h };
   }
-  const res = await new Promise((resolve, reject) => {
-    const req = lib.request(opts, resolve);
-    req.on('error', reject);
-    req.setTimeout(30000, () => req.destroy(new Error('সংযোগের সময় শেষ')));
-    req.end();
-  });
+  const useAlt = ALT && !PROXY; // প্রক্সি চালু থাকলে ব্যবহারকারীর প্রক্সিই চলবে
+  const viaAlt = () => ALT(clean.href, { method, headers: h });
+  let res;
+  if (useAlt && altHosts.has(u.host)) res = await viaAlt(); // এই সাইট আগেই Node-এর সংযোগ আটকেছে
+  else {
+    res = await new Promise((resolve, reject) => {
+      const req = lib.request(opts, resolve);
+      req.on('error', reject);
+      req.setTimeout(30000, () => req.destroy(new Error('সংযোগের সময় শেষ')));
+      req.end();
+    });
+    if (useAlt && BLOCKED(res)) {
+      let alt = null;
+      try { alt = await viaAlt(); } catch (e) { /* বিকল্প পথও ব্যর্থ: আগের উত্তরই থাকবে */ }
+      if (alt && !(BLOCKED(alt) && challenged(alt))) { res.resume(); res = alt; if (res.statusCode < 400) altHosts.add(u.host); }
+      else if (alt) alt.resume();
+    }
+  }
   if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && left > 0) {
     res.resume();
     const next = new URL(res.headers.location, u);
     const nh = { ...headers };
     if (next.host !== u.host) delete nh.Authorization; // অন্য সাইটে পাসওয়ার্ড পাঠানো হবে না
+    if (siteOf(next.host) !== siteOf(u.host)) delete nh.Cookie; // অন্য সাইটে লগইন কুকি নয় (ব্রাউজারও পাঠায় না)
     return open(next.href, { method, headers: nh }, left - 1);
   }
   res.finalUrl = u.href;
@@ -276,7 +302,7 @@ class DownloadManager extends EventEmitter {
 
   async probeUrl(url, headers = {}) {
     const p = await this._probe({ url, headers });
-    return { name: p.name, size: p.size, resumable: p.resumable };
+    return { name: p.name, size: p.size, resumable: p.resumable, ct: p.ct };
   }
 
   redownload(id) {
@@ -501,7 +527,12 @@ class DownloadManager extends EventEmitter {
   async _probe(it) {
     // Range: 0-0 দিয়ে সাইজ ও resume সাপোর্ট জানা
     const res = await open(it.url, { headers: { ...it.headers, Range: 'bytes=0-0' } });
-    if (res.statusCode >= 400) { res.resume(); throw new Error(`সার্ভার ত্রুটি: HTTP ${res.statusCode}`); }
+    if (res.statusCode >= 400) {
+      res.resume();
+      if (challenged(res)) throw new Error('সাইটটা ব্রাউজার যাচাই (Cloudflare) চাইছে, তাই SmartDM সরাসরি নামাতে পারল না');
+      if (res.statusCode === 401 || res.statusCode === 403) throw new Error(`সাইট লগইন বা অনুমতি চাইছে (HTTP ${res.statusCode}); ব্রাউজারের ডাউনলোড বোতাম থেকে আবার চেষ্টা করুন`);
+      throw new Error(`সার্ভার ত্রুটি: HTTP ${res.statusCode}`);
+    }
     let size = 0, resumable = false;
     if (res.statusCode === 206) {
       const m = /\/(\d+)$/.exec(res.headers['content-range'] || '');
@@ -511,9 +542,9 @@ class DownloadManager extends EventEmitter {
       resumable = /bytes/i.test(res.headers['accept-ranges'] || '') && size > 0;
     }
     const name = nameFromHeaders(res, res.finalUrl);
-    const finalUrl = res.finalUrl;
+    const finalUrl = res.finalUrl, ct = String(res.headers['content-type'] || '');
     res.destroy();
-    return { size, resumable, name, finalUrl };
+    return { size, resumable, name, finalUrl, ct };
   }
 
   async _runFile(it, c) {
@@ -834,12 +865,13 @@ function startApi(manager, { port = 6800, onShow, onExtension, onBatch, onAsk } 
     const allowed = origin.startsWith('chrome-extension://') || origin.startsWith('moz-extension://');
     if (allowed) {
       res.setHeader('Access-Control-Allow-Origin', origin);
-      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-SmartDM');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type, X-SmartDM, X-SmartDM-UA');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
     }
     if (req.method === 'OPTIONS') { res.writeHead(allowed ? 204 : 403); return res.end(); }
     const json = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
     if (req.headers['x-smartdm'] !== '1' || (origin && !allowed)) return json(403, { ok: false, error: 'forbidden' });
+    if (allowed && req.headers['x-smartdm-ua']) setBrowserUA(req.headers['x-smartdm-ua']);
     if (allowed && onExtension) { const m = /[?&]v=([\d.]{1,20})/.exec(req.url); onExtension(m ? m[1] : (req.url === '/ping' ? '1.0.0' : null)); } // পুরনো এক্সটেনশন ভার্সন পাঠায় না
     if (req.method === 'GET' && /^\/ping(\?|$)/.test(req.url)) return json(200, { ok: true, app: 'SmartDM' });
     if (req.method === 'POST' && req.url === '/batch') { // পেজের সব লিংক (IDM-এর "Download All")
@@ -854,6 +886,23 @@ function startApi(manager, { port = 6800, onShow, onExtension, onBatch, onAsk } 
           if (onBatch) onBatch({ links, referrer: d.referrer || '', cookie: d.cookie || '' });
           json(200, { ok: true, count: links.length });
         } catch (e) { json(400, { ok: false, error: e.message }); }
+      });
+      return;
+    }
+    if (req.method === 'POST' && req.url === '/check') { // ব্রাউজারের ডাউনলোড বাতিলের আগে: SmartDM কি নিজে এটা নামাতে পারবে?
+      let body = '';
+      req.on('data', (d) => { body += d; if (body.length > 1e6) req.destroy(); });
+      req.on('end', async () => {
+        try {
+          const d = JSON.parse(body || '{}');
+          if (!/^https?:\/\//i.test(d.url || '')) return json(200, { ok: false, error: 'শুধু http/https লিংক চলবে' });
+          const h = {}; if (d.referrer) h.Referer = String(d.referrer); if (d.cookie) h.Cookie = String(d.cookie);
+          const p = await manager.probeUrl(String(d.url), h);
+          // ফাইল চাওয়া হয়েছিল অথচ সাইট একটা ওয়েব পাতা দিল: সাধারণত লগইন বা যাচাই পাতা
+          const wantHtml = /html/i.test(d.mime || '') || /\.html?$/i.test(d.filename || '');
+          if (/text\/html/i.test(p.ct || '') && !wantHtml && (d.mime || d.filename)) return json(200, { ok: false, error: 'সাইট ফাইলের বদলে একটা ওয়েব পাতা দিল (লগইন বা যাচাই পাতা)' });
+          json(200, { ok: true, size: p.size, name: p.name });
+        } catch (e) { json(200, { ok: false, error: e.message }); }
       });
       return;
     }
@@ -882,4 +931,4 @@ function startApi(manager, { port = 6800, onShow, onExtension, onBatch, onAsk } 
   });
 }
 
-module.exports = { DownloadManager, startApi, open, sanitize, setProxy, getProxy, expandBatch, isNetErr, isPlaylistUrl, playlistOnly, parsePlaylist, subLangs };
+module.exports = { DownloadManager, startApi, open, sanitize, setProxy, getProxy, setBrowserUA, getBrowserUA, setAltOpener, expandBatch, isNetErr, isPlaylistUrl, playlistOnly, parsePlaylist, subLangs };
