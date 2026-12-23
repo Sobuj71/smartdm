@@ -103,6 +103,16 @@ const fakeAlt = (url, { method, headers }) => new Promise((resolve, reject) => {
   console.log('PASS /check says whether SmartDM can take the file');
   api.close();
 
+  // ৬খ. এক্সটেনশনের ভার্সন: Origin ছাড়া GET (Chrome এক্সটেনশন এমনই পাঠায়) আর হেডারে ভার্সন, দুটোই ধরা পড়ে
+  const vers = []; const api3 = await startApi(dm, { port: 0, onExtension: (v) => vers.push(v) }); const ap3 = api3.address().port;
+  const hit = (p, headers, method = 'GET', body) => new Promise((r) => { const q = http.request({ host: '127.0.0.1', port: ap3, path: p, method, headers }, (s) => { s.resume(); s.on('end', () => r(s.statusCode)); }); q.end(body); });
+  assert.strictEqual(await hit('/ping?v=1.1.9', { 'x-smartdm': '1' }), 200);
+  await hit('/add', { 'x-smartdm': '1', origin: 'chrome-extension://abc', 'x-smartdm-ver': '1.1.9' }, 'POST', JSON.stringify({ url: base + '/plain.bin' }));
+  assert.strictEqual(await hit('/ping', { 'x-smartdm': '1', origin: 'https://evil.example' }), 403);
+  assert.deepStrictEqual(vers, ['1.1.9', '1.1.9']);
+  api3.close();
+  console.log('PASS extension version is read from origin-less pings and the version header');
+
   // ৭. এক্সটেনশন: অ্যাপ না পারলে Chrome-এর ডাউনলোড বাতিল হয় না; পুরনো অ্যাপে (/check নেই) আগের মতো
   const src = fs.readFileSync(path.join(__dirname, '..', 'extension', 'background.js'), 'utf8');
   const run = (checkReply) => {
@@ -130,7 +140,7 @@ const fakeAlt = (url, { method, headers }) => new Promise((resolve, reject) => {
   assert.deepStrictEqual(e1.sent, []); assert.deepStrictEqual(e1.cancelled, []);
   let e2 = run({ ok: true }); await e2.go(item);
   assert.strictEqual(e2.sent.length, 1); assert.strictEqual(e2.sent[0].cookie, 'sess=abc'); assert.strictEqual(e2.sent[0].filename, 'BDTV Pro.exe'); assert.deepStrictEqual(e2.cancelled, [9]);
-  assert.ok(e2.hdrs.every((h) => h && h['X-SmartDM-UA'] === UA));
+  assert.ok(e2.hdrs.every((h) => h && h['X-SmartDM-UA'] === UA && h['X-SmartDM-Ver'] === 'x'));
   let e3 = run(404); await e3.go(item);
   assert.strictEqual(e3.sent.length, 1); assert.deepStrictEqual(e3.cancelled, [9]);
   console.log('PASS extension keeps Chrome downloading when SmartDM cannot take the file');
