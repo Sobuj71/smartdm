@@ -1,0 +1,22 @@
+name: Windows login-file download test
+# লগইন/Cloudflare-সুরক্ষিত ফাইল: আসল Windows-এ সব টেস্ট আর অ্যাপের Chromium নেটওয়ার্ক দিয়ে নামানোর পরীক্ষা
+on:
+  push:
+    branches: ['fix/**']
+    paths: ['src/**', 'extension/**', 'test/**', 'package.json', '.github/workflows/windows-login-download-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install
+      - run: npm test
+      - name: অ্যাপের Chromium নেটওয়ার্ক দিয়ে আটকে যাওয়া ফাইল নামানো (Electron)
+        shell: bash
+        run: npx electron test/win/chromium-net.js 2>&1 | tee chromium-net.log; grep -q 'ALL CHROMIUM NET TESTS PASSED' chromium-net.log
