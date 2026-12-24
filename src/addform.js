@@ -76,7 +76,7 @@
       q('#note').value = ''; q('#note').rows = 1; q('#conns').value = '0'; q('#spdLim').value = '0'; q('#spdCustom').hidden = true; q('#spdCustom').value = '';
       q('#conns').options[0].textContent = `ডিফল্ট (${s.maxSegments})`;
       q('#startNow').checked = true; q('#resBadge').hidden = true; const tb = q('#tbRes'); if (tb) tb.hidden = true;
-      resetSpeed(); applyDir(); F.sync();
+      setMore(localStorage.getItem('addMore') === '1'); resetSpeed(); applyDir(); F.sync();
     },
     dir: () => curDir,
     setDir(d) { manual = true; curDir = d; showPath(); showFree(); },
@@ -114,6 +114,9 @@
     stop: stopSpeed,
   };
 
+  // কম লাগে এমন অপশন (লগইন, বিবরণ, কানেকশন, স্পিড) "আরও অপশন"-এ; খোলা রাখলে পরের বারও খোলা থাকে
+  function setMore(on) { q('#moreBox').hidden = !on; const b = q('#btnMore'); b.textContent = on ? 'কম অপশন ▴' : 'আরও অপশন ▾'; b.setAttribute('aria-expanded', String(on)); }
+  q('#btnMore').onclick = () => { const on = q('#moreBox').hidden; setMore(on); localStorage.setItem('addMore', on ? '1' : '0'); };
   q('#cat').onchange = () => { manual = false; applyDir(); };
   q('#btnCatAdd').onclick = () => { q('#catForm').hidden = !q('#catForm').hidden; if (!q('#catForm').hidden) { catList(); q('#catName').focus(); } };
   q('#catOk').onclick = addCat;

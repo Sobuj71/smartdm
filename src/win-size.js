@@ -3,10 +3,10 @@
 // তাই ১২৫%/১৫০% স্কেলিং-এও জানালা পর্দা ভরে ফেলে না।
 const SIZES = {
   main: { width: 1080, height: 680, ratio: 0.85 },
-  popup: { width: 660, height: 540, ratio: 0.85 },
-  add: { width: 660, height: 570, ratio: 0.85 },
+  popup: { width: 560, height: 500, ratio: 0.85 },
+  add: { width: 560, height: 370, ratio: 0.85 },
 };
-const POPUP_SHORT = 390; // "বিস্তারিত লুকান" অবস্থায় উচ্চতা
+const POPUP_SHORT = 350; // "বিস্তারিত লুকান" অবস্থায় উচ্চতা (পপআপ এভাবেই খোলে)
 
 function centered(wa, width, height) {
   return { width, height, x: Math.round(wa.x + (wa.width - width) / 2), y: Math.round(wa.y + (wa.height - height) / 2) };

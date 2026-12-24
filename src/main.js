@@ -29,7 +29,8 @@ const popups = new Map();
 function openPopup(id) {
   const old = popups.get(id); if (old && !old.isDestroyed()) { old.show(); old.focus(); return; }
   const { screen } = require('electron'); const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const w = new BrowserWindow({ ...fitSize('popup', wa), resizable: false, maximizable: false, minimizable: true, alwaysOnTop: true,
+  const full = fitSize('popup', wa), height = Math.min(POPUP_SHORT, full.height); // ছোট মাপে খোলে; "বিস্তারিত দেখুন" চাপলে বড় হয়
+  const w = new BrowserWindow({ ...full, height, y: Math.round(wa.y + (wa.height - height) / 2), resizable: false, maximizable: false, minimizable: true, alwaysOnTop: true,
     title: 'SmartDM ডাউনলোড', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(),
     icon: APP_ICON,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
@@ -43,7 +44,7 @@ function overlay(h = 34) { const c = OVERLAY[currentTheme] || OVERLAY.dark; retu
 function openAddWindow(data) {
   const { screen } = require('electron'); const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const size = fitSize('add', wa);
-  const w = new BrowserWindow({ ...size, minWidth: Math.min(560, size.width), minHeight: 360, resizable: true, maximizable: true, minimizable: true,
+  const w = new BrowserWindow({ ...size, minWidth: Math.min(520, size.width), minHeight: 300, resizable: true, maximizable: true, minimizable: true,
     alwaysOnTop: true, show: false, skipTaskbar: false, title: 'SmartDM — নতুন ডাউনলোড', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(),
     icon: APP_ICON,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
@@ -100,7 +101,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('dm:openDir', () => { fs.mkdirSync(manager.settings.defaultDir, { recursive: true }); shell.openPath(manager.settings.defaultDir); });
   ipcMain.handle('dm:win', (e, a) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w) return; if (a === 'close') w.close(); else if (a === 'min') w.minimize(); else if (a === 'max' && w.isMaximizable()) { if (w.isMaximized()) w.unmaximize(); else w.maximize(); } });
   ipcMain.handle('dm:resizeSelf', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const { screen } = require('electron'); const wa = screen.getDisplayMatching(w.getBounds()).workArea; const b = w.getBounds(); const want = h === 'short' ? POPUP_SHORT : h === 'full' ? SIZES.popup.height : Math.round(+h || b.height); const nh = Math.max(240, Math.min(want, wa.height - 40)); w.setBounds({ x: b.x, y: Math.max(wa.y, Math.min(b.y + Math.round((b.height - nh) / 2), wa.y + wa.height - nh)), width: b.width, height: nh }); });
-  ipcMain.handle('dm:fitAdd', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const { screen } = require('electron'); const wa = screen.getDisplayMatching(w.getBounds()).workArea; if (w.isMaximized()) return; const nh = Math.max(360, Math.min(Math.round(+h || SIZES.add.height), wa.height - 40)); const b = w.getBounds(); if (Math.abs(b.height - nh) > 4) w.setBounds({ x: b.x, y: Math.max(wa.y + 10, Math.round(wa.y + (wa.height - nh) / 2)), width: b.width, height: nh }); });
+  ipcMain.handle('dm:fitAdd', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const { screen } = require('electron'); const wa = screen.getDisplayMatching(w.getBounds()).workArea; if (w.isMaximized()) return; const nh = Math.max(300, Math.min(Math.round(+h || SIZES.add.height), wa.height - 40)); const b = w.getBounds(); if (Math.abs(b.height - nh) > 4) w.setBounds({ x: b.x, y: Math.max(wa.y + 10, Math.round(wa.y + (wa.height - nh) / 2)), width: b.width, height: nh }); });
   ipcMain.handle('dm:probe', (e, url, h) => manager.probeUrl(url, h && typeof h === 'object' ? { ...(h.cookie ? { Cookie: String(h.cookie) } : {}), ...(h.referrer ? { Referer: String(h.referrer) } : {}) } : {}).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
   // নতুন ডাউনলোড জানালার স্পিড মিটার: প্রতি জানালায় একবারে একটাই মাপ
   const speedTests = new Map();

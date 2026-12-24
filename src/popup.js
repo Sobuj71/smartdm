@@ -5,12 +5,12 @@ const T = (x) => (window.I18N ? I18N.t(x) : x);
 const fmt = (b) => { if (!b) return '0 B'; const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return b.toFixed(i ? 2 : 0) + ' ' + u[i]; };
 const hms = (s) => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : m ? `${m}:${String(x).padStart(2, '0')}` : `${x} ${T('সেকেন্ড')}`; };
 const kb = (b) => Math.round((b || 0) / 1024).toLocaleString('en-US') + ' KB';
-let last = null, closing = false, wasDone = false, hidden = false;
+let last = null, closing = false, wasDone = false, hidden = localStorage.getItem('popDetails') !== '1';
 const spark = new Array(40).fill(0);
 
 // ট্যাব
 document.querySelectorAll('.tab').forEach((t) => (t.onclick = () => showTab(t.dataset.t)));
-function showTab(k) { document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x.dataset.t === k)); ['status', 'limit', 'finish', 'conns'].forEach((p) => ($('p-' + p).hidden = p !== k)); if (k !== 'status' && hidden) setHidden(false); }
+function showTab(k) { document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x.dataset.t === k)); ['status', 'limit', 'finish', 'conns'].forEach((p) => ($('p-' + p).hidden = p !== k)); if (k === 'conns' && hidden) setHidden(false); }
 
 function segMap(el, v) {
   if (!v.segs || !v.segs.length) { el.innerHTML = `<i style="left:0;width:${v.percent.toFixed(1)}%"></i>`; return; }
@@ -79,7 +79,8 @@ $('bOpen').onclick = () => dm.openFile(id);
 $('bClose').onclick = () => window.close(); // শুধু জানালা বন্ধ, ডাউনলোড চলতে থাকে
 $('bFolder').onclick = () => dm.openFolder(id);
 $('bLimit').onclick = () => showTab('limit');
-$('bHide').onclick = () => setHidden(!hidden);
+$('bHide').onclick = () => { setHidden(!hidden); localStorage.setItem('popDetails', hidden ? '0' : '1'); };
+setHidden(hidden); // আগেরবার "বিস্তারিত" খোলা রাখা হলে বড়, না হলে ছোট
 $('bCopy').onclick = () => last && dm.copy(last.url);
 $('auto').onchange = () => { if (!$('auto').checked) closing = false; };
 $('lApply').onclick = () => dm.itemLimit(id, $('lOn').checked ? +$('lVal').value || 0 : 0);

@@ -122,3 +122,45 @@ body.lite .bigbar i{background:linear-gradient(90deg,#a18cff,#59bbff 55%,#35d6cf
 body.lite .segmap i{background:linear-gradient(90deg,#38a8ff,#14c4bd)}body.lite .segmap i.d{background:#7c5cff}
 body.lite .segmap u{background:#5c6886;opacity:.35}
 body.lite .graph .lnn,body.lite .gauge .g-fg{stroke:url(#gGauge)}
+
+/* ===== ছোট, স্ট্যান্ডার্ড মাপের ডাউনলোড পপআপ (৫৬০ চওড়া) ===== */
+body{font-size:12.5px}
+.wrap{padding:4px 12px 10px;gap:8px}
+.tab{font-size:12.5px;padding:7px 10px}
+.btns{gap:6px}
+.b{height:30px;padding:0 9px;gap:5px;white-space:nowrap}
+body.t-mac .tab{padding:5px 12px}
+body.t-mac .card span{width:150px}
+body:not(.t-mac):not(.t-brutal) .wrap{gap:7px;padding:2px 12px 10px}
+body:not(.t-mac):not(.t-brutal) #p-status{gap:7px}
+body:not(.t-mac):not(.t-brutal) .tab{padding:6px 10px}
+body:not(.t-mac):not(.t-brutal) .urlbox{padding:3px 8px}
+body:not(.t-mac):not(.t-brutal) #p-status>.bigbar{height:20px}
+body:not(.t-mac):not(.t-brutal) #p-status>.sgrid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 84px;gap:8px;padding:5px 10px}
+body:not(.t-mac):not(.t-brutal) .card{font-size:11.5px}
+body:not(.t-mac):not(.t-brutal) .card span{width:92px}
+body:not(.t-mac):not(.t-brutal) .card b{font-size:12px}
+body:not(.t-mac):not(.t-brutal) .gauge{width:84px;height:74px}
+.gauge svg{width:84px;height:84px}
+.gauge div{top:24px}.gauge b{font-size:15px}
+.graph svg{height:56px}
+.tbl th{padding:5px 10px}.tbl td{padding:4px 10px}
+body.t-brutal .b{padding:0 7px}
+body.t-brutal .tab{padding:6px 8px}
+body.t-mac .cards{padding:6px 12px}
+/* কম উচ্চতায় (বিস্তারিত লুকানো) সব থিমের বোতাম যেন দেখা যায় */
+@media (max-height:400px){
+  body.t-mac .wrap,body.t-brutal .wrap{gap:5px}
+  body.t-mac #p-status,body.t-brutal #p-status{gap:5px}
+  body.t-mac .urlbox,body.t-brutal .urlbox{padding:2px 8px}
+  body.t-mac .card,body.t-brutal .card{padding-top:0;padding-bottom:0;font-size:11.5px}
+  body.t-mac .card b,body.t-brutal .card b{font-size:12px}
+  body.t-mac .cards{padding:3px 12px}
+  body.t-brutal .bigbar{height:22px}
+  body.t-brutal .dot,body.t-brutal .statusline b{padding-top:0;padding-bottom:0}
+}
+body.t-brutal .card{gap:6px;padding-left:8px;padding-right:6px}
+body.t-brutal .card span{width:auto;flex:1;font-size:10.5px}
+body.t-brutal .card b{font-size:12px;flex:none}
+body.t-brutal #cPct{font-size:11px}
+body.t-brutal #spark{width:30px}

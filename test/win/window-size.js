@@ -9,11 +9,13 @@ const shots = [
   ['settings-small-screen', 'index.html', 929, 490, "document.getElementById('btnSet2').click()"],
   ['settings-scrolled', 'index.html', 929, 490, "document.getElementById('btnSet2').click(); setTimeout(() => (document.getElementById('dlgSet').scrollTop = 9999), 200)"],
   ['every-dialog', 'index.html', 929, 490, `(async () => { const bad = []; for (const d of document.querySelectorAll('dialog')) { d.showModal(); d.scrollTop = 9999; await new Promise((r) => setTimeout(r, 100)); const b = d.querySelector('.dx').getBoundingClientRect(); const top = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); if (!b.width || b.bottom > innerHeight || b.top < 0 || !top || !top.classList.contains('dx')) bad.push(d.id); d.querySelector('.dx').click(); if (d.open) bad.push(d.id + ' stayed open'); } if (bad.length) throw new Error(bad.join(', ')); })()`],
-  ['popup', 'popup.html', SIZES.popup.width, SIZES.popup.height],
-  ['popup-short', 'popup.html', SIZES.popup.width, POPUP_SHORT, "document.getElementById('bHide').click()"],
-  ['popup-small-screen', 'popup.html', 660, 490],
+  // ডাউনলোড পপআপ ছোট মাপে খোলে; "বিস্তারিত দেখুন" চাপলে পুরো মাপ
+  ['popup-short', 'popup.html', SIZES.popup.width, POPUP_SHORT],
+  ['popup', 'popup.html', SIZES.popup.width, SIZES.popup.height, "document.getElementById('bHide').click()"],
+  ['popup-small-screen', 'popup.html', SIZES.popup.width, 440],
   ['add', 'add.html', SIZES.add.width, SIZES.add.height],
-  ['add-small-screen', 'add.html', 580, 400],
+  ['add-more', 'add.html', SIZES.add.width, 440, "document.getElementById('btnMore').click()"],
+  ['add-small-screen', 'add.html', 520, 320],
 ];
 app.on('window-all-closed', () => {});
 app.whenReady().then(async () => {
