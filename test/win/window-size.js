@@ -6,6 +6,8 @@ const src = path.join(__dirname, '..', '..', 'src');
 const shots = [
   ['main', 'index.html', SIZES.main.width, SIZES.main.height],
   ['main-small-screen', 'index.html', 929, 490],
+  ['settings-small-screen', 'index.html', 929, 490, "document.getElementById('btnSet2').click()"],
+  ['settings-scrolled', 'index.html', 929, 490, "document.getElementById('btnSet2').click(); setTimeout(() => (document.getElementById('dlgSet').scrollTop = 9999), 200)"],
   ['popup', 'popup.html', SIZES.popup.width, SIZES.popup.height],
   ['popup-short', 'popup.html', SIZES.popup.width, POPUP_SHORT, "document.getElementById('bHide').click()"],
   ['popup-small-screen', 'popup.html', 660, 490],
@@ -20,7 +22,7 @@ app.whenReady().then(async () => {
     await w.loadFile(path.join(src, file), { query: { id: 'a' } });
     await new Promise((r) => setTimeout(r, 1200));
     if (js) { await w.webContents.executeJavaScript(js); await new Promise((r) => setTimeout(r, 400)); }
-    const m = await w.webContents.executeJavaScript("({w: innerWidth, h: innerHeight, sw: document.documentElement.scrollWidth, cut: [...document.querySelectorAll('.btns .b, .dfoot .btn, .tab')].filter((e) => e.offsetParent && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().bottom > innerHeight + 1) && !e.closest('body.addwin')).length})");
+    const m = await w.webContents.executeJavaScript("({w: innerWidth, h: innerHeight, sw: document.documentElement.scrollWidth, cut: [...document.querySelectorAll('.btns .b, .dfoot .btn, .tab, .dx')].filter((e) => e.offsetParent && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().bottom > innerHeight + 1) && !e.closest('body.addwin')).length})");
     fs.writeFileSync(path.join('window-shots', name + '.png'), (await w.webContents.capturePage()).toPNG());
     const bad = m.sw > m.w + 1 || m.cut > 0;
     if (bad) fail++;
