@@ -45,7 +45,7 @@
     'ফোল্ডার': 'Folder', 'ফোল্ডার খুলুন': 'Open folder', 'ফোল্ডার বাছাইয়ে নিচের পাথ পেস্ট করুন (কপি করা আছে) →': 'Paste this path in the folder picker (already copied) →',
     'বদলান': 'Change', 'বন্ধ': 'Off', 'বসান': 'Set', 'বাকি সময়': 'Time left', 'বাছুন': 'Browse', 'বাতিল': 'Cancel', 'বাতিল করুন': 'Cancel',
     'বিরতি': 'Pause', 'বিরতি / ত্রুটি': 'Paused / error', 'বিরতি দেওয়া আছে': 'Paused', 'বিস্তারিত দেখুন': 'Show details',
-    'বিস্তারিত লুকান': 'Hide details', 'ব্যাচ': 'Batch', 'ব্যাচ ডাউনলোড': 'Batch download', 'ব্রাউজার': 'Browser',
+    'বন্ধ করুন': 'Close', 'বিস্তারিত লুকান': 'Hide details', 'ব্যাচ': 'Batch', 'ব্যাচ ডাউনলোড': 'Batch download', 'ব্রাউজার': 'Browser',
     'ব্রাউজার ইন্টিগ্রেশন চালু নেই — চালু করলে Chrome/Edge-এর ডাউনলোড নিজে থেকে SmartDM-এ আসবে।': 'Browser integration is off — turn it on and Chrome/Edge downloads come to SmartDM by themselves.',
     'ব্রাউজার থেকে': 'From browser', 'ব্রাউজারে SmartDM চালু করুন': 'Turn on SmartDM in the browser', 'ব্রাউজারে এক্সটেনশন চালু করুন': 'Turn on the browser extension',
     'ভাইরাস!': 'Virus!', 'ভাইরাসমুক্ত': 'Clean', 'ভাষা: বাংলা / English': 'Language: বাংলা / English', 'ভিডিও': 'Video',

@@ -6,10 +6,14 @@ const src = path.join(__dirname, '..', '..', 'src');
 const shots = [
   ['main', 'index.html', SIZES.main.width, SIZES.main.height],
   ['main-small-screen', 'index.html', 929, 490],
+  ['settings-small-screen', 'index.html', 929, 490, "document.getElementById('btnSet2').click()"],
+  ['settings-scrolled', 'index.html', 929, 490, "document.getElementById('btnSet2').click(); setTimeout(() => (document.getElementById('dlgSet').scrollTop = 9999), 200)"],
+  ['every-dialog', 'index.html', 929, 490, `(async () => { const bad = []; for (const d of document.querySelectorAll('dialog')) { d.showModal(); d.scrollTop = 9999; await new Promise((r) => setTimeout(r, 100)); const b = d.querySelector('.dx').getBoundingClientRect(); const top = document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2); if (!b.width || b.bottom > innerHeight || b.top < 0 || !top || !top.classList.contains('dx')) bad.push(d.id); d.querySelector('.dx').click(); if (d.open) bad.push(d.id + ' stayed open'); } if (bad.length) throw new Error(bad.join(', ')); })()`],
   ['popup', 'popup.html', SIZES.popup.width, SIZES.popup.height],
   ['popup-short', 'popup.html', SIZES.popup.width, POPUP_SHORT, "document.getElementById('bHide').click()"],
   ['popup-small-screen', 'popup.html', 660, 490],
   ['add', 'add.html', SIZES.add.width, SIZES.add.height],
+  ['add-small-screen', 'add.html', 580, 400],
 ];
 app.on('window-all-closed', () => {});
 app.whenReady().then(async () => {
@@ -19,8 +23,8 @@ app.whenReady().then(async () => {
     const w = new BrowserWindow({ width, height, useContentSize: true, show: true, webPreferences: { preload: path.join(__dirname, 'window-size-preload.js'), contextIsolation: false, sandbox: false } });
     await w.loadFile(path.join(src, file), { query: { id: 'a' } });
     await new Promise((r) => setTimeout(r, 1200));
-    if (js) { await w.webContents.executeJavaScript(js); await new Promise((r) => setTimeout(r, 400)); }
-    const m = await w.webContents.executeJavaScript("({w: innerWidth, h: innerHeight, sw: document.documentElement.scrollWidth, cut: [...document.querySelectorAll('.btns .b, .dfoot .btn, .tab')].filter((e) => e.offsetParent && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().bottom > innerHeight + 1) && !e.closest('body.addwin')).length})");
+    if (js) { try { await w.webContents.executeJavaScript(js); } catch (e) { fail++; console.log('FAIL', name, e.message); } await new Promise((r) => setTimeout(r, 400)); }
+    const m = await w.webContents.executeJavaScript("({w: innerWidth, h: innerHeight, sw: document.documentElement.scrollWidth, cut: [...document.querySelectorAll('.btns .b, .dfoot .btn, .tab, .dx')].filter((e) => e.offsetParent && (e.getBoundingClientRect().right > innerWidth + 1 || e.getBoundingClientRect().bottom > innerHeight + 1)).length})");
     fs.writeFileSync(path.join('window-shots', name + '.png'), (await w.webContents.capturePage()).toPNG());
     const bad = m.sw > m.w + 1 || m.cut > 0;
     if (bad) fail++;
