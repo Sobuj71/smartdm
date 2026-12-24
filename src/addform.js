@@ -60,7 +60,7 @@
     q('#wave').innerHTML = `<path class="w1" d="${pts(flat ? 3 : 18, samples.length / 2)}"/><path class="w2" d="${pts(flat ? 2 : 12, samples.length / 2 + 2.4)}"/>`;
     // কাঁটা: ২০ MB/s-কে পুরো ধরে বর্গমূল স্কেল, যাতে কম গতিও চোখে পড়ে
     const part = Math.min(100, Math.round(Math.sqrt(bps / (20 * 1048576)) * 100));
-    q('#spdArc').style.strokeDasharray = `${part} 100`;
+    q('#spdArc').style.strokeDasharray = `${part} 100`; q('#spdArc').style.opacity = part ? 1 : 0; // শূন্যে গোল মাথার বিন্দু যেন না থাকে
     const [n, u] = bps ? fmt(bps).split(' ') : ['—', 'MB'];
     q('#spdNum').textContent = n; q('#spdUnit').textContent = u + '/s';
   }

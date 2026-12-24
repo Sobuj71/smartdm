@@ -66,7 +66,7 @@ function drawGraph(max) {
   const line = spark.map((v, k) => (k ? 'L' : 'M') + (k / (spark.length - 1) * 240).toFixed(1) + ' ' + (86 - v / max * 76).toFixed(1)).join(' ');
   $('graph').innerHTML = [22, 44, 66].map((y) => `<line x1="0" x2="240" y1="${y}" y2="${y}"/>`).join('') + `<path class="area" d="${line} L240 90 L0 90 Z"/><path class="lnn" d="${line}"/>`;
   const now = spark[spark.length - 1]; peak = Math.max(peak, now);
-  $('gArc').style.strokeDasharray = `${peak ? Math.round(now / peak * 100) : 0} 100`;
+  $('gArc').style.strokeDasharray = `${peak ? Math.round(now / peak * 100) : 0} 100`; $('gArc').style.opacity = now ? 1 : 0;
   const [n, u] = now ? fmt(now).split(' ') : ['0', 'KB'];
   $('gNum').textContent = n; $('gUnit').textContent = u + '/s';
 }
