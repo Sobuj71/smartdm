@@ -1,0 +1,49 @@
+name: Windows shortcut icon test
+# আসল Windows-এ: ছাড়া হওয়া ইনস্টলার বসিয়ে, তার ওপর এই শাখার ইনস্টলার বসিয়ে দেখা যে
+# ডেস্কটপ আর স্টার্ট মেনুর শর্টকাট নতুন লোগো দেখায়।
+on:
+  workflow_dispatch:
+  push:
+    branches: ['fix/**']
+    paths: ['build/**', 'package.json', '.github/workflows/windows-shortcut-icon-test.yml']
+jobs:
+  icon:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install
+      - name: এই শাখার ইনস্টলার বানানো
+        shell: bash
+        run: |
+          npm version 9.9.9 --no-git-tag-version
+          npx electron-builder --win nsis --publish never
+      - name: ছাড়া ইনস্টলার, তারপর নতুনটা বসিয়ে যাচাই
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Drawing
+          function Violet($file) {
+            $ic = [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path $file)); $b = $ic.ToBitmap(); $n = 0
+            for ($x = 0; $x -lt $b.Width; $x++) { for ($y = 0; $y -lt $b.Height; $y++) { $p = $b.GetPixel($x, $y); if ($p.A -gt 200 -and $p.B -gt 200 -and $p.R -gt 110 -and $p.G -lt 140) { $n++ } } }
+            return $n
+          }
+          $exe = "$env:ProgramFiles\SmartDM\SmartDM.exe"
+          $links = @("$env:PUBLIC\Desktop\SmartDM.lnk", "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\SmartDM.lnk")
+          function Show-State($label) {
+            Write-Host "== $label version=$((Get-Item $exe).VersionInfo.ProductVersion) exeViolet=$(Violet $exe)"
+            foreach ($l in $links) { $s = (New-Object -ComObject WScript.Shell).CreateShortcut($l); Write-Host "   $l exists=$(Test-Path $l) target=$($s.TargetPath) icon=$($s.IconLocation)" }
+          }
+          Invoke-WebRequest -Uri https://smartdm.sksobuj7171.workers.dev/api/windows -OutFile published.exe
+          Write-Host "PUBLISHED installer version=$((Get-Item published.exe).VersionInfo.ProductVersion) violet=$(Violet published.exe)"
+          Start-Process .\published.exe -ArgumentList '/S' -Wait
+          Show-State 'published'
+          if ((Violet $exe) -lt 40) { throw 'the published SmartDM.exe does not carry the new icon' }
+          Start-Process .\dist\SmartDM-Setup.exe -ArgumentList '/S' -Wait
+          Show-State 'this branch over it'
+          foreach ($l in $links) {
+            $s = (New-Object -ComObject WScript.Shell).CreateShortcut($l)
+            $icon = $s.IconLocation.Split(',')[0]
+            if (-not (Test-Path $l) -or $s.TargetPath -ne $exe -or $icon -notlike '*\resources\smartdm-bolt.ico') { throw "$l does not point at the new icon" }
+            if ((Violet $icon) -lt 40) { throw "$icon is not the new logo" }
+          }

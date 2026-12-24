@@ -35,6 +35,10 @@
           "**/*",
           "!*.zip"
         ]
+      },
+      {
+        "from": "build/icon.ico",
+        "to": "smartdm-bolt.ico"
       }
     ],
     "win": {
