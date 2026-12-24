@@ -206,7 +206,7 @@ $('#btnSet').onclick = async () => { const s = await dm.settings(); $('#sDir').v
 $('#sAvPick').onclick = async () => { const f = await dm.pickFile(); if (f) $('#sAvPath').value = f; };
 $('#sAvClr').onclick = () => { $('#sAvPath').value = ''; };
 $('#sPick').onclick = async () => { const d = await dm.chooseDir(); if (d) $('#sDir').value = d; };
-$('#cancelSet').onclick = $('#xSet').onclick = () => $('#dlgSet').close();
+$('#cancelSet').onclick = () => $('#dlgSet').close();
 $('#saveSet').onclick = async () => { await dm.setSettings({ defaultDir: $('#sDir').value, maxActive: $('#sMax').value, maxSegments: $('#sSeg').value, speedLimit: $('#sLim').value }); await dm.setAutostart($('#sAuto').checked);
   const o = await dm.setOpt({ askFirst: $('#sAsk').checked, theme: $('#sTheme').value, clipboard: $('#sClip').checked, notify: $('#sNotify').checked, doneDialog: $('#sDoneDlg') ? $('#sDoneDlg').checked : true, stats: $('#sStats').checked, avScan: $('#sAv').checked, avPath: $('#sAvPath').value,
     proxy: { enabled: $('#pxOn').checked, host: $('#pxHost').value, port: $('#pxPort').value, user: $('#pxUser').value, pass: $('#pxPass').value } });

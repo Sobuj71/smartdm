@@ -114,8 +114,10 @@ dialog.glass{border:1px solid var(--line);border-radius:14px;padding:22px;width:
 dialog::backdrop{background:rgba(5,10,18,.45)}
 dialog.wide{width:720px}
 .dhead{font-size:16px;font-weight:700;margin-bottom:16px}
-/* ছোট পর্দায় লম্বা ডায়ালগ স্ক্রল হলেও শিরোনামের ✕ আর নিচের বোতাম চোখের সামনে থাকবে */
-dialog.glass .dhead.closable{display:flex;align-items:center;justify-content:space-between;position:sticky;top:-22px;z-index:2;background:var(--panel);margin:-22px -22px 8px;padding:14px 22px 8px}
+/* ছোট পর্দায় লম্বা ডায়ালগ স্ক্রল হলেও উপরের ✕ আর নিচের বোতাম চোখের সামনে থাকবে */
+dialog.glass .dxbar{position:sticky;top:-10px;z-index:3;height:0;display:flex;justify-content:flex-end}
+dialog.glass .dxbar .dx{margin:-8px -8px 0 0;background:var(--panel)}
+body.addwin .dfoot{position:sticky;bottom:0;z-index:2;background:var(--panel);padding:8px 0}
 dialog.glass .dfoot{position:sticky;bottom:-22px;z-index:2;background:var(--panel);margin:12px -22px -22px;padding:10px 22px 14px}
 .btn.dx{padding:2px 10px}
 .frow{display:flex;align-items:center;gap:10px;margin-bottom:12px}
