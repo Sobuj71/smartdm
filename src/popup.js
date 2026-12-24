@@ -65,6 +65,7 @@ function setHidden(h) { hidden = h; $('details').hidden = h; $('hideTxt').textCo
 $('bPause').onclick = () => { if (!last) return; (last.status === 'downloading' || last.status === 'queued' || last.status === 'waiting') ? dm.pause(id) : dm.resume(id); };
 $('bCancel').onclick = async () => { await dm.remove(id, true); window.close(); };
 $('bOpen').onclick = () => dm.openFile(id);
+$('bClose').onclick = () => window.close(); // শুধু জানালা বন্ধ, ডাউনলোড চলতে থাকে
 $('bFolder').onclick = () => dm.openFolder(id);
 $('bLimit').onclick = () => showTab('limit');
 $('bHide').onclick = () => setHidden(!hidden);
