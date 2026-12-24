@@ -3,6 +3,7 @@
 // প্লেলিস্ট আর ফোন থেকে লিংক নেওয়া। main.js শুধু setup() ডাকে, যাতে মূল ফাইলে বদল কম থাকে।
 const { ipcMain, net, powerMonitor, Notification } = require('electron');
 const phone = require('./phone');
+const I18N = require('./i18n');
 const { playlistOnly, isPlaylistUrl } = require('./engine');
 
 const VIDEO_SITES = /(youtube\.com|youtu\.be|facebook\.com|fb\.watch|vimeo\.com|dailymotion\.com|tiktok\.com|instagram\.com|twitter\.com|x\.com)\//i;
@@ -16,7 +17,8 @@ function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon }) {
     const u = manager.getUsage(), day = new Date().toDateString();
     if (u.capReached && capTold !== day && opt.notify !== false && Notification.isSupported()) {
       capTold = day;
-      new Notification({ title: 'আজকের ডেটা সীমা শেষ', body: 'ডাউনলোড থামানো হয়েছে, কাল নিজে আবার চালু হবে। সীমা বদলাতে SmartDM-এ "ডেটার হিসাব" খুলুন।', icon }).show();
+      const L = (t) => (opt.lang === 'en' ? I18N.tr(t) : t);
+      new Notification({ title: L('আজকের ডেটা সীমা শেষ'), body: L('ডাউনলোড থামানো হয়েছে, কাল নিজে আবার চালু হবে। সীমা বদলাতে SmartDM-এ "ডেটার হিসাব" খুলুন।'), icon }).show();
     }
   }, 15000).unref();
 

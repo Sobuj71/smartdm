@@ -62,7 +62,7 @@ $('#doAdd').onclick = async () => {
 };
 
 // জানালার উচ্চতা ভেতরের লেখার মাপে
-const fit = () => dm.fitAdd(Math.ceil(document.getElementById('panel').getBoundingClientRect().height) + 44);
+const fit = () => dm.fitAdd(Math.ceil(document.getElementById('panel').getBoundingClientRect().height) + 34); // ৩৪ = উপরের টাইটেল বার
 new ResizeObserver(fit).observe(document.getElementById('panel'));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.close(); });
 const T = (x) => (window.I18N ? I18N.t(x) : x);

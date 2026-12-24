@@ -10,7 +10,7 @@ const spark = new Array(40).fill(0);
 
 // ট্যাব
 document.querySelectorAll('.tab').forEach((t) => (t.onclick = () => showTab(t.dataset.t)));
-function showTab(k) { document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x.dataset.t === k)); ['status', 'limit', 'finish', 'conns'].forEach((p) => ($('p-' + p).hidden = p !== k)); if (k === 'conns' && hidden) setHidden(false); }
+function showTab(k) { document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x.dataset.t === k)); ['status', 'limit', 'finish', 'conns'].forEach((p) => ($('p-' + p).hidden = p !== k)); if (k === 'conns') { document.body.classList.remove('auto'); asked = 0; dm.resizeSelf(FULL); } else if (k === 'status') { asked = 0; fit(); } else document.body.classList.remove('auto'); }
 
 function segMap(el, v) {
   if (!v.segs || !v.segs.length) { el.innerHTML = `<i style="left:0;width:${v.percent.toFixed(1)}%"></i>`; return; }
@@ -28,7 +28,7 @@ function render(v) {
   $('stTxt').textContent = st; $('dot').style.background = done ? 'var(--ok)' : v.status === 'error' ? 'var(--danger)' : active ? 'var(--accent)' : 'var(--muted)';
   const conns = v.conns || (active ? 1 : 0);
   $('connPill').textContent = `${conns} ${T('কানেকশন চালু')}`; $('connPill2').textContent = `${v.segs ? v.segs.length : conns} ${T('কানেকশন')}`;
-  $('cSize').textContent = v.size ? fmt(v.size) : T('অজানা'); $('cSize2').textContent = v.size ? v.size.toLocaleString('en-US') + ' bytes' : '';
+  $('cSize').textContent = v.size ? fmt(v.size) : T('অজানা'); $('cSize2').textContent = v.size ? v.size.toLocaleString('en-US') + ' বাইট' : '';
   $('cDone').textContent = fmt(v.downloaded); $('cPct').textContent = `(${pct.toFixed(2)}%)`;
   $('cRate').textContent = active ? fmt(v.speed) + '/s' : '—';
   $('cEta').textContent = done ? '0' : active && v.eta ? hms(v.eta) : '—';
@@ -39,7 +39,7 @@ function render(v) {
   if (done) { msg.textContent = T('সম্পন্ন') + ' — ' + (v.dir || ''); msg.classList.add('ok'); }
   else if (v.status === 'error') { msg.textContent = v.error || T('ত্রুটি হয়েছে'); msg.classList.add('err'); }
   else if (v.status === 'waiting') msg.textContent = v.error || '';
-  $('bPause').hidden = done; $('pauseTxt').textContent = active || v.status === 'queued' || v.status === 'waiting' ? T('বিরতি') : T('চালু');
+  $('bPause').hidden = done; $('pauseTxt').textContent = active || v.status === 'queued' || v.status === 'waiting' ? T('বিরতি') : T('আবার চালু');
   $('bOpen').hidden = !done; $('bCancel').hidden = done; $('bLimit').hidden = done;
   segMap($('segmap'), v); segMap($('segmap2'), v);
   const segs = v.segInfo || [];
@@ -47,6 +47,7 @@ function render(v) {
     : `<tr><td>1</td><td>${kb(v.downloaded)}</td><td>${active ? fmt(v.speed) + '/s' : '—'}</td><td><i class="s ${done ? 'd' : ''}"></i>${st}</td></tr>`;
   let pos = 0;
   $('ctab2').innerHTML = segs.map((g, k) => { const r = `<tr><td>${k + 1}</td><td>${kb(pos)}</td><td>${g.len ? kb(g.len) : '—'}</td><td>${kb(g.d)}</td><td>${g.spd ? fmt(g.spd) + '/s' : '—'}</td><td><i class="s ${g.done ? 'd' : g.spd ? '' : 'w'}"></i>${g.done ? T('শেষ') : g.spd ? T('ডেটা আসছে…') : T('অপেক্ষায়…')}</td></tr>`; pos += g.len; return r; }).join('');
+  requestAnimationFrame(fit);
   $('lNow').textContent = v.limit ? `${T('এখনকার সীমা')}: ${Math.round(v.limit / 1024)} KB/s` : T('এখন কোনো সীমা নেই');
   if (done && !wasDone) {
     wasDone = true;
@@ -59,6 +60,7 @@ function tickSpark() {
   const max = Math.max(1, ...spark);
   $('spark').innerHTML = `<path d="${spark.map((v, k) => (k ? 'L' : 'M') + (k / (spark.length - 1) * 120).toFixed(1) + ' ' + (24 - v / max * 22).toFixed(1)).join(' ')}"/>`;
   drawGraph(max);
+  if (last) fit(); // ভাষা, থিম বা বার্তা বদলে উচ্চতা বদলালে
 }
 // বড় গ্রাফ ও গোল মিটার (ডার্ক/লাইট থিমে দেখা যায়)
 let peak = 0;
@@ -71,7 +73,20 @@ function drawGraph(max) {
   $('gNum').textContent = n; $('gUnit').textContent = u + '/s';
 }
 setInterval(tickSpark, 500);
-function setHidden(h) { hidden = h; $('details').hidden = h; $('hideTxt').textContent = h ? T('বিস্তারিত দেখুন') : T('বিস্তারিত লুকান'); dm.resizeSelf(h ? 'short' : 'full'); }
+// জানালার উচ্চতা ভেতরের জিনিসের মাপে, যাতে নিচে ফাঁকা না থাকে। "বিস্তারিত" খোলা থাকলে সর্বোচ্চ FULL, তার বেশি হলে তালিকা স্ক্রল হয়।
+const FULL = 500;
+let asked = 0;
+function fit() {
+  const body = document.body;
+  if ($('p-status').hidden) { body.classList.remove('auto'); return; } // অন্য ট্যাবে মাপ বদলায় না
+  body.classList.add('auto');
+  const last = hidden ? document.querySelector('#p-status .btns') : $('details');
+  const need = Math.ceil(last.getBoundingClientRect().bottom + 10), h = Math.min(need, FULL);
+  if (need > FULL) body.classList.remove('auto');
+  if (h === asked || Math.abs(h - innerHeight) <= 1) return;
+  asked = h; dm.resizeSelf(h);
+}
+function setHidden(h) { hidden = h; document.body.classList.toggle('short', h); $('details').hidden = h; $('hideTxt').textContent = h ? T('বিস্তারিত দেখুন') : T('বিস্তারিত লুকান'); asked = 0; fit(); }
 
 $('bPause').onclick = () => { if (!last) return; (last.status === 'downloading' || last.status === 'queued' || last.status === 'waiting') ? dm.pause(id) : dm.resume(id); };
 $('bCancel').onclick = async () => { await dm.remove(id, true); window.close(); };

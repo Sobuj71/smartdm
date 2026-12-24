@@ -148,19 +148,23 @@ body:not(.t-mac):not(.t-brutal) .gauge{width:84px;height:74px}
 body.t-brutal .b{padding:0 7px}
 body.t-brutal .tab{padding:6px 8px}
 body.t-mac .cards{padding:6px 12px}
-/* কম উচ্চতায় (বিস্তারিত লুকানো) সব থিমের বোতাম যেন দেখা যায় */
-@media (max-height:400px){
-  body.t-mac .wrap,body.t-brutal .wrap{gap:5px}
-  body.t-mac #p-status,body.t-brutal #p-status{gap:5px}
-  body.t-mac .urlbox,body.t-brutal .urlbox{padding:2px 8px}
-  body.t-mac .card,body.t-brutal .card{padding-top:0;padding-bottom:0;font-size:11.5px}
-  body.t-mac .card b,body.t-brutal .card b{font-size:12px}
-  body.t-mac .cards{padding:3px 12px}
-  body.t-brutal .bigbar{height:22px}
-  body.t-brutal .dot,body.t-brutal .statusline b{padding-top:0;padding-bottom:0}
-}
+/* "বিস্তারিত" লুকানো থাকলে সব থিমে ঠাসা সাজ */
+body.short.t-mac .wrap,body.short.t-brutal .wrap{gap:5px}
+body.short.t-mac #p-status,body.short.t-brutal #p-status{gap:5px}
+body.short.t-mac .urlbox,body.short.t-brutal .urlbox{padding:2px 8px}
+body.short.t-mac .card,body.short.t-brutal .card{padding-top:0;padding-bottom:0;font-size:11.5px}
+body.short.t-mac .card b,body.short.t-brutal .card b{font-size:12px}
+body.short.t-mac .cards{padding:3px 12px}
+body.short.t-brutal .bigbar{height:22px}
+body.short.t-brutal .dot,body.short.t-brutal .statusline b{padding-top:0;padding-bottom:0}
 body.t-brutal .card{gap:6px;padding-left:8px;padding-right:6px}
 body.t-brutal .card span{width:auto;flex:1;font-size:10.5px}
 body.t-brutal .card b{font-size:12px;flex:none}
 body.t-brutal #cPct{font-size:11px}
 body.t-brutal #spark{width:30px}
+/* জানালার মাপ হিসাব করার সময় (আর মাপে আঁটলে) সবকিছু নিজের স্বাভাবিক উচ্চতায় থাকে */
+body.auto .wrap{height:auto}
+body.auto .page{flex:none}
+body.auto #details{flex:none}
+body.auto #details .tbl{flex:none;min-height:0}
+.msg:empty{display:none}
