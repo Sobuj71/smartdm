@@ -49,11 +49,11 @@ jobs:
             $ic = [System.Drawing.Icon]::ExtractAssociatedIcon((Resolve-Path $f))
             $out = Join-Path 'icon-check' ((Split-Path $f -Leaf) + '.png')
             $bmp = $ic.ToBitmap(); $bmp.Save($out, [System.Drawing.Imaging.ImageFormat]::Png)
-            # SmartDM-এর আইকন গাঢ় পটে সবুজ তীর আর পৃথিবী; Electron-এর নিজের আইকন হালকা নীল। সবুজ পিক্সেল গুনে দেখা হয়।
-            $green = 0; $all = 0
-            for ($x = 0; $x -lt $bmp.Width; $x++) { for ($y = 0; $y -lt $bmp.Height; $y++) { $p = $bmp.GetPixel($x, $y); if ($p.A -gt 200) { $all++; if ($p.G -gt 150 -and $p.R -lt 120 -and $p.B -lt ($p.G - 20)) { $green++ } } } }
-            Write-Host "ICON-CHECK $f size=$($bmp.Width) green=$green opaque=$all"
-            if ($green -lt 30) { throw "$f does not carry the SmartDM icon" }
+            # SmartDM-এর আইকন নীল-বেগুনি পটে সাদা বিদ্যুৎ-তীর; Electron-এর নিজের আইকনে বেগুনি নেই। বেগুনি আর সাদা পিক্সেল গুনে দেখা হয়।
+            $violet = 0; $white = 0; $all = 0
+            for ($x = 0; $x -lt $bmp.Width; $x++) { for ($y = 0; $y -lt $bmp.Height; $y++) { $p = $bmp.GetPixel($x, $y); if ($p.A -gt 200) { $all++; if ($p.B -gt 200 -and $p.R -gt 110 -and $p.G -lt 140) { $violet++ }; if ($p.R -gt 235 -and $p.G -gt 235 -and $p.B -gt 235) { $white++ } } } }
+            Write-Host "ICON-CHECK $f size=$($bmp.Width) violet=$violet white=$white opaque=$all"
+            if ($violet -lt 40 -or $white -lt 40) { throw "$f does not carry the SmartDM icon" }
           }
       - uses: actions/upload-artifact@v4
         with: { name: icon-check, path: icon-check }
