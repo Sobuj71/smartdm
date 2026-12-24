@@ -110,13 +110,15 @@ table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
 /* মেনু ও ডায়লগ */
 .ctx{position:fixed;z-index:60;min-width:230px;background:var(--panel);border:1px solid var(--line);border-radius:10px;box-shadow:0 12px 32px rgba(0,0,0,.28);padding:5px}
 .ctx div{padding:8px 12px;border-radius:7px;cursor:pointer}.ctx div:hover{background:var(--accent-soft)}.ctx div.dis{opacity:.4;pointer-events:none}.ctx hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
-dialog.glass{border:1px solid var(--line);border-radius:14px;padding:22px;width:580px;max-width:92vw;max-height:92vh;overflow:auto;background:var(--panel);color:var(--ink);box-shadow:0 24px 64px rgba(0,0,0,.35)}
+dialog.glass{border:1px solid var(--line);border-radius:14px;padding:22px;width:580px;max-width:92vw;max-height:92vh;overflow-y:auto;overflow-x:hidden;background:var(--panel);color:var(--ink);box-shadow:0 24px 64px rgba(0,0,0,.35)}
 dialog::backdrop{background:rgba(5,10,18,.45)}
 dialog.wide{width:720px}
 .dhead{font-size:16px;font-weight:700;margin-bottom:16px}
 /* ছোট পর্দায় লম্বা ডায়ালগ স্ক্রল হলেও উপরের ✕ আর নিচের বোতাম চোখের সামনে থাকবে */
-dialog.glass .dxbar{position:sticky;top:-10px;z-index:3;height:0;display:flex;justify-content:flex-end}
-dialog.glass .dxbar .dx{margin:-8px -8px 0 0;background:var(--panel)}
+/* শিরোনাম আর ✕ পপআপের মাথায় আটকে থাকে; ভেতরের জিনিস স্ক্রল হয় তার নিচ দিয়ে */
+dialog.glass .dxbar{position:sticky;top:-22px;z-index:4;height:0;margin:-22px -22px 0;display:flex;justify-content:flex-end;align-items:flex-start}
+dialog.glass .dxbar .dx{margin:10px 14px 0 0;background:inherit}
+dialog.glass .dhead{position:sticky;top:-22px;z-index:3;margin:0 -22px 14px;padding:14px 58px 12px 22px;background:var(--panel);border-bottom:1px solid var(--line)}
 body.addwin .dfoot{position:sticky;bottom:0;z-index:2;background:var(--panel);padding:8px 0}
 dialog.glass .dfoot{position:sticky;bottom:-22px;z-index:2;background:var(--panel);margin:12px -22px -22px;padding:10px 22px 14px}
 .btn.dx{padding:2px 10px}
@@ -418,3 +420,23 @@ dialog.glass.addform .dfoot{bottom:-14px;margin:6px -16px -14px;padding:8px 16px
 body.addwin #dragbar{padding-left:12px;gap:8px}
 body.addwin #panel{padding:8px 14px 0}
 body.addwin .dfoot{padding:6px 0 8px;margin-top:2px}
+
+/* পপআপের ভেতরের লেখা গোছানো: লম্বা লেখা পরের লাইনে যায়, পাশে স্ক্রল হয় না */
+dialog.glass .chk{white-space:normal;align-items:flex-start;line-height:1.45;min-width:0}
+dialog.glass .chk input{flex:none;margin:1px 0 0}
+dialog.glass .frow>.chk{flex:0 1 auto}
+dialog.glass .lbl{width:150px;line-height:1.35}
+dialog.glass .frow .in{min-width:0;flex:1}
+dialog.glass .frow .in.w80{flex:none}
+dialog.glass.addform .lbl{width:72px}
+.sgroup{font-size:12px;font-weight:700;color:var(--accent);margin:16px 0 10px;padding-bottom:4px;border-bottom:1px solid var(--line)}
+.dhead+.sgroup{margin-top:0}
+dialog.glass.addform .dxbar{top:-14px;margin:-14px -16px 0}
+dialog.glass.addform .dxbar .dx{margin:6px 10px 0 0}
+dialog.glass.addform .dhead{top:-14px;margin:0 -16px 8px;padding:10px 52px 8px 16px}
+body.dark dialog.glass .dhead,body.dark dialog.glass .dfoot{background:#131d3d}
+body.t-mac dialog.glass .dhead{background:#faf9fb}
+#dlgSched .lbl{width:104px}
+/* ইংরেজি শব্দ লম্বা, তাই একটু বেশি জায়গা */
+html[lang=en] .toolbar .selwrap select{max-width:150px}
+html[lang=en] .c-name{width:19%}html[lang=en] .c-cat{width:12%}html[lang=en] .c-q{width:8%}

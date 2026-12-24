@@ -56,7 +56,7 @@ function row(i) {
   const live = ['downloading', 'queued'].includes(i.status);
   let st = ST[i.status], sub = '';
   if (i.status === 'downloading') sub = i.conns > 1 ? `${i.conns} কানেকশন` : (i.type === 'video' ? 'ভিডিও' : '');
-  if (i.status === 'scheduled') { st = i.inQueue ? 'কিউতে' : 'শিডিউল'; sub = i.scheduledAt ? new Date(i.scheduledAt).toLocaleString() : ''; }
+  if (i.status === 'scheduled') { st = i.inQueue ? 'কিউতে' : 'শিডিউল'; sub = i.scheduledAt ? new Date(i.scheduledAt).toLocaleString(curLang === 'en' ? 'en-US' : 'bn-BD-u-nu-latn') : ''; }
   if (i.status === 'error' || i.status === 'waiting') sub = i.error || ''; // নেটের বা ডেটা সীমার অপেক্ষার কারণ
   const prog = i.status === 'downloading' ? cellsHtml(i) : `<div class="pbar"><i style="width:${i.percent.toFixed(1)}%"></i></div>`;
   const psub = i.status === 'done' ? '100%' : `${i.percent.toFixed(1)}%${i.status === 'downloading' && i.conns > 1 ? ' • ' + i.conns + ' কানেকশন' : ''}${i.status === 'paused' ? ' • বিরতি' : ''}${i.status === 'scheduled' && i.inQueue ? ' • কিউতে' : ''}`;
@@ -67,7 +67,7 @@ function row(i) {
   <td${i.status === 'error' ? ' class="bad"' : ''}><div class="st2"><span>${st}</span>${sub ? `<small title="${esc(sub)}">${esc(sub)}</small>` : ''}</div></td>
   <td>${prog}<div class="psub">${psub}</div></td>
   <td>${i.status === 'downloading' ? fmt(i.speed) + '/s' : i.status === 'done' ? 'শেষ' : '—'}</td>
-  <td>${i.status === 'downloading' && i.eta ? hms(i.eta) : i.status === 'done' ? '0s' : '—'}</td>
+  <td>${i.status === 'downloading' && i.eta ? hms(i.eta) : '—'}</td>
   <td>${i.category && userCats.some((u) => u.name === i.category) ? esc(i.category) : CATNAME[c]}</td>
   <td>${i.inQueue ? 'মূল কিউ' : '—'}</td></tr>`;
 }
@@ -108,7 +108,7 @@ document.addEventListener('click', (e) => {
   const id = selected, a = d.dataset.a, i = items.get(id); if (!i) return;
   if (a === 'open') dm.openFile(id); else if (a === 'folder') dm.openFolder(id); else if (a === 'detail') dm.popup(id); else if (a === 'resume') dm.resume(id); else if (a === 'pause') dm.pause(id);
   else if (a === 'redo') dm.redownload(id); else if (a === 'url') openUrlDlg(id); else if (a === 'queue') dm.setQueue(id, !i.inQueue); else if (a === 'copy') dm.copy(i.url); else if (a === 'del') askDelete(id);
-  else if (a === 'prop') { $('#propTxt').textContent = `${T('নাম')}: ${i.filename}\n${i.note ? T('বিবরণ') + ': ' + i.note + '\n' : ''}${T('লিংক')}: ${i.url}\n${T('ফোল্ডার')}: ${i.dir}\n${T('সাইজ')}: ${fmt(i.size)}\n${T('ধরন')}: ${i.type === 'video' ? T('ভিডিও (yt-dlp)') : T('ফাইল')}\nresume: ${i.resumable ? T('হ্যাঁ') : T('না/জানা নেই')}\n${T('অবস্থা')}: ${T(ST[i.status])}`; $('#dlgProp').showModal(); }
+  else if (a === 'prop') { $('#propTxt').textContent = `${T('নাম')}: ${i.filename}\n${i.note ? T('বিবরণ') + ': ' + i.note + '\n' : ''}${T('লিংক')}: ${i.url}\n${T('ফোল্ডার')}: ${i.dir}\n${T('সাইজ')}: ${fmt(i.size)}\n${T('ধরন')}: ${i.type === 'video' ? T('ভিডিও (yt-dlp)') : T('ফাইল')}\n${T('রিজিউম সুবিধা')}: ${i.resumable ? T('হ্যাঁ') : T('না/জানা নেই')}\n${T('অবস্থা')}: ${T(ST[i.status])}`; $('#dlgProp').showModal(); }
 });
 $('#closeProp').onclick = () => $('#dlgProp').close();
 

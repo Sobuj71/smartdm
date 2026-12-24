@@ -2,6 +2,7 @@
    Pages are written in Bangla; this file translates text nodes and a few
    attributes to English when the language is 'en', and restores them for 'bn'. */
 (function () {
+  const page = typeof document !== 'undefined'; // main process থেকেও require করা হয় (ট্রে, নোটিফিকেশন)
   const D = {
     'SmartDM ডাউনলোড': 'SmartDM download', 'SmartDM বন্ধ': 'Quit SmartDM', 'SmartDM বন্ধ হবে': 'SmartDM will quit',
     'SmartDM — ডাউনলোড চলছে': 'SmartDM — downloading', 'SmartDM — নতুন ডাউনলোড': 'SmartDM — new download',
@@ -73,59 +74,162 @@
     '“লিংক যোগ” চাপুন বা ব্রাউজার এক্সটেনশন ব্যবহার করুন।': 'Press “Add URL” or use the browser extension.',
     'থামান': 'Stop', 'ব্রাউজারে SmartDM যুক্ত করুন': 'Add SmartDM to your browser', 'মাত্র ৪টা ছোট ধাপ, একবারই করতে হবে। প্রতিটা ধাপের পাশের বোতাম চাপুন আর ছবির হলুদ দাগ দেওয়া জায়গাটা খুঁজুন।': 'Just 4 short steps, only once. Press the button in each step and look for the spot marked in yellow in the picture.', 'আগের SmartDM থাকলে সরান': 'Remove the old SmartDM first', 'এক্সটেনশন পাতায় পুরনো "SmartDM Integration"-এর': 'On the extensions page, press', 'চাপুন, তারপর নিচের ধাপগুলো করুন।': 'on the old "SmartDM Integration", then do the steps below.', 'এক্সটেনশন পাতা খুলুন': 'Open the extensions page', 'বোতাম চাপলে ব্রাউজারে এক্সটেনশন পাতা খুলবে। না খুললে ঠিকানার ঘরে': "The button opens the extensions page in your browser. If it doesn't open, type", 'লিখে Enter চাপুন (ঠিকানাটা কপি করা আছে, Ctrl+V দিলেই হবে)।': 'in the address bar and press Enter (it is already copied, just press Ctrl+V).', 'Developer mode চালু করুন': 'Turn on Developer mode', 'পাতার ডান-উপরে': 'At the top right of the page, turn on the', 'সুইচটা চালু করুন।': 'switch.', 'পাতার বাঁ পাশে, একেবারে নিচে': 'On the left side of the page, at the very bottom, turn on the', 'করেছি ✓': 'Done ✓', 'Load unpacked চাপুন': 'Press Load unpacked', 'সুইচ চালু করলে উপরে': 'After the switch is on, a', 'বোতাম আসবে, সেটা চাপুন। একটা ফোল্ডার বাছাইয়ের জানালা খুলবে।': 'button appears at the top. Press it and a folder picker opens.', 'SmartDM-এর ফোল্ডার বাছুন': 'Choose the SmartDM folder', 'ফোল্ডার বাছাইয়ের জানালার উপরের ঠিকানার ঘরে ক্লিক করে': 'In the folder picker, click the address bar at the top and press', 'চাপুন, তারপর': 'then press', 'চাপুন। ফোল্ডারের ঠিকানা কপি করা আছে:': '. The folder address is already copied:', 'ঠিকানা আবার কপি': 'Copy address again', 'ফোল্ডারটা দেখুন': 'Show the folder', '‹ আগের ধাপ': '‹ Previous step', 'পরের ধাপ ›': 'Next step ›', 'এক্সটেনশন চালু হওয়ার অপেক্ষায়… হয়ে গেলে এখানে নিজে থেকে সবুজ হয়ে যাবে।': 'Waiting for the extension… this turns green by itself when it is done.', 'হয়ে গেছে! ব্রাউজারের সাথে SmartDM যুক্ত হয়েছে। এখন থেকে Chrome/Edge-এর ডাউনলোড আর ভিডিওর বাটন SmartDM-এ আসবে।': 'Done! SmartDM is connected to your browser. Chrome/Edge downloads and the video button now come to SmartDM.', 'কোনো ধাপে আটকে গেলে ছবির সাথে মিলিয়ে দেখুন।': 'If you get stuck, compare with the picture.', 'পরে করব': 'Later', 'SmartDM Integration চালু হয়েছে': 'SmartDM Integration is on', 'হয়ে গেছে': 'Done',  'মোটা দাগ (সাহসী)': 'Bold lines', 'নরম কাচ (Mac ধাঁচ)': 'Soft glass (Mac style)', 'ছোট করুন': 'Minimize', 'বড় করুন': 'Maximize', 'থিম বদলান': 'Change theme', 'আবার চালু': 'Resume', 'সার্ভার ত্রুটি': 'Server error', 'এখনই চালু': 'Start now', 'সাধারণ': 'General', 'এই লিংক আগে থেকেই তালিকায় আছে। তবুও নামাতে পারেন।': 'This link is already in the list. You can still download it.',
     'বাতিল ✕': 'Cancel ✕', 'যোগ করুন ⬇': 'Add ⬇', 'বাং': 'EN', 'রবি': 'Sun', 'সোম': 'Mon', 'মঙ্গল': 'Tue', 'বুধ': 'Wed', 'বৃহঃ': 'Thu', 'শুক্র': 'Fri', 'শনি': 'Sat',
-    '(নাম নির্ধারণ হচ্ছে…)': '(resolving name…)', '✓ রিজিউম সাপোর্ট করে': '✓ Resume supported', 'লাইভ ট্রান্সফার গ্রাফ': 'Live transfer graph', 'ডাউনলোড ফাইলের তথ্য': 'Download file info', 'ডাউনলোড ফাইলের তথ্য — SmartDM': 'Download file info — SmartDM', 'এই লিংকের গতি': 'Speed of this link', 'নতুন ক্যাটাগরি': 'New category', 'নতুন ক্যাটাগরির নাম': 'New category name', 'যেমন: apk,obb (ঐচ্ছিক)': 'e.g. apk,obb (optional)', 'এই ক্যাটাগরি মুছুন': 'Delete this category', 'ব্রাউজ…': 'Browse…', 'বিবরণ': 'Description', 'ঐচ্ছিক: ফাইলটা কীসের, লিখে রাখুন': 'Optional: note what this file is', 'বড় করে লিখুন': 'Write a longer note', 'ডাউনলোড সেটিংস': 'Download settings', 'সর্বোচ্চ কানেকশন': 'Max connections', 'ডিফল্ট': 'Default', '১টা': '1', '২টা': '2', '৪টা': '4', '৮টা': '8', '১৬টা (সর্বোচ্চ)': '16 (max)', 'নিজে লিখুন…': 'Custom…', 'এই ক্যাটাগরির ফোল্ডার মনে রাখুন': 'Remember folder for this category', 'সাথে সাথে ডাউনলোড শুরু করুন': 'Start downloading immediately', 'ডাউনলোড শুরু': 'Start download', 'আরও অপশন ▾': 'More options ▾', 'কম অপশন ▴': 'Fewer options ▴', 'ফোল্ডার মনে রাখুন': 'Remember folder', 'সাথে সাথে শুরু করুন': 'Start immediately', 'আর দেখাবেন না': 'Don\'t show again', 'রিজিউম সুবিধা': 'Resume capability', 'ট্রান্সফার রেট': 'Transfer rate',
+    '(নাম নির্ধারণ হচ্ছে…)': '(resolving name…)', '✓ রিজিউম সাপোর্ট করে': '✓ Resume supported', 'লাইভ ট্রান্সফার গ্রাফ': 'Live transfer graph', 'ডাউনলোড ফাইলের তথ্য': 'Download file info', 'ডাউনলোড ফাইলের তথ্য — SmartDM': 'Download file info — SmartDM', 'এই লিংকের গতি': 'Speed of this link', 'নতুন ক্যাটাগরি': 'New category', 'নতুন ক্যাটাগরির নাম': 'New category name', 'যেমন: apk,obb (ঐচ্ছিক)': 'e.g. apk,obb (optional)', 'এই ক্যাটাগরি মুছুন': 'Delete this category', 'ব্রাউজ…': 'Browse…', 'বিবরণ': 'Description', 'ঐচ্ছিক: ফাইলটা কীসের, লিখে রাখুন': 'Optional: note what this file is', 'বড় করে লিখুন': 'Write a longer note', 'ডাউনলোড সেটিংস': 'Download settings', 'সর্বোচ্চ কানেকশন': 'Max connections', 'ডিফল্ট': 'Default', '১টা': '1', '২টা': '2', '৪টা': '4', '৮টা': '8', '১৬টা (সর্বোচ্চ)': '16 (max)', 'নিজে লিখুন…': 'Custom…', 'এই ক্যাটাগরির ফোল্ডার মনে রাখুন': 'Remember folder for this category', 'সাথে সাথে ডাউনলোড শুরু করুন': 'Start downloading immediately', 'ডাউনলোড শুরু': 'Start download', 'আরও অপশন ▾': 'More options ▾', 'কম অপশন ▴': 'Fewer options ▴', 'ফোল্ডার মনে রাখুন': 'Remember folder', 'সাথে সাথে শুরু করুন': 'Start immediately', 'আর দেখাবেন না': 'Don\'t show again', 'রিজিউম সুবিধা': 'Resume', 'ট্রান্সফার রেট': 'Transfer rate',
     'ডাউনলোডেড': 'Downloaded', 'বিস্তারিত': 'Details', 'লিমিট চালু': 'Limit on', 'এখনকার অবস্থা': 'Current status',
+    // — আরও বাক্য —
+    'কোথায় রাখা': 'Saved in',
+    'ডাউনলোড শেষ হয়েছে': 'Download finished',
+    'ইন্টারনেট সংযোগ নেই, নেট ফিরলে নিজে আবার চালু হবে': 'No internet connection. It will resume by itself when you are back online.',
+    'আজকের ডেটা সীমা শেষ, কাল নিজে আবার চালু হবে': 'Today\'s data limit is used up. It will resume by itself tomorrow.',
+    'প্রক্সি সংযোগ ব্যর্থ': 'Proxy connection failed',
+    'প্রক্সি পাওয়া যায়নি': 'Proxy not found',
+    'প্রক্সির সময় শেষ': 'The proxy timed out',
+    'অবৈধ লিংক': 'Invalid link',
+    'শুধু http/https লিংক চলবে': 'Only http/https links work',
+    'লিংক দিন': 'Enter a link',
+    'পাওয়া যায়নি': 'Not found',
+    'yt-dlp চালু করা যায়নি': 'Could not start yt-dlp',
+    'সময় শেষ, আবার চেষ্টা করুন': 'Timed out. Try again.',
+    'সংযোগের সময় শেষ': 'Connection timed out',
+    'অনুরোধ বাতিল': 'Request cancelled',
+    'yt-dlp পাওয়া যায়নি (bin ফোল্ডারে yt-dlp.exe দিন)': 'yt-dlp not found (put yt-dlp.exe in the bin folder)',
+    'ভিডিওর তথ্য পাওয়া যায়নি': 'Could not get the video details',
+    'অডিও': 'Audio',
+    'গান': 'Music',
+    'সেরা': 'Best',
+    'ভিডিওর তথ্য পড়া যায়নি': 'Could not read the video details',
+    'প্লেলিস্ট পড়া যায়নি': 'Could not read the playlist',
+    'সাইটটা ব্রাউজার যাচাই (Cloudflare) চাইছে, তাই SmartDM সরাসরি নামাতে পারল না': 'The site asks for a browser check (Cloudflare), so SmartDM could not download it directly',
+    'সার্ভার resume সাপোর্ট করছে না': 'The server does not support resume',
+    'ডাউনলোড ব্যর্থ': 'Download failed',
+    'ভিডিও ডাউনলোড ব্যর্থ': 'Video download failed',
+    'সাইট ফাইলের বদলে একটা ওয়েব পাতা দিল (লগইন বা যাচাই পাতা)': 'The site returned a web page instead of the file (a login or check page)',
+    'আজকের ডেটা সীমা শেষ': 'Today\'s data limit is used up',
+    'ডাউনলোড থামানো হয়েছে, কাল নিজে আবার চালু হবে। সীমা বদলাতে SmartDM-এ "ডেটার হিসাব" খুলুন।': 'Downloads are stopped and resume by themselves tomorrow. To change the limit, open "Data usage" in SmartDM.',
+    'বাংলা': 'Bangla',
+    'ইংরেজি': 'English',
+    'এই ভিডিওর পুরো প্লেলিস্ট দেখুন': 'See this video\'s whole playlist',
+    'MP3 (গান)': 'MP3 (music)',
+    'প্লেলিস্টের ভিডিওর তালিকা আনা হচ্ছে…': 'Getting the list of videos in the playlist…',
+    'প্লেলিস্ট': 'Playlist',
+    'সব ভিডিওর মান': 'Quality for all videos',
+    'কিউতে রাখুন (শিডিউলারের সময়ে শুরু হবে, যেমন রাতে)': 'Put in queue (starts at the scheduler\'s time, e.g. at night)',
+    'ডেটার হিসাব ও দৈনিক সীমা': 'Data usage and daily limit',
+    'ফোন থেকে লিংক': 'Links from phone',
+    'ফোনে Share করা লিংক এই পিসিতে নামান': 'Download links shared on your phone on this PC',
+    'আজ নামানো': 'Downloaded today',
+    'এই মাসে': 'This month',
+    'আজকের সীমা': 'Today\'s limit',
+    'নেই': 'None',
+    'সীমা নেই': 'No limit',
+    'আজ': 'Today',
+    'মোবাইল হটস্পট বা কম MB-এর প্যাকেজে চালালে দিনের একটা সীমা দিন। সীমা শেষ হলে সব ডাউনলোড থেমে যাবে, পরের দিন নিজে আবার চালু হবে।': 'On a mobile hotspot or a small data package, set a daily limit. When it is used up all downloads stop, and they resume by themselves the next day.',
+    'দৈনিক সীমা (MB)': 'Daily limit (MB)',
+    'ফোন থেকে লিংক নিন': 'Get links from your phone',
+    'ফোনে Facebook, YouTube বা যেকোনো অ্যাপ থেকে Share চেপে SmartDM বাছুন, তারপর "পিসিতে পাঠান" চাপুন। ফাইলটা এই পিসিতে নামবে। ফোন আর পিসি একই Wi-Fi-তে থাকতে হবে।': 'On your phone, press Share in Facebook, YouTube or any app, choose SmartDM, then press "Send to PC". The file downloads on this PC. The phone and the PC must be on the same Wi-Fi.',
+    'চালু রাখুন': 'Keep on',
+    'ফোনের SmartDM-এ সেটিংস → "পিসি যুক্ত করুন" → QR স্ক্যান করুন। স্ক্যান না হলে নিজে লিখুন:': 'In SmartDM on your phone go to Settings → "Connect PC" → scan the QR code. If it will not scan, type these:',
+    'পিসির ঠিকানা': 'PC address',
+    'কোড': 'Code',
+    'নতুন কোড (আগের ফোনগুলো আর পাঠাতে পারবে না)': 'New code (phones added before can no longer send)',
+    'প্রথমবার চালু করলে Windows Firewall জিজ্ঞেস করতে পারে। সেখানে "Private networks" টিক দিয়ে Allow চাপুন, নইলে ফোনের লিংক আসবে না।': 'The first time you turn this on, Windows Firewall may ask. Tick "Private networks" there and press Allow, or links from your phone will not arrive.',
+    'চালু আছে': 'On',
+    'চালু হয়নি': 'Could not start',
+    'বন্ধ আছে': 'Off',
+    'এই পিসি কোনো Wi-Fi বা LAN-এ যুক্ত নেই।': 'This PC is not connected to any Wi-Fi or LAN.',
+    'এই লিংক আগে থেকেই তালিকায় আছে। তবুও নামাতে পারেন।': 'This link is already in the list. You can still download it.',
+    'শেষ হলে জানালা': 'Finish window',
+    'ডাউনলোড শেষ হলে "ফাইল খুলুন / ফোল্ডার খুলুন" জানালা দেখাবে': 'Show an "Open file / Open folder" window when a download finishes',
+    'ডাউনলোড সম্পন্ন': 'Download complete',
+    'ভাইরাস পাওয়া গেছে': 'Virus found',
+    'Windows Defender ব্যবস্থা নিয়েছে': 'Windows Defender has taken action',
+    'সাইট ভার্সন জানায়নি': 'The site did not report a version',
+    'পুরোটা নামেনি': 'The download is incomplete',
+    'কিউ চালু করুন': 'Start queue',
+    'জানালা বন্ধ করুন (ডাউনলোড চলতে থাকবে)': 'Close window (the download keeps going)',
+    'অপেক্ষা': 'Waiting',
+    'ব্রাউজার ইন্টিগ্রেশন চালু নেই — চালু করলে Chrome/Edge-এর ডাউনলোড নিজে থেকে SmartDM-এ আসবে।': 'Browser integration is off. Turn it on and Chrome/Edge downloads come to SmartDM by themselves.',
+    'নতুন ভার্সন নামানো হচ্ছে…': 'Downloading the new version…',
+    'অ্যাপের ভেতরে নামানো গেল না, ব্রাউজারে নামানো শুরু হয়েছে।': 'Could not download inside the app, so the download started in the browser.',
+    'নামানো শেষ। ইনস্টলার খুলছে, SmartDM বন্ধ হয়ে নতুন ভার্সন বসবে।': 'Download finished. The installer is opening; SmartDM will close and the new version will be installed.',
+    'ডাউনলোড শেষ': 'Download finished',
+    'চেহারা': 'Appearance', 'ব্রাউজার ও জানালা': 'Browser and windows', 'নিরাপত্তা': 'Security',
+    'রিজিউম হবে': 'Resumable',
+    'শুরু': 'Start',
+    'বন্ধ': 'Close',
+    'ধাপ ১': 'Step 1',
+    'ধাপে ধাপে': 'Step by step',
   };
-  // Phrases used inside longer, generated strings (longest first when replacing).
-  const W = {
-    'ধাপ': 'Step',
-    'কানেকশন চালু': 'connections active', 'কানেকশন': 'connections', 'বিরতি': 'paused', 'কিউতে': 'queued', 'মূল কিউ': 'Main queue',
-    'সেকেন্ড পর': 'seconds until', 'টা ফাইল কিউতে': ' files in queue', ' — চলছে': ' — running', 'টা যোগ হয়েছে': ' added', 'টা হয়নি': ' failed',
-    'টা বাছাই': ' selected', 'অ্যাপ বন্ধ হবে': 'the app quits', 'কম্পিউটার বন্ধ হবে': 'the computer shuts down', 'কম্পিউটার স্লিপে যাবে': 'the computer sleeps',
-    'SmartDM-এর নতুন ভার্সন': 'A new SmartDM version', 'এসেছে': 'is out',
-    'ব্রাউজারে SmartDM এক্সটেনশনের পুরনো ভার্সন': 'An old SmartDM extension version', 'চলছে, তাই ভিডিওর বাটন ঠিকমতো কাজ করবে না। নতুনটা': 'is running in the browser, so the video button won\'t work right. The new one is',
-    'শেষ': 'done', 'চলছে': 'running', 'অপেক্ষায়': 'queued', 'হ্যাঁ': 'yes', 'না': 'no',
-  };
+  // পুরো বাক্য মিললে তবেই অনুবাদ হয়; বাক্যের ভেতরের শব্দ আলাদা করে বদলানো হয় না, তাই বাংলা-ইংরেজি মিশে যায় না।
   const BN = /[\u0980-\u09FF]/;
   const DIG = '০১২৩৪৫৬৭৮৯';
-  const keysW = Object.keys(W).sort((a, b) => b.length - a.length);
-  const keysD = Object.keys(D).sort((a, b) => b.length - a.length);
+  const num = (x) => String(x).replace(/[০-৯]/g, (c) => DIG.indexOf(c));
+  const s1 = (n, one, many) => `${num(n)} ${+num(n) === 1 ? one : many}`;
+  const AFTER = { 'SmartDM বন্ধ হবে': 'SmartDM will quit', 'কম্পিউটার স্লিপে যাবে': 'the computer will sleep', 'কম্পিউটার বন্ধ হবে': 'the computer will shut down' };
+  const LANGS = { 'বাংলা': 'Bangla', 'ইংরেজি': 'English' };
+  // বদলে যায় এমন অংশ (সংখ্যা, ফাইলের নাম, ভার্সন) থাকা বাক্য
   const P = [
-    [/^ডিফল্ট \((\d+)\)$/g, 'Default ($1)'],
-    [/^ডিস্কে খালি: ([^()]+?)(?: \(([A-Z]): ড্রাইভ\))?$/g, (m, f, d) => 'Free disk space: ' + f + (d ? ' on drive ' + d + ':' : '')],
-    [/(\d+)টা ফাইল কিউতে/g, '$1 files in queue'],
-    [/নতুন ভার্সন নামানো হচ্ছে… (\d+)%/g, 'Downloading the new version… $1%'],
-    [/^নতুন ভার্সন নামানো হচ্ছে…$/g, 'Downloading the new version…'],
-    [/^নামানো শেষ। ইনস্টলার খুলছে, SmartDM বন্ধ হয়ে নতুন ভার্সন বসবে।$/g, 'Download finished. The installer is opening; SmartDM will close and the new version will be installed.'],
-    [/^আপনার SmartDM ([\d.]+) সর্বশেষ ভার্সন।$/g, 'Your SmartDM $1 is the latest version.'],
-    [/^অ্যাপের ভেতরে নামানো গেল না, ব্রাউজারে নামানো শুরু হয়েছে।$/g, 'Could not download inside the app; the download started in the browser.'],
-    [/(\d+)টা যোগ হয়েছে, (\d+)টা হয়নি/g, '$1 added, $2 failed'],
-    [/(\d+) সেকেন্ড পর ([^।]*)।?/g, (m, n, r) => 'In ' + n + ' seconds ' + (W[r] || D[r] || r).replace(/^The /, 'the ') + '.'],
+    [/^ডিফল্ট \((\d+)\)$/, (m) => `Default (${m[1]})`],
+    [/^ডিস্কে খালি: ([^()]+?)(?: \(([A-Z]): ড্রাইভ\))?$/, (m) => 'Free disk space: ' + m[1] + (m[2] ? ` on drive ${m[2]}:` : '')],
+    [/^(\d+)টা ফাইল কিউতে( — চলছে)?$/, (m) => s1(m[1], 'file', 'files') + ' in queue' + (m[2] ? ' — running' : '')],
+    [/^নতুন ভার্সন নামানো হচ্ছে… (\d+)%$/, (m) => `Downloading the new version… ${m[1]}%`],
+    [/^আপনার SmartDM ([\d.]+) সর্বশেষ ভার্সন।$/, (m) => `Your SmartDM ${m[1]} is the latest version.`],
+    [/^SmartDM-এর নতুন ভার্সন (\S+) এসেছে।$/, (m) => `SmartDM ${m[1]} is available.`],
+    [/^ব্রাউজারে SmartDM এক্সটেনশনের পুরনো ভার্সন \((.+?)\) চলছে, তাই ভিডিওর বাটন ঠিকমতো কাজ করবে না। নতুনটা (.+?)।$/, (m) => `The browser is running an old SmartDM extension (${num(m[1])}), so the video button will not work properly. The new version is ${m[2]}.`],
+    [/^(\d+)টা যোগ হয়েছে, (\d+)টা হয়নি$/, (m) => `${m[1]} added, ${m[2]} failed`],
+    [/^(\d+) সেকেন্ড পর (.+?)।$/, (m) => (AFTER[m[2]] ? `In ${s1(m[1], 'second', 'seconds')} ${AFTER[m[2]]}.` : null)],
+    [/^(\d+)টা বাছাই$/, (m) => `${m[1]} selected`],
+    [/^(\d+) কানেকশন$/, (m) => s1(m[1], 'connection', 'connections')],
+    [/^(\d+) কানেকশন চালু$/, (m) => s1(m[1], 'active connection', 'active connections')],
+    [/^(\d+) সেকেন্ড$/, (m) => `${m[1]} sec`],
+    [/^আজ (—|[\d.]+ [KMGT]?B)$/, (m) => `Today ${m[1]}`],
+    [/^এই মাসে ([\d.]+ [KMGT]?B)$/, (m) => `This month ${m[1]}`],
+    [/^সীমা ([\d.]+ [KMGT]?B)$/, (m) => `Limit ${m[1]}`],
+    [/^([\d.]+ [KMGT]?B) \(শেষ\)$/, (m) => `${m[1]} (used up)`],
+    [/^([\d,]+) বাইট$/, (m) => `${m[1]} bytes`],
+    [/^(\d+)টা ভিডিও$/, (m) => s1(m[1], 'video', 'videos')],
+    [/^(\d+)টা ভিডিও \(মোট (\d+)টার প্রথম (\d+)টা\)$/, (m) => `${s1(m[1], 'video', 'videos')} (first ${m[3]} of ${m[2]})`],
+    [/^\(মোট (\d+)টার প্রথম (\d+)টা\)$/, (m) => `(first ${m[2]} of ${m[1]})`],
+    [/^সব (\d+)টা নামান ⬇$/, (m) => `Download all ${m[1]} ⬇`],
+    [/^সাবটাইটেলও নামান \((.+?), আলাদা \.srt ফাইল\)$/, (m) => `Also download subtitles (${m[1].split(' ও ').map((l) => LANGS[l] || l).join(' and ')}, separate .srt file)`],
+    [/^ধাপ ([০-৯\d]+): (.+)$/, (m) => { const t = one(m[2]); return t == null ? null : `Step ${num(m[1])}: ${t}`; }],
+    [/^এর আগে আরও (\d+)টা ডাউনলোড শেষ হয়েছে, সেগুলো মূল তালিকায় আছে।$/, (m) => `${s1(m[1], 'other download', 'other downloads')} finished earlier; you can find ${+m[1] === 1 ? 'it' : 'them'} in the main list.`],
+    [/^সাইট লগইন বা অনুমতি চাইছে \(HTTP (\d+)\); ব্রাউজারের ডাউনলোড বোতাম থেকে আবার চেষ্টা করুন$/, (m) => `The site asks for a login or permission (HTTP ${m[1]}). Try again from the download button in your browser.`],
+    [/^নতুন লিংকের ফাইল সাইজ \((\d+)\) আগের \((\d+)\) সাথে মেলে না$/, (m) => `The file size at the new link (${m[1]}) does not match the old one (${m[2]})`],
+    [/^পোর্ট (\d+) অন্য প্রোগ্রাম ব্যবহার করছে$/, (m) => `Port ${m[1]} is being used by another program`],
+    [/^সম্পন্ন — (.*)$/, (m) => `Completed — ${m[1]}`],
+    [/^([\d.]+%) — SmartDM — (.+)$/, (m) => { const t = one(m[2]); return `${m[1]} — SmartDM — ${t == null ? m[2] : t}`; }],
+    [/^SmartDM — (.+)$/, (m) => { const t = one(m[1]); return t == null ? null : `SmartDM — ${t}`; }],
   ];
+  // একটা পুরো বাক্য/অংশ; অনুবাদ জানা না থাকলে null
+  function one(s) {
+    if (!BN.test(s)) return s;
+    if (D[s] != null) return D[s];
+    for (const [re, f] of P) { const m = re.exec(s); if (m) { const r = f(m); if (r != null) return r; } }
+    if (s.includes(' • ')) { const parts = s.split(' • ').map(one); return parts.every((x) => x != null) ? parts.join(' • ') : null; }
+    const lv = /^([^:\n]+): (.+)$/.exec(s); // "নাম: মান"
+    if (lv && D[lv[1]] != null) { const v = one(lv[2]); return `${D[lv[1]]}: ${v == null ? lv[2] : v}`; }
+    // সামনে-পিছনের চিহ্ন (⚠, …, ✕, :) বাদ দিয়ে আবার খোঁজা; আগে শুধু সামনের, তারপর দুই পাশের
+    const p = /^([^\u0980-\u09FFA-Za-z0-9“"(]*)([\s\S]*?)([\s:…⬇✕✔▴▾।.!?→—-]*)$/.exec(s);
+    if (p) {
+      if (p[1] && p[2]) { const r = one(p[2] + p[3]); if (r != null) return p[1] + r; }
+      if (p[3] && p[2] && p[2] !== s) { const r = one(p[2]); if (r != null) return p[1] + r + p[3].replace('।', '.'); }
+    }
+    return null;
+  }
   const cache = new Map();
   const api = { lang: 'bn' };
 
   function tr(s) {
     if (!s || !BN.test(s)) return s;
     if (cache.has(s)) return cache.get(s);
-    let out;
-    const m = s.match(/^(\s*)([\s\S]*?)(\s*)$/); const lead = m[1], core = m[2], tail = m[3];
-    if (D[core] != null) out = lead + D[core] + tail;
-    else {
-      const p = core.match(/^([^\u0980-\u09FFA-Za-z0-9“"(]*)([\s\S]*?)([\s:…⬇✕✔।.!?→]*)$/);
-      if (p && D[p[2]] != null) out = lead + p[1] + D[p[2]] + p[3].replace('।', '.') + tail;
-      else {
-        let x = core;
-        for (const [re, f] of P) x = x.replace(re, f);
-        for (const k of keysW) if (k.length > 4 && x.includes(k)) x = x.split(k).join(W[k]);
-        for (const k of keysD) if (k.length > 3 && x.includes(k)) x = x.split(k).join(D[k]);
-        for (const k of keysW) if (x.includes(k)) x = x.split(k).join(W[k]);
-        x = x.replace(/[০-৯]/g, (c) => DIG.indexOf(c)).replace(/।/g, '.');
-        out = lead + x + tail;
-      }
-    }
+    const m = s.match(/^(\s*)([\s\S]*?)(\s*)$/);
+    const r = one(m[2]);
+    const out = r == null ? s : m[1] + r + m[3];
+    if (cache.size > 2000) cache.clear();
     cache.set(s, out); return out;
   }
+  api.tr = tr;
   api.t = (s) => (api.lang === 'en' ? tr(String(s)) : s);
 
   const ATTRS = ['placeholder', 'title', 'aria-label'];
@@ -172,6 +276,7 @@
     if (document.body) { walk(document.body); reapply(document.body); }
     document.dispatchEvent(new CustomEvent('langchange', { detail: api.lang }));
   };
+  if (!page) { module.exports = api; return; }
   const mo = new MutationObserver((list) => {
     for (const r of list) {
       if (r.type === 'characterData') doText(r.target);
@@ -195,7 +300,7 @@
     d.addEventListener('click', (e) => { const w = e.target.dataset && e.target.dataset.w; if (w && window.dm && dm.win) dm.win(w); });
     bar.prepend(d);
   }
-  window.SDMTheme = {
+  if (typeof window !== 'undefined') window.SDMTheme = {
     names: ['dark', 'light', 'brutal', 'mac'],
     norm: (t) => (['dark', 'light', 'brutal', 'mac'].includes(t) ? t : 'dark'),
     apply(t) {

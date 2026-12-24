@@ -7,6 +7,7 @@ const { makeChromiumOpener } = require('./chromium-net');
 const { execFile, spawn } = require('child_process');
 const cfgExt = require('./config');
 const { SIZES, POPUP_SHORT, fitSize } = require('./win-size');
+const I18N = require('./i18n');
 const STATS_URL = 'https://smartdm.sksobuj7171.workers.dev/api/ping';
 
 let currentTheme = 'light';
@@ -14,6 +15,7 @@ let currentTheme = 'light';
 const APP_PNG = path.join(__dirname, '..', 'build', 'icon.png');
 const APP_ICON = process.platform === 'win32' ? path.join(__dirname, '..', 'build', 'icon.ico') : APP_PNG;
 if (process.platform === 'win32') app.setAppUserModelId('com.mohammadia.smartdm');
+let trayMenu = null;
 let win = null, tray = null, manager = null, quitting = false, lastClip = '', afterAll = 'none';
 const startHidden = process.argv.includes('--hidden');
 const lock = app.requestSingleInstanceLock();
@@ -30,7 +32,7 @@ function openPopup(id) {
   const old = popups.get(id); if (old && !old.isDestroyed()) { old.show(); old.focus(); return; }
   const { screen } = require('electron'); const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const full = fitSize('popup', wa), height = Math.min(POPUP_SHORT, full.height); // ছোট মাপে খোলে; "বিস্তারিত দেখুন" চাপলে বড় হয়
-  const w = new BrowserWindow({ ...full, height, y: Math.round(wa.y + (wa.height - height) / 2), resizable: false, maximizable: false, minimizable: true, alwaysOnTop: true,
+  const w = new BrowserWindow({ ...full, height, useContentSize: true, y: Math.round(wa.y + (wa.height - height) / 2), resizable: false, maximizable: false, minimizable: true, alwaysOnTop: true,
     title: 'SmartDM ডাউনলোড', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(),
     icon: APP_ICON,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
@@ -44,7 +46,7 @@ function overlay(h = 34) { const c = OVERLAY[currentTheme] || OVERLAY.dark; retu
 function openAddWindow(data) {
   const { screen } = require('electron'); const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
   const size = fitSize('add', wa);
-  const w = new BrowserWindow({ ...size, minWidth: Math.min(520, size.width), minHeight: 300, resizable: true, maximizable: true, minimizable: true,
+  const w = new BrowserWindow({ ...size, useContentSize: true, minWidth: Math.min(520, size.width), minHeight: 240, resizable: true, maximizable: true, minimizable: true,
     alwaysOnTop: true, show: false, skipTaskbar: false, title: 'SmartDM — নতুন ডাউনলোড', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(),
     icon: APP_ICON,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
@@ -88,6 +90,7 @@ app.whenReady().then(async () => {
   try { setAltOpener(makeChromiumOpener(net, { session: require('electron').session.fromPartition('smartdm-net') })); } catch (e) { /* পুরনো Electron */ }
   const applyProxy = () => setProxy(opt.proxy && opt.proxy.enabled ? opt.proxy : null);
   applyProxy(); currentTheme = opt.theme;
+  const L = (s) => (opt.lang === 'en' ? I18N.tr(s) : s); // ট্রে আর নোটিফিকেশনও বাছাই করা ভাষায়
   const saveCfg = () => { try { Object.assign(cfg, { defaultDir: manager.settings.defaultDir, maxActive: manager.settings.maxActive, maxSegments: manager.settings.maxSegments, speedLimit: manager.settings.speedLimit, scheduler: manager.settings.scheduler, extSeenAt, opt }); fs.writeFileSync(cfgFile, JSON.stringify(cfg)); } catch (e) { /* ignore */ } };
 
   setTimeout(() => { manager.mergeLeftovers().then((n) => { if (n) console.log('merged leftovers', n); }).catch(() => {}); }, 4000);
@@ -100,8 +103,9 @@ app.whenReady().then(async () => {
   ipcMain.handle('dm:itemLimit', (e, id, kbps) => manager.setItemLimit(id, kbps));
   ipcMain.handle('dm:openDir', () => { fs.mkdirSync(manager.settings.defaultDir, { recursive: true }); shell.openPath(manager.settings.defaultDir); });
   ipcMain.handle('dm:win', (e, a) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w) return; if (a === 'close') w.close(); else if (a === 'min') w.minimize(); else if (a === 'max' && w.isMaximizable()) { if (w.isMaximized()) w.unmaximize(); else w.maximize(); } });
-  ipcMain.handle('dm:resizeSelf', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const { screen } = require('electron'); const wa = screen.getDisplayMatching(w.getBounds()).workArea; const b = w.getBounds(); const want = h === 'short' ? POPUP_SHORT : h === 'full' ? SIZES.popup.height : Math.round(+h || b.height); const nh = Math.max(240, Math.min(want, wa.height - 40)); w.setBounds({ x: b.x, y: Math.max(wa.y, Math.min(b.y + Math.round((b.height - nh) / 2), wa.y + wa.height - nh)), width: b.width, height: nh }); });
-  ipcMain.handle('dm:fitAdd', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const { screen } = require('electron'); const wa = screen.getDisplayMatching(w.getBounds()).workArea; if (w.isMaximized()) return; const nh = Math.max(300, Math.min(Math.round(+h || SIZES.add.height), wa.height - 40)); const b = w.getBounds(); if (Math.abs(b.height - nh) > 4) w.setBounds({ x: b.x, y: Math.max(wa.y + 10, Math.round(wa.y + (wa.height - nh) / 2)), width: b.width, height: nh }); });
+  ipcMain.handle('dm:resizeSelf', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const { screen } = require('electron'); const wa = screen.getDisplayMatching(w.getBounds()).workArea; const b = w.getContentBounds(); // ভেতরের অংশের মাপ, যাতে Windows-এর ফ্রেমে হিসাব না ভোলে
+    const nh = Math.max(180, Math.min(Math.round(+h || b.height), wa.height - 40)); w.setContentBounds({ x: b.x, y: Math.max(wa.y, Math.min(b.y + Math.round((b.height - nh) / 2), wa.y + wa.height - nh)), width: b.width, height: nh }); });
+  ipcMain.handle('dm:fitAdd', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const { screen } = require('electron'); const wa = screen.getDisplayMatching(w.getBounds()).workArea; if (w.isMaximized()) return; const nh = Math.max(240, Math.min(Math.round(+h || SIZES.add.height), wa.height - 40)); const b = w.getContentBounds(); if (Math.abs(b.height - nh) > 1) w.setContentBounds({ x: b.x, y: Math.max(wa.y + 10, Math.round(wa.y + (wa.height - nh) / 2)), width: b.width, height: nh }); });
   ipcMain.handle('dm:probe', (e, url, h) => manager.probeUrl(url, h && typeof h === 'object' ? { ...(h.cookie ? { Cookie: String(h.cookie) } : {}), ...(h.referrer ? { Referer: String(h.referrer) } : {}) } : {}).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
   // নতুন ডাউনলোড জানালার স্পিড মিটার: প্রতি জানালায় একবারে একটাই মাপ
   const speedTests = new Map();
@@ -129,7 +133,7 @@ app.whenReady().then(async () => {
     for (const k of ['askFirst', 'clipboard', 'avScan', 'notify', 'stats', 'doneDialog']) if (k in o) opt[k] = !!o[k];
     if (typeof o.avPath === 'string') opt.avPath = o.avPath.trim();
     if (['light', 'dark', 'brutal', 'mac'].includes(o.theme)) opt.theme = o.theme;
-    if (['bn', 'en'].includes(o.lang)) opt.lang = o.lang;
+    if (['bn', 'en'].includes(o.lang)) { opt.lang = o.lang; if (trayMenu) trayMenu(); }
     if (o.proxy) opt.proxy = { enabled: !!o.proxy.enabled, host: String(o.proxy.host || '').trim(), port: Math.max(1, Math.min(65535, +o.proxy.port || 8080)), user: String(o.proxy.user || ''), pass: String(o.proxy.pass || '') };
     // নিজের বানানো ক্যাটাগরি আর ক্যাটাগরিভিত্তিক মনে রাখা ফোল্ডার
     if (Array.isArray(o.categories)) opt.categories = o.categories.slice(0, 20).map((c) => ({ name: String((c && c.name) || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '').replace(/[. ]+$/, '').trim().slice(0, 30), ext: String((c && c.ext) || '').toLowerCase().replace(/[^a-z0-9,]/g, '').slice(0, 120) })).filter((c) => c.name);
@@ -232,7 +236,7 @@ app.whenReady().then(async () => {
   // সম্পন্ন হলে: নোটিফিকেশন + (চালু থাকলে) অ্যান্টিভাইরাস স্ক্যান
   const defender = () => [path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Windows Defender', 'MpCmdRun.exe')].find((p) => fs.existsSync(p));
   manager.on('completed', (v, file) => {
-    if (opt.notify && Notification.isSupported()) { const n = new Notification({ title: 'ডাউনলোড সম্পন্ন', body: v.filename || '', icon: nativeImage.createFromPath(APP_PNG) }); n.on('click', () => shell.showItemInFolder(file)); n.show(); }
+    if (opt.notify && Notification.isSupported()) { const n = new Notification({ title: L('ডাউনলোড সম্পন্ন'), body: v.filename || '', icon: nativeImage.createFromPath(APP_PNG) }); n.on('click', () => shell.showItemInFolder(file)); n.show(); }
     if (!opt.avScan || !fs.existsSync(file)) return;
     const it = manager.items.get(v.id); if (!it) return;
     const custom = opt.avPath && fs.existsSync(opt.avPath) ? opt.avPath : null;
@@ -242,7 +246,7 @@ app.whenReady().then(async () => {
     execFile(exe, args, { windowsHide: true, timeout: 10 * 60 * 1000 }, (err) => {
       const code = err ? (typeof err.code === 'number' ? err.code : -1) : 0;
       it.scan = code === 0 ? 'clean' : (!custom && code === 2) ? 'threat' : custom ? 'done' : 'error'; manager._emit(it);
-      if (it.scan === 'threat' && Notification.isSupported()) new Notification({ title: '⚠ ভাইরাস পাওয়া গেছে', body: (v.filename || '') + ' — Windows Defender ব্যবস্থা নিয়েছে', icon: nativeImage.createFromPath(APP_PNG) }).show();
+      if (it.scan === 'threat' && Notification.isSupported()) new Notification({ title: L('⚠ ভাইরাস পাওয়া গেছে'), body: (v.filename || '') + ' — ' + L('Windows Defender ব্যবস্থা নিয়েছে'), icon: nativeImage.createFromPath(APP_PNG) }).show();
     });
   });
 
@@ -325,7 +329,8 @@ app.whenReady().then(async () => {
   createWindow();
   tray = new Tray(process.platform === 'win32' ? nativeImage.createFromPath(APP_ICON) : nativeImage.createFromPath(APP_PNG).resize({ width: 16, height: 16 }));
   tray.setToolTip('SmartDM');
-  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'খুলুন', click: showWin }, { label: 'কিউ চালু করুন', click: () => manager.startQueue() }, { label: 'কিউ থামান', click: () => manager.stopQueue() }, { label: 'আপডেট দেখুন', click: () => { showWin(); toMain('dm:checkNow', true); } }, { type: 'separator' }, { label: 'বন্ধ করুন', click: () => { quitting = true; app.quit(); } }]));
+  trayMenu = () => tray.setContextMenu(Menu.buildFromTemplate([{ label: L('খুলুন'), click: showWin }, { label: L('কিউ চালু করুন'), click: () => manager.startQueue() }, { label: L('কিউ থামান'), click: () => manager.stopQueue() }, { label: L('আপডেট দেখুন'), click: () => { showWin(); toMain('dm:checkNow', true); } }, { type: 'separator' }, { label: L('বন্ধ করুন'), click: () => { quitting = true; app.quit(); } }]));
+  trayMenu();
   tray.on('click', showWin);
 });
 

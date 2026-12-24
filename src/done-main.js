@@ -57,7 +57,7 @@ function setup({ manager, opt, saveCfg, preload, appIcon, overlay }) {
     if (win && !win.isDestroyed()) { more++; cur = id; info().then((d) => win && !win.isDestroyed() && win.webContents.send('dm:doneInfo', d)); win.showInactive(); return; }
     cur = id; more = 0;
     const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea, W = 460, H = 250;
-    win = new BrowserWindow({ width: W, height: H, x: Math.round(wa.x + (wa.width - W) / 2), y: Math.round(wa.y + (wa.height - H) / 2), resizable: false, maximizable: false, minimizable: false, alwaysOnTop: true, show: false,
+    win = new BrowserWindow({ width: W, height: H, useContentSize: true, x: Math.round(wa.x + (wa.width - W) / 2), y: Math.round(wa.y + (wa.height - H) / 2), resizable: false, maximizable: false, minimizable: false, alwaysOnTop: true, show: false,
       title: 'SmartDM — ডাউনলোড শেষ', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay ? overlay() : undefined, icon: appIcon,
       webPreferences: { preload, contextIsolation: true, nodeIntegration: false, sandbox: true } });
     win.loadFile(path.join(__dirname, 'done.html'));

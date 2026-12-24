@@ -1,12 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- নোটিফিকেশনের ছোট আইকন: পৃথিবী আর নিচমুখী তীর (SmartDM লোগোর এক রঙের রূপ) -->
+<!-- নোটিফিকেশনের ছোট আইকন: SmartDM-এর বিদ্যুৎ-তীর, এক রঙে -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.6"
-        android:pathData="M12,3a9,9 0,1 0,0.01 0z" />
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="1.2"
-        android:pathData="M3.6,9h4.2M16.2,9h4.2M3.6,15h4.2M16.2,15h4.2" />
-    <path android:fillColor="#00000000" android:strokeColor="#FFFFFFFF" android:strokeWidth="2.2"
-        android:strokeLineCap="round" android:strokeLineJoin="round"
-        android:pathData="M12,6.2v10.2M8.2,12.8l3.8,3.8l3.8,-3.8" />
+    <group android:translateX="-3.104" android:translateY="-2.750" android:scaleX="0.118" android:scaleY="0.118">
+        <path android:fillColor="#FFFFFFFF" android:pathData="M150,36L78,128H116L104,160H72L128,214L184,160H146L180,104H136Z" />
+    </group>
 </vector>

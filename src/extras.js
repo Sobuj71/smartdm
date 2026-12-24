@@ -99,7 +99,7 @@
 
     const showPhone = (st) => {
       q('#sdmxPhOn').checked = st.enabled; q('#sdmxPhoneOn').hidden = !st.running; q('#sdmxPhBody').hidden = !st.enabled;
-      q('#sdmxPhState').textContent = st.enabled ? (st.running ? 'চালু আছে' : 'চালু হয়নি') : 'বন্ধ';
+      q('#sdmxPhState').textContent = st.enabled ? (st.running ? 'চালু আছে' : 'চালু হয়নি') : 'বন্ধ আছে';
       q('#sdmxPhErr').textContent = st.error || (st.enabled && !st.addrs.length ? 'এই পিসি কোনো Wi-Fi বা LAN-এ যুক্ত নেই।' : '');
       q('#sdmxPhAddr').textContent = st.addrs.length ? st.addrs[0] + ':' + st.port : '—';
       q('#sdmxPhCode').textContent = st.code.replace(/(.{4})/, '$1-');

@@ -17,6 +17,9 @@ $('bFile').onclick = async () => { await dm.doneOpen('file'); done(); };
 $('bFolder').onclick = async () => { await dm.doneOpen('folder'); done(); };
 $('bClose').onclick = done;
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') done(); if (e.key === 'Enter') $('bFile').click(); });
+// জানালার উচ্চতা লেখার মাপে, নিচে ফাঁকা না রেখে
+const dw = document.querySelector('.dw');
+new ResizeObserver(() => dm.resizeSelf(Math.ceil(dw.getBoundingClientRect().bottom))).observe(dw);
 dm.onDoneInfo(show);
 dm.doneInfo().then(show);
 dm.settings().then((s) => { SDMTheme.apply(s.opt && s.opt.theme); if (window.I18N) I18N.set((s.opt && s.opt.lang) || 'bn'); });
