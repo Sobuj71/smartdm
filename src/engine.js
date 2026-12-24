@@ -249,14 +249,14 @@ class DownloadManager extends EventEmitter {
       speed: i.speed || 0, eta: (i.speed > 0 && i.size > 0) ? Math.max(0, (i.size - (i.type === 'video' ? i.downloaded || 0 : done)) / i.speed) : 0, format: i.format || null, scheduledAt: i.scheduledAt || null, createdAt: i.createdAt, resumable: i.resumable,
       inQueue: !!i.inQueue, scan: i.scan || null, finishedAt: i.finishedAt || null, wait: i.status === 'waiting' ? i.wait || null : null, subs: !!i.subs,
       conns: i.status === 'downloading' && i.segments ? i.segments.filter((g) => g.end >= 0 && g.downloaded < g.end - g.start + 1).length : 0,
-      limit: i.limit || 0,
+      limit: i.limit || 0, note: i.note || '', category: i.category || '', maxSeg: i.maxSeg || 0,
       segInfo: i.type !== 'video' && i.segments && i.segments.length <= 64 ? i.segments.map((g) => { const len = g.end >= 0 ? g.end - g.start + 1 : 0; return { d: g.downloaded, len, spd: i.status === 'downloading' ? g.spd || 0 : 0, done: len > 0 && g.downloaded >= len }; }) : null,
       segs: i.type !== 'video' && i.segments && i.size > 0 ? i.segments.map((g) => [g.start / i.size, (g.end - g.start + 1) / i.size, Math.min(1, g.downloaded / (g.end - g.start + 1))]) : null };
   }
 
   _emit(i) { this.emit('update', this._view(i)); this._saveSoon(); }
 
-  async add({ url, filename, dir, headers = {}, video = false, scheduledAt = null, referrer, cookie, format, user, pass, queue = false, subs = false }) {
+  async add({ url, filename, dir, headers = {}, video = false, scheduledAt = null, referrer, cookie, format, user, pass, queue = false, subs = false, note = '', category = '', maxSegments = 0, limit = 0, paused = false }) {
     url = (url || '').trim();
     if (!url) throw new Error('লিংক দিন');
     new URL(url); // validate
@@ -266,11 +266,14 @@ class DownloadManager extends EventEmitter {
     if (cookie) h.Cookie = cookie;
     if (user) h.Authorization = basic(user, pass);
     const it = { id, url, type: video ? 'video' : 'file', dir: dir || this.settings.defaultDir, headers: h, status: 'queued', createdAt: Date.now(),
-      filename: filename ? sanitize(filename) : '', format: format || null, size: 0, segments: null, speed: 0, scheduledAt: scheduledAt || null, subs: !!(video && subs) };
+      filename: filename ? sanitize(filename) : '', format: format || null, size: 0, segments: null, speed: 0, scheduledAt: scheduledAt || null, subs: !!(video && subs),
+      note: String(note || '').trim().slice(0, 500), category: String(category || '').trim().slice(0, 30), // "নতুন ডাউনলোড" জানালার বিবরণ ও নিজের ক্যাটাগরি
+      maxSeg: Math.max(0, Math.min(16, Math.round(+maxSegments || 0))), limit: Math.max(0, Math.round(+limit || 0)) * 1024 }; // শুধু এই ডাউনলোডের কানেকশন (0 = ডিফল্ট) ও স্পিড সীমা (KB/s)
     fs.mkdirSync(it.dir, { recursive: true });
     this.items.set(id, it);
     if (scheduledAt && scheduledAt > Date.now()) it.status = 'scheduled';
     else if (queue) { it.status = 'scheduled'; it.scheduledAt = null; it.inQueue = true; } // কিউতে: শিডিউলার বা "কিউ চালু" চাপলে শুরু হবে
+    else if (paused) it.status = 'paused'; // "সাথে সাথে শুরু করুন" টিক না থাকলে: তালিকায় যোগ হয়, পরে চালু করা যায়
     this._emit(it);
     this._pump();
     return this._view(it);
@@ -303,6 +306,28 @@ class DownloadManager extends EventEmitter {
   async probeUrl(url, headers = {}) {
     const p = await this._probe({ url, headers });
     return { name: p.name, size: p.size, resumable: p.resumable, ct: p.ct };
+  }
+
+  // "নতুন ডাউনলোড" জানালার স্পিড মিটার: লিংকের শুরুর অল্প অংশ (সর্বোচ্চ ১ MB বা ২.৫ সেকেন্ড) এনে গতি মাপা।
+  // নামানো অংশ রাখা হয় না, তবে ডেটার হিসাবে ধরা হয়; দৈনিক সীমা থাকলে সীমার ভেতরেই থাকে।
+  measureSpeed(url, headers = {}, onSample = () => {}, { maxBytes = 1024 * 1024, ms = 2500 } = {}) {
+    let res = null, timer = null, done = null, got = 0, from = 0, last = 0;
+    if (this.usage.cap > 0) maxBytes = Math.min(maxBytes, Math.floor((this.usage.cap - this.usage.dayBytes) / 10));
+    const rate = () => (from ? Math.round(got * 1000 / Math.max(50, Date.now() - from)) : 0);
+    const promise = new Promise((resolve) => {
+      done = () => { if (!done) return; done = null; clearTimeout(timer); const bps = rate(); if (res) res.destroy(); resolve({ bps, bytes: got }); };
+      if (this.capReached() || maxBytes < 1024) return done();
+      timer = setTimeout(() => done && done(), ms + 4000);
+      open(url, { headers: { ...headers, Range: `bytes=0-${maxBytes - 1}` } }).then((r) => {
+        res = r;
+        if (!done || r.statusCode >= 400) { r.destroy(); return done && done(); }
+        from = last = Date.now();
+        clearTimeout(timer); timer = setTimeout(() => done && done(), ms);
+        r.on('data', (b) => { if (!done) return; got += b.length; this._count(b.length); const now = Date.now(); if (now - last > 120) { last = now; onSample(rate()); } if (got >= maxBytes) done(); });
+        r.on('end', () => done && done()); r.on('error', () => done && done()); r.on('close', () => done && done());
+      }).catch(() => done && done());
+    });
+    return { promise, stop: () => done && done() };
   }
 
   redownload(id) {
@@ -559,7 +584,7 @@ class DownloadManager extends EventEmitter {
       if (c.aborted) return;
       it.size = p.size; it.resumable = p.resumable; it.finalUrl = p.finalUrl;
       if (!it.filename) it.filename = uniquePath(it.dir, p.name);
-      const n = p.resumable ? Math.max(1, Math.min(this.settings.maxSegments, Math.floor(p.size / MIN_SEG))) : 1;
+      const n = p.resumable ? Math.max(1, Math.min(it.maxSeg || this.settings.maxSegments, Math.floor(p.size / MIN_SEG))) : 1;
       it.segments = [];
       if (p.size > 0) {
         const part = Math.floor(p.size / n);
@@ -587,7 +612,7 @@ class DownloadManager extends EventEmitter {
     if (!it.resumable || !(it.size > 0)) return null;
     const left = (g) => g.end - g.start + 1 - g.downloaded;
     const live = it.segments.filter((g) => left(g) > 0);
-    if (live.length >= this.settings.maxSegments) return null;
+    if (live.length >= (it.maxSeg || this.settings.maxSegments)) return null;
     let big = null;
     for (const g of live) if (!big || left(g) > left(big)) big = g;
     if (!big || left(big) < SPLIT_MIN) return null;
@@ -745,6 +770,8 @@ class DownloadManager extends EventEmitter {
       if (it.headers && it.headers.Cookie) args.push('--add-header', 'Cookie:' + it.headers.Cookie);
       if (it.headers && it.headers.Referer) args.push('--referer', it.headers.Referer);
       if (retry) args.push('--extractor-args', 'youtube:player_client=default,android_vr');
+      if (it.limit) args.push('--limit-rate', String(it.limit));
+      if (it.maxSeg) args.push('--concurrent-fragments', String(it.maxSeg));
       args.push(it.url);
       let proc;
       try { proc = spawn(this.settings.ytdlpPath, args, { windowsHide: true, env: yb.env }); } catch (e) { return reject(new Error('yt-dlp চালু করা যায়নি')); }

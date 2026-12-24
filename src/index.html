@@ -7,14 +7,14 @@
 <link rel="stylesheet" href="themes.css">
 <script src="i18n.js"></script>
 </head><body class="dark">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="gLine" gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="600" y2="0"><stop offset="0" stop-color="#2fe0d6"/><stop offset=".55" stop-color="#38a8ff"/><stop offset="1" stop-color="#a66bff"/></linearGradient><linearGradient id="gArea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5b8cff" stop-opacity=".34"/><stop offset="1" stop-color="#2fe0d6" stop-opacity="0"/></linearGradient></defs></svg>
 <header id="titlebar">
   <div class="brand"><img class="logo" src="logo.png" alt=""><span>Smart<b class="dm">DM</b></span></div>
-  <label class="search"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" placeholder="সব ডাউনলোড খুঁজুন…" aria-label="খুঁজুন"></label>
   <div class="gstat" id="gstat">চলছে: 0 / 0 • মোট স্পিড: 0 B/s</div>
   <div class="hbtns">
   <button class="btn icon" id="btnLang" title="ভাষা: বাংলা / English"><b id="langTxt">EN</b></button>
   <button class="btn icon" id="btnTheme" title="থিম বদলান"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14A8 8 0 0 1 10 4a8 8 0 1 0 10 10z"/></svg></button>
-  <button class="btn icon" id="btnSet" title="সেটিংস"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+  
   </div>
 </header>
 <div id="shell">
@@ -27,19 +27,23 @@
   </aside>
   <main id="pane">
     <div class="toolbar">
-      <button class="btn primary" id="btnAdd"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>লিংক যোগ</span></button>
-      <button class="btn" id="btnResumeAll"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg><span>আবার চালু</span></button>
-      <button class="btn" id="btnPauseAll"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><span>বিরতি</span></button>
-      <button class="btn" id="btnSched"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span>শিডিউলার</span><em class="badge" id="schedBadge" hidden></em></button>
-      <button class="btn icon" id="btnRemove" title="সরান"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+      <button aria-label="লিংক যোগ" title="লিংক যোগ" class="btn primary icon" id="btnAdd"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>লিংক যোগ</span></button>
       <span class="sep"></span>
-      <button class="btn" id="btnLimit"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/></svg><span>স্পিড লিমিট</span><em class="badge" id="limBadge">সীমাহীন</em></button>
-      <button class="btn icon" id="btnBatch" title="ব্যাচ ডাউনলোড"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></button>
-      <button class="btn icon" id="btnQStart" title="কিউ চালু"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></button>
-      <button class="btn icon" id="btnQStop" title="কিউ থামান"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg></button>
+      <button aria-label="আবার চালু" title="আবার চালু" class="btn icon" id="btnResumeAll"><svg class="i t-ok" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5l12 7-12 7z"/></svg><span>আবার চালু</span></button>
+      <button aria-label="বিরতি" title="বিরতি" class="btn icon" id="btnPauseAll"><svg class="i t-warn" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg><span>বিরতি</span></button>
+      <button aria-label="কিউ চালু" class="btn icon" id="btnQStart" title="কিউ চালু"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg></button>
+      <button aria-label="কিউ থামান" class="btn icon" id="btnQStop" title="কিউ থামান"><svg class="i t-bad" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6h12v12H6z"/></svg></button>
+      <span class="sep"></span>
+      <button aria-label="ফোল্ডার খুলুন" class="btn icon" id="btnOpenDir" title="ফোল্ডার খুলুন"><svg class="i t-blue" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg></button>
+      <button aria-label="সরান" class="btn icon" id="btnRemove" title="সরান"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg></button>
+      <span class="sep"></span>
+      <button aria-label="সেটিংস" class="btn icon" id="btnSet" title="সেটিংস"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></svg></button>
+      <button aria-label="শিডিউলার" title="শিডিউলার" class="btn icon" id="btnSched"><svg class="i t-warn" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span>শিডিউলার</span><em class="badge" id="schedBadge" hidden></em></button>
+      <button title="স্পিড লিমিট" aria-label="স্পিড লিমিট" class="btn" id="btnLimit"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 16a8 8 0 1 1 16 0"/><path d="M12 16l4-5"/></svg><span>স্পিড লিমিট</span><em class="badge" id="limBadge">সীমাহীন</em></button>
+      <button aria-label="ব্যাচ ডাউনলোড" class="btn icon" id="btnBatch" title="ব্যাচ ডাউনলোড"><svg class="i t-violet" viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg></button>
       <div class="grow"></div>
       <label class="selwrap" title="সব ডাউনলোড শেষ হলে"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg><select id="afterAll"><option value="none">শেষ হলে: কিছু না</option><option value="exit">শেষ হলে: অ্যাপ বন্ধ</option><option value="sleep">শেষ হলে: স্লিপ</option><option value="shutdown">শেষ হলে: কম্পিউটার বন্ধ</option></select></label>
-      <button class="btn icon" id="btnOpenDir" title="ফোল্ডার খুলুন"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg></button>
+      <label class="search"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" placeholder="সব ডাউনলোড খুঁজুন…" aria-label="খুঁজুন"></label>
     </div>
     <div id="banner" class="banner" hidden><span id="bannerTxt">ব্রাউজার ইন্টিগ্রেশন চালু নেই — চালু করলে Chrome/Edge-এর ডাউনলোড নিজে থেকে SmartDM-এ আসবে।</span><button class="btn primary sm" id="btnEnable">এখনই চালু করুন</button><button class="x" id="btnBannerX" title="বন্ধ">✕</button></div>
     <div id="upd" class="banner info" hidden><span id="updTxt"></span><button class="btn primary sm" id="btnUpd">নামান</button><button class="x" id="btnUpdX" title="বন্ধ">✕</button></div>
@@ -66,29 +70,36 @@
 
 <div id="ctx" class="ctx" hidden></div>
 
-<dialog id="dlgAdd" class="glass">
-  <div class="dhead">নতুন ডাউনলোড টাস্ক</div>
-  <div class="frow"><div class="ico c-other big" id="addIco"><span>?</span></div>
-    <input id="fname" class="in" placeholder="ফাইলের নাম (লিংক দিলে নিজে আসবে)"><span id="fsize" class="size"></span></div>
-  <div class="frow"><span class="lbl">লিংক</span><input id="url" class="in" placeholder="https://..."><label class="chk"><input type="checkbox" id="isVideo"> ভিডিও</label></div>
+<dialog id="dlgAdd" class="glass addform">
+  <div class="dhead">ডাউনলোড ফাইলের তথ্য</div>
+  <div class="filecard"><div class="ico c-other big" id="addIco"><span>?</span></div>
+    <div class="fc-main"><input id="fname" class="in" placeholder="ফাইলের নাম (লিংক দিলে নিজে আসবে)"><div class="fc-meta"><span id="fsize" class="size"></span><span id="resBadge" class="resbadge" hidden>✓ রিজিউম সাপোর্ট করে</span></div></div>
+    <div class="fc-speed" title="এই লিংকের গতি"><svg id="wave" viewBox="0 0 120 48" preserveAspectRatio="none" aria-hidden="true"></svg>
+      <div class="spd"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="gSpd" gradientUnits="userSpaceOnUse" x1="10" y1="90" x2="90" y2="10"><stop offset="0" stop-color="#2fe0d6"/><stop offset=".55" stop-color="#38a8ff"/><stop offset="1" stop-color="#a66bff"/></linearGradient></defs><path class="g-bg" d="M21.7 78.3 A40 40 0 1 1 78.3 78.3"/><path class="g-fg" id="spdArc" d="M21.7 78.3 A40 40 0 1 1 78.3 78.3" pathLength="100"/></svg><div><b id="spdNum">—</b><span id="spdUnit">MB/s</span></div></div></div></div>
+  <div class="frow"><span class="lbl">লিংক</span><div class="inwrap"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg><input id="url" class="in" placeholder="https://..."></div><button type="button" class="btn icon" id="btnCopyUrl" title="লিংক কপি" aria-label="লিংক কপি"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/></svg></button></div>
+  <div class="frow opts"><span class="lbl"></span><label class="chk"><input type="checkbox" id="isVideo"> ভিডিও</label><label class="chk"><input type="checkbox" id="useAuth"> সাইটে লগইন লাগে (ইউজার/পাসওয়ার্ড)</label></div>
   <div class="warn" id="dupWarn" hidden>⚠ এই লিংক আগে থেকেই তালিকায় আছে। তবুও নামাতে পারেন।</div>
-  <div class="frow"><span class="lbl"></span><label class="chk"><input type="checkbox" id="useAuth"> সাইটে লগইন লাগে (ইউজার/পাসওয়ার্ড)</label></div>
   <div class="frow" id="authRow" hidden><span class="lbl">লগইন</span><input id="aUser" class="in" placeholder="ইউজার নাম" autocomplete="off"><input id="aPass" class="in" type="password" placeholder="পাসওয়ার্ড" autocomplete="off"></div>
   <div id="vbox" hidden>
     <div class="vhead"><img id="vthumb" alt=""><div><div id="vtitle" class="vtitle"></div><div id="vmeta" class="muted"></div></div></div>
     <div class="muted" style="margin:8px 0 4px">কোয়ালিটি বেছে নিন</div>
     <div id="vchips" class="chips"></div>
   </div>
-  <div class="frow two">
-    <div class="col"><span class="lbl2">ক্যাটাগরি</span><select id="cat" class="in"><option value="video">🎬 ভিডিও</option><option value="music">🎵 মিউজিক</option><option value="document">📄 ডকুমেন্ট</option><option value="program">⚙ প্রোগ্রাম</option><option value="compressed">🗜 কমপ্রেসড</option><option value="image">🖼 ছবি</option><option value="other">📁 সাধারণ</option></select></div>
-    <div class="col grow"><span class="lbl2">সেভ করুন <span id="free" class="free"></span></span><div class="row"><input id="dir" class="in" readonly><button class="btn ghost" id="pick">বদলান</button></div></div>
-  </div>
+  <div class="frow"><span class="lbl">ক্যাটাগরি</span><select id="cat" class="in mini"><option value="video">🎬 ভিডিও</option><option value="music">🎵 মিউজিক</option><option value="document">📄 ডকুমেন্ট</option><option value="program">⚙ প্রোগ্রাম</option><option value="compressed">🗜 কমপ্রেসড</option><option value="image">🖼 ছবি</option><option value="other">📁 সাধারণ</option></select><button type="button" class="btn icon" id="btnCatAdd" title="নতুন ক্যাটাগরি" aria-label="নতুন ক্যাটাগরি"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button></div>
+  <div id="catForm" class="catform" hidden><div class="frow"><span class="lbl"></span><input id="catName" class="in" placeholder="নতুন ক্যাটাগরির নাম" maxlength="30"><input id="catExt" class="in" placeholder="যেমন: apk,obb (ঐচ্ছিক)"><button type="button" class="btn" id="catOk">যোগ করুন</button></div><div class="frow"><span class="lbl"></span><div id="catList"></div></div></div>
+  <div class="frow tight"><span class="lbl">সেভ করুন</span><div class="inwrap end"><input id="dir" class="in" readonly><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg></div><button type="button" class="btn ghost" id="pick"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6l2 2h10v11H3z"/></svg><span>ব্রাউজ…</span></button></div>
+  <div class="diskline"><span class="lbl"></span><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 12h.01M11 12h.01"/></svg><span id="free"></span></div>
+  <div class="frow"><span class="lbl">বিবরণ</span><textarea id="note" class="in" rows="1" maxlength="500" placeholder="ঐচ্ছিক: ফাইলটা কীসের, লিখে রাখুন"></textarea><button type="button" class="btn icon" id="btnNote" title="বড় করে লিখুন" aria-label="বড় করে লিখুন"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-8 8M11 5H5v14h14v-6"/></svg></button></div>
+  <fieldset class="dlset"><legend>ডাউনলোড সেটিংস</legend>
+    <label>সর্বোচ্চ কানেকশন <select id="conns" class="in mini"><option value="0">ডিফল্ট</option><option value="1">১টা</option><option value="2">২টা</option><option value="4">৪টা</option><option value="8">৮টা</option><option value="16">১৬টা (সর্বোচ্চ)</option></select></label>
+    <label>স্পিড লিমিট <select id="spdLim" class="in mini"><option value="0">সীমাহীন</option><option value="256">256 KB/s</option><option value="512">512 KB/s</option><option value="1024">1 MB/s</option><option value="2048">2 MB/s</option><option value="5120">5 MB/s</option><option value="custom">নিজে লিখুন…</option></select></label>
+    <input id="spdCustom" class="in w80" type="number" min="1" placeholder="KB/s" hidden></fieldset>
   <div id="schedRow" hidden>
     <div class="frow"><span class="lbl">কিউ</span><label class="chk"><input type="checkbox" id="toQueue" checked> কিউতে রাখুন (শিডিউলারের সময়ে বা "কিউ চালু" চাপলে শুরু)</label></div>
     <div class="frow"><span class="lbl">নির্দিষ্ট সময়</span><input type="datetime-local" id="when" class="in"></div>
   </div>
   <div class="err" id="addErr"></div>
-  <div class="dfoot"><button class="btn ghost" id="btnLater">পরে ডাউনলোড</button><div class="grow"></div><button class="btn ghost" id="cancelAdd">বাতিল ✕</button><button class="btn green" id="doAdd">ডাউনলোড ⬇</button></div>
+  <div class="dfoot"><div class="checks"><label class="chk"><input type="checkbox" id="remember"> এই ক্যাটাগরির ফোল্ডার মনে রাখুন</label><label class="chk"><input type="checkbox" id="startNow" checked> সাথে সাথে ডাউনলোড শুরু করুন</label></div><div class="grow"></div><button class="btn ghost" id="btnLater"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/></svg><span>পরে ডাউনলোড</span></button><button class="btn ghost" id="cancelAdd">বাতিল</button><button class="btn green" id="doAdd"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></svg><span>ডাউনলোড শুরু</span></button></div>
 </dialog>
 
 <dialog id="dlgSet" class="glass">
@@ -169,5 +180,6 @@
 <script src="extguide.js"></script>
 <script src="vendor/qrcode.js"></script>
 <script src="extras.js"></script>
+<script src="addform.js"></script>
 <script src="renderer.js"></script>
 <script src="dialog-close.js"></script></body></html>

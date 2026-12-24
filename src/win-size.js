@@ -4,7 +4,7 @@
 const SIZES = {
   main: { width: 1080, height: 680, ratio: 0.85 },
   popup: { width: 660, height: 540, ratio: 0.85 },
-  add: { width: 580, height: 520, ratio: 0.85 },
+  add: { width: 660, height: 570, ratio: 0.85 },
 };
 const POPUP_SHORT = 390; // "বিস্তারিত লুকান" অবস্থায় উচ্চতা
 
