@@ -5,17 +5,21 @@
 <link rel="stylesheet" href="popup.css">
 <link rel="stylesheet" href="themes.css">
 <style>
-.dw{padding:6px 18px 14px;display:flex;flex-direction:column;gap:12px;height:calc(100% - 34px)}
+.dw{padding:4px 12px 10px;display:flex;flex-direction:column;gap:8px;height:calc(100% - 34px)}
 .head{display:flex;gap:14px;align-items:center}
-.pic{width:72px;height:72px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;overflow:hidden;flex:none}
+.pic{width:52px;height:52px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center;overflow:hidden;flex:none}
 .pic img{max-width:100%;max-height:100%;object-fit:contain}
 .pic b{font-size:13px;color:var(--muted)}
 .ok{color:var(--ok);font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px}
-.nm{font-weight:600;font-size:14px;word-break:break-all;max-height:38px;overflow:hidden}
-.kv{display:grid;grid-template-columns:auto 1fr;gap:5px 12px;font-size:12.5px}
+.nm{font-weight:600;font-size:13px;word-break:break-all;max-height:36px;overflow:hidden}
+.kv{display:grid;grid-template-columns:auto minmax(0,1fr);gap:2px 10px;font-size:12px}
 .kv span{color:var(--muted)}.kv div{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .more{font-size:12px;color:var(--muted)}
-.foot{margin-top:auto;display:flex;gap:8px;align-items:center}
+.foot{margin-top:auto;display:flex;gap:6px;align-items:center;font-size:12px}
+body.dark .head{padding:6px 10px;border:1px solid rgba(132,160,255,.24);border-radius:12px;background:linear-gradient(100deg,rgba(47,214,224,.13),rgba(155,107,255,.15))}
+body.dark .pic{background:rgba(12,20,48,.55)}
+body.lite .head{padding:6px 10px;border:1px solid #d6def5;border-radius:12px;background:linear-gradient(100deg,rgba(10,169,196,.12),rgba(124,92,255,.12))}
+body.lite .pic{background:#fff}
 </style>
 <script src="i18n.js"></script>
 </head><body class="dark">
@@ -35,7 +39,7 @@
   </div>
   <div class="more" id="more" hidden></div>
   <div class="foot">
-    <label class="chk"><input type="checkbox" id="never"> এই জানালা আর দেখাবেন না</label>
+    <label class="chk"><input type="checkbox" id="never"> আর দেখাবেন না</label>
     <span class="grow"></span>
     <button class="b primary" id="bFile">ফাইল খুলুন</button>
     <button class="b" id="bFolder">ফোল্ডার খুলুন</button>

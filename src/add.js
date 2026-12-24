@@ -12,32 +12,27 @@ const hms = (s) => { s = Math.round(s); const p = (n) => String(n).padStart(2, '
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // নতুন টাস্ক
-let curDir = '', baseDir = '', dirManual = false, fmtSel = null, probeTimer = null, probeSeq = 0;
-const CAT_DIR = { video: 'Video', music: 'Music', document: 'Documents', program: 'Programs', compressed: 'Compressed', image: 'Images', other: 'General' };
-const joinDir = (b, n) => b + (b.includes('\\') ? '\\' : '/') + n;
-async function showFree() { const f = await dm.freeSpace(curDir); $('#free').textContent = f ? 'খালি: ' + fmt(f) : ''; }
-function applyCat() { if (!dirManual) { curDir = joinDir(baseDir, CAT_DIR[$('#cat').value]); $('#dir').value = curDir; showFree(); } }
+let fmtSel = null, probeTimer = null, probeSeq = 0;
 function setAddIcon(name, video) { const c = catOf({ filename: name, type: video ? 'video' : 'file' }); const e = (extOf(name) || (video ? 'vid' : '?')).toUpperCase(); $('#addIco').className = 'ico big c-' + c; $('#addIco').innerHTML = `${ICON[c]}<span>${esc(e)}</span>`; }
 let fromBrowser = null; // ব্রাউজার থেকে এলে referrer/cookie মনে রাখা
-async function resetAdd() { fromBrowser = null; const s = await dm.settings(); baseDir = s.defaultDir; dirManual = false; $('#cat').value = 'other'; applyCat(); ['#url', '#fname', '#when', '#aUser', '#aPass'].forEach((k) => ($(k).value = '')); $('#useAuth').checked = false; $('#authRow').hidden = true; $('#dupWarn').hidden = true; $('#toQueue').checked = true; $('#fsize').textContent = ''; $('#isVideo').checked = false; $('#vbox').hidden = true; $('#schedRow').hidden = true; $('#addErr').textContent = ''; fmtSel = null; setAddIcon('', false); if (window.SDMX) SDMX.reset(); }
+async function resetAdd() { fromBrowser = null; ['#url', '#fname', '#when', '#aUser', '#aPass'].forEach((k) => ($(k).value = '')); $('#useAuth').checked = false; $('#authRow').hidden = true; $('#dupWarn').hidden = true; $('#toQueue').checked = true; $('#fsize').textContent = ''; $('#isVideo').checked = false; $('#vbox').hidden = true; $('#schedRow').hidden = true; $('#addErr').textContent = ''; fmtSel = null; setAddIcon('', false); if (window.SDMX) SDMX.reset(); await AddForm.reset(); }
 $('#cancelAdd').onclick = () => window.close();
-$('#pick').onclick = async () => { const d = await dm.chooseDir(); if (d) { dirManual = true; curDir = d; $('#dir').value = d; showFree(); } };
-$('#cat').onchange = () => { dirManual = false; applyCat(); };
-$('#btnLater').onclick = () => { $('#schedRow').hidden = !$('#schedRow').hidden; };
+$('#pick').onclick = async () => { const d = await dm.chooseDir(); if (d) AddForm.setDir(d); };
+$('#btnLater').onclick = () => { $('#schedRow').hidden = !$('#schedRow').hidden; AddForm.sync(); };
 $('#url').oninput = () => { clearTimeout(probeTimer); probeTimer = setTimeout(inspect, 600); };
 $('#isVideo').onchange = inspect;
 async function inspect() {
-  const url = $('#url').value.trim(); if (!/^https?:\/\//i.test(url)) return; const seq = ++probeSeq; $('#addErr').textContent = '';
+  const url = $('#url').value.trim(); if (!/^https?:\/\//i.test(url)) return; const seq = ++probeSeq; $('#addErr').textContent = ''; AddForm.checking();
   $('#dupWarn').hidden = !(await dm.findUrl(url)); if (seq !== probeSeq) return;
-  const sx = { dir: () => curDir, close: () => window.close() }; // প্লেলিস্ট (extras.js)
-  if (window.SDMX && await SDMX.isPlaylistOnly(url)) { if (seq !== probeSeq) return; $('#isVideo').checked = true; $('#cat').value = 'video'; applyCat(); setAddIcon('x.mp4', true); SDMX.playlist(url, { ...sx, onlyPlaylist: true }); return; }
+  const sx = { dir: () => AddForm.dir(), close: () => window.close() }; // প্লেলিস্ট (extras.js)
+  if (window.SDMX && await SDMX.isPlaylistOnly(url)) { if (seq !== probeSeq) return; $('#isVideo').checked = true; AddForm.category('video'); setAddIcon('x.mp4', true); SDMX.playlist(url, { ...sx, onlyPlaylist: true }); return; }
   const video = $('#isVideo').checked || VIDEO_SITES.test(url);
   if (video) {
     $('#isVideo').checked = true; $('#fsize').textContent = 'যাচাই হচ্ছে…';
     const r = await dm.videoInfo(url); if (seq !== probeSeq) return; $('#fsize').textContent = '';
     if (!r.ok) { $('#addErr').textContent = r.error; $('#vbox').hidden = true; return; }
     const v = r.v; $('#vbox').hidden = false; $('#vtitle').textContent = v.title || ''; $('#vthumb').src = v.thumbnail || ''; $('#vmeta').textContent = [v.uploader, v.duration ? hms(v.duration) : ''].filter(Boolean).join(' • ');
-    $('#fname').value = v.title || ''; setAddIcon('x.mp4', true); $('#cat').value = 'video'; applyCat();
+    $('#fname').value = v.title || ''; setAddIcon('x.mp4', true); AddForm.category('video');
     $('#vchips').innerHTML = v.options.map((o, k) => `<div class="chip${k === (v.options.length > 2 ? 1 : 0) ? ' on' : ''}" data-k="${k}"><b>${esc(o.ext)}</b>${esc(o.label)}</div>`).join('');
     const pre = v.options.length > 2 ? 1 : 0; fmtSel = v.options[pre].format; $('#vchips').onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; document.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c)); fmtSel = v.options[+c.dataset.k].format; };
     if (window.SDMX) SDMX.videoExtras(v, url, sx);
@@ -45,26 +40,29 @@ async function inspect() {
     $('#vbox').hidden = true; $('#fsize').textContent = 'যাচাই হচ্ছে…';
     const r = await dm.probe(url, fromBrowser); if (seq !== probeSeq) return;
     if (!r.ok) { $('#fsize').textContent = ''; $('#addErr').textContent = r.error; return; }
-    $('#fsize').textContent = r.v.size ? fmt(r.v.size) : 'সাইজ অজানা'; if (!$('#fname').value) $('#fname').value = r.v.name; setAddIcon($('#fname').value, false); $('#cat').value = catOf({ filename: $('#fname').value, type: 'file' }); applyCat();
+    $('#fsize').textContent = r.v.size ? fmt(r.v.size) : 'সাইজ অজানা'; if (!$('#fname').value) $('#fname').value = r.v.name; setAddIcon($('#fname').value, false); AddForm.auto($('#fname').value, catOf({ filename: $('#fname').value, type: 'file' })); AddForm.probed(url, fromBrowser, r.v);
   }
 }
+$('#btnCopyUrl').onclick = () => { const u = $('#url').value.trim(); if (u) dm.copy(u); };
 $('#useAuth').onchange = () => { $('#authRow').hidden = !$('#useAuth').checked; };
-$('#fname').oninput = () => setAddIcon($('#fname').value, $('#isVideo').checked);
+$('#fname').oninput = () => { setAddIcon($('#fname').value, $('#isVideo').checked); AddForm.showPath(); };
 $('#doAdd').onclick = async () => {
   const url = $('#url').value.trim(); let at = null;
   const later = !$('#schedRow').hidden;
   if (later && $('#when').value) { at = new Date($('#when').value).getTime(); if (isNaN(at)) { $('#addErr').textContent = 'সময় ঠিক নয়'; return; } }
   const video = $('#isVideo').checked, auth = $('#useAuth').checked;
-  const r = await dm.add({ url, filename: video ? '' : $('#fname').value.trim(), dir: curDir, video, scheduledAt: at, format: video ? fmtSel : null,
+  await AddForm.remember();
+  const extra = AddForm.payload(later);
+  const r = await dm.add({ ...extra, url, filename: video ? '' : $('#fname').value.trim(), dir: AddForm.dir(), video, scheduledAt: at, format: video ? fmtSel : null,
     queue: later && !at && $('#toQueue').checked, user: auth ? $('#aUser').value : '', pass: auth ? $('#aPass').value : '', subs: video && window.SDMX ? SDMX.opts().subs : false,
     referrer: fromBrowser && fromBrowser.referrer, cookie: fromBrowser && fromBrowser.cookie });
   if (!r.ok) { $('#addErr').textContent = r.error; return; }
-  if (r.v && r.v.status !== 'scheduled') await dm.popup(r.v.id); // IDM-এর মতো মাঝখানে প্রোগ্রেস জানালা
+  if (r.v && !['scheduled', 'paused'].includes(r.v.status)) await dm.popup(r.v.id); // IDM-এর মতো মাঝখানে প্রোগ্রেস জানালা
   window.close();
 };
 
 // জানালার উচ্চতা ভেতরের লেখার মাপে
-const fit = () => dm.fitAdd(Math.ceil(document.getElementById('panel').getBoundingClientRect().height) + 60);
+const fit = () => dm.fitAdd(Math.ceil(document.getElementById('panel').getBoundingClientRect().height) + 44);
 new ResizeObserver(fit).observe(document.getElementById('panel'));
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape') window.close(); });
 const T = (x) => (window.I18N ? I18N.t(x) : x);

@@ -14,6 +14,9 @@ const catOf = (i) => { if (i.type === 'video' && !extOf(i.filename)) return 'vid
 const fmt = (b) => { if (!b) return '0 B'; const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return b.toFixed(i ? 2 : 0) + ' ' + u[i]; };
 const hms = (s) => { s = Math.round(s); const p = (n) => String(n).padStart(2, '0'); return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+let userCats = [];
+// তালিকায় ক্যাটাগরি: নিজের বানানোটা থাকলে সেটা, না থাকলে ফাইলের ধরন
+const groupOf = (i) => (i.category && userCats.some((c) => c.name === i.category) ? 'u:' + i.category : catOf(i));
 const icoHtml = (i, big) => { const c = catOf(i); const e = (extOf(i.filename) || (i.type === 'video' ? 'vid' : '?')).toUpperCase(); return `<div class="ico c-${c}${big ? ' big' : ''}">${ICON[c]}<span>${esc(e)}</span></div>`; };
 
 const T = (x) => (window.I18N ? I18N.t(x) : x);
@@ -25,18 +28,18 @@ const NI = { all: '<path d="M3 6h6l2 2h10v11H3z"/>', video: '<rect x="3" y="5" w
 const FILTERS = [['all', 'all', 'সব ডাউনলোড', () => true], ['active', 'active', 'চলছে', (i) => ['downloading', 'queued', 'waiting'].includes(i.status)],
   ['done', 'done', 'সম্পন্ন', (i) => i.status === 'done'], ['other', 'other2', 'বিরতি / ত্রুটি', (i) => ['paused', 'error'].includes(i.status)],
   ['scheduled', 'scheduled', 'শিডিউল', (i) => i.status === 'scheduled' && !i.inQueue], ['queue', 'queue', 'মূল কিউ', (i) => i.inQueue && i.status !== 'done']];
-const fnOf = (k) => (FILTERS.find((f) => f[0] === k) || [])[3] || ((i) => catOf(i) === k);
+const fnOf = (k) => (FILTERS.find((f) => f[0] === k) || [])[3] || ((i) => groupOf(i) === k);
 
 function renderSide() {
   const all = [...items.values()];
   const row = (k, ic, lb, cls = '') => { const n = all.filter(fnOf(k)).length; return `<div class="nav${cls}${filter === k ? ' on' : ''}" data-f="${k}">${SVG(NI[ic] || NI.other)}<span>${lb}</span><span class="n${n ? '' : ' z'}">${n}</span></div>`; };
-  const cats = [['video', 'ভিডিও'], ['compressed', 'কমপ্রেসড'], ['program', 'প্রোগ্রাম'], ['document', 'ডকুমেন্ট'], ['music', 'মিউজিক'], ['image', 'ছবি'], ['other', 'অন্যান্য']];
-  const catRow = ([k, lb]) => { const n = all.filter((i) => catOf(i) === k).length; return `<div class="nav${filter === 'c:' + k ? ' on' : ''}" data-f="c:${k}">${SVG(NI[k])}<span>${lb}</span><span class="n${n ? '' : ' z'}">${n}</span></div>`; };
+  const cats = [['video', 'ভিডিও'], ['compressed', 'কমপ্রেসড'], ['program', 'প্রোগ্রাম'], ['document', 'ডকুমেন্ট'], ['music', 'মিউজিক'], ['image', 'ছবি'], ['other', 'অন্যান্য'], ...userCats.map((c) => ['u:' + c.name, esc(c.name)])];
+  const catRow = ([k, lb]) => { const n = all.filter((i) => groupOf(i) === k).length; return `<div class="nav${filter === 'c:' + k ? ' on' : ''}" data-f="c:${esc(k)}">${SVG(NI[k] || NI.other)}<span>${lb}</span><span class="n${n ? '' : ' z'}">${n}</span></div>`; };
   $('#navs').innerHTML = '<div class="sec">ক্যাটাগরি</div>' + row('all', 'all', 'সব ডাউনলোড') + cats.map(catRow).join('')
     + '<div class="sec">কিউ</div>' + row('queue', 'queue', 'মূল কিউ')
     + '<div class="sec">অবস্থা</div>' + FILTERS.slice(1, 5).map((f) => row(f[0], f[1], f[2])).join('');
 }
-const fOf = (k) => (k.startsWith('c:') ? (i) => catOf(i) === k.slice(2) : fnOf(k));
+const fOf = (k) => (k.startsWith('c:') ? (i) => groupOf(i) === k.slice(2) : fnOf(k));
 const CATNAME = { video: 'ভিডিও', compressed: 'কমপ্রেসড', program: 'প্রোগ্রাম', document: 'ডকুমেন্ট', music: 'মিউজিক', image: 'ছবি', other: 'অন্যান্য' };
 const SCAN = { scanning: ['', 'স্ক্যান হচ্ছে…'], clean: ['ok', 'ভাইরাসমুক্ত'], threat: ['bad', 'ভাইরাস!'], error: ['bad', 'স্ক্যান হয়নি'], done: ['', 'স্ক্যান হয়েছে'] };
 // ২৪টা ঘরে ভাগ করা অগ্রগতি: প্রতিটা ঘর কতটুকু নেমেছে (কানেকশনের অংশ থেকে)
@@ -59,13 +62,13 @@ function row(i) {
   const psub = i.status === 'done' ? '100%' : `${i.percent.toFixed(1)}%${i.status === 'downloading' && i.conns > 1 ? ' • ' + i.conns + ' কানেকশন' : ''}${i.status === 'paused' ? ' • বিরতি' : ''}${i.status === 'scheduled' && i.inQueue ? ' • কিউতে' : ''}`;
   const tag = i.scan && SCAN[i.scan] ? `<span class="tag ${SCAN[i.scan][0]}">${SCAN[i.scan][1]}</span>` : '';
   return `<tr class="row st-${i.status}${selected === i.id ? ' sel' : ''}" data-id="${i.id}"${i.status === 'done' ? ' draggable="true"' : ''}>
-  <td><div class="fname">${(window.SDMX && SDMX.icon(i, render)) || `<div class="ft c-${c}">${esc(ext)}</div>`}<span title="${esc(name)}">${esc(name)}</span>${tag}</div></td>
+  <td><div class="fname">${(window.SDMX && SDMX.icon(i, render)) || `<div class="ft c-${c}">${esc(ext)}</div>`}<span class="nm" title="${esc(i.note ? name + ' — ' + i.note : name)}">${esc(name)}${i.note ? `<small class="note">${esc(i.note)}</small>` : ''}</span>${tag}</div></td>
   <td>${i.size ? fmt(i.size) : '—'}</td>
   <td${i.status === 'error' ? ' class="bad"' : ''}><div class="st2"><span>${st}</span>${sub ? `<small title="${esc(sub)}">${esc(sub)}</small>` : ''}</div></td>
   <td>${prog}<div class="psub">${psub}</div></td>
   <td>${i.status === 'downloading' ? fmt(i.speed) + '/s' : i.status === 'done' ? 'শেষ' : '—'}</td>
   <td>${i.status === 'downloading' && i.eta ? hms(i.eta) : i.status === 'done' ? '0s' : '—'}</td>
-  <td>${CATNAME[c]}</td>
+  <td>${i.category && userCats.some((u) => u.name === i.category) ? esc(i.category) : CATNAME[c]}</td>
   <td>${i.inQueue ? 'মূল কিউ' : '—'}</td></tr>`;
 }
 let raf = false;
@@ -74,7 +77,7 @@ function render() {
   requestAnimationFrame(() => {
     raf = false; renderSide();
     const q = query.toLowerCase();
-    const list = [...items.values()].filter(fOf(filter)).filter((i) => !q || ((i.filename || '') + ' ' + i.url).toLowerCase().includes(q)).sort((a, b) => b.createdAt - a.createdAt);
+    const list = [...items.values()].filter(fOf(filter)).filter((i) => !q || ((i.filename || '') + ' ' + i.url + ' ' + (i.note || '')).toLowerCase().includes(q)).sort((a, b) => b.createdAt - a.createdAt);
     $('#list').innerHTML = list.map(row).join(''); $('#empty').hidden = list.length > 0;
     stats();
   });
@@ -105,7 +108,7 @@ document.addEventListener('click', (e) => {
   const id = selected, a = d.dataset.a, i = items.get(id); if (!i) return;
   if (a === 'open') dm.openFile(id); else if (a === 'folder') dm.openFolder(id); else if (a === 'detail') dm.popup(id); else if (a === 'resume') dm.resume(id); else if (a === 'pause') dm.pause(id);
   else if (a === 'redo') dm.redownload(id); else if (a === 'url') openUrlDlg(id); else if (a === 'queue') dm.setQueue(id, !i.inQueue); else if (a === 'copy') dm.copy(i.url); else if (a === 'del') askDelete(id);
-  else if (a === 'prop') { $('#propTxt').textContent = `${T('নাম')}: ${i.filename}\n${T('লিংক')}: ${i.url}\n${T('ফোল্ডার')}: ${i.dir}\n${T('সাইজ')}: ${fmt(i.size)}\n${T('ধরন')}: ${i.type === 'video' ? T('ভিডিও (yt-dlp)') : T('ফাইল')}\nresume: ${i.resumable ? T('হ্যাঁ') : T('না/জানা নেই')}\n${T('অবস্থা')}: ${T(ST[i.status])}`; $('#dlgProp').showModal(); }
+  else if (a === 'prop') { $('#propTxt').textContent = `${T('নাম')}: ${i.filename}\n${i.note ? T('বিবরণ') + ': ' + i.note + '\n' : ''}${T('লিংক')}: ${i.url}\n${T('ফোল্ডার')}: ${i.dir}\n${T('সাইজ')}: ${fmt(i.size)}\n${T('ধরন')}: ${i.type === 'video' ? T('ভিডিও (yt-dlp)') : T('ফাইল')}\nresume: ${i.resumable ? T('হ্যাঁ') : T('না/জানা নেই')}\n${T('অবস্থা')}: ${T(ST[i.status])}`; $('#dlgProp').showModal(); }
 });
 $('#closeProp').onclick = () => $('#dlgProp').close();
 
@@ -132,6 +135,8 @@ setInterval(drawChart, 1000);
 async function refreshDisk() { const s = await dm.settings(); diskFree = await dm.freeSpace(s.defaultDir); $('#tDisk').textContent = diskFree ? fmt(diskFree) : '—'; $('#diskTxt').textContent = diskFree ? `${T('খালি')}: ${fmt(diskFree)}` : T('ডিস্ক'); diskTotalGuess = Math.max(diskTotalGuess, diskFree * 1.6); $('#diskBar').style.width = diskFree ? (100 - diskFree / diskTotalGuess * 100).toFixed(0) + '%' : '0'; }
 refreshDisk(); setInterval(refreshDisk, 30000);
 let limTxt = 'সীমাহীন';
+async function refreshCats() { const s = await dm.settings(); userCats = (s.opt && s.opt.categories) || []; render(); }
+refreshCats(); dm.onTheme(() => refreshCats()); // সেটিংস বদলালে (যেমন আলাদা জানালায় নতুন ক্যাটাগরি) তালিকাও হালনাগাদ
 async function refreshLimit() { const s = await dm.settings(); const k = Math.round((s.speedLimit || 0) / 1024); limTxt = k ? (k >= 1024 ? (k / 1024).toFixed(1) + ' MB/s' : k + ' KB/s') : T('সীমাহীন'); $('#limBadge').textContent = limTxt; const sc = s.scheduler; $('#schedBadge').hidden = !(sc && sc.enabled); $('#schedBadge').textContent = sc && sc.enabled ? sc.start : ''; }
 refreshLimit();
 $('#btnLimit').onclick = async () => { const s = await dm.settings(); $('#limVal').value = Math.round((s.speedLimit || 0) / 1024); $('#dlgLimit').showModal(); };
@@ -146,33 +151,29 @@ dm.onRemoved((id) => { items.delete(id); if (selected === id) selected = null; r
 dm.list().then((l) => { l.forEach((v) => items.set(v.id, v)); render(); });
 
 // নতুন টাস্ক
-let curDir = '', baseDir = '', dirManual = false, fmtSel = null, probeTimer = null, probeSeq = 0;
-const CAT_DIR = { video: 'Video', music: 'Music', document: 'Documents', program: 'Programs', compressed: 'Compressed', image: 'Images', other: 'General' };
-const joinDir = (b, n) => b + (b.includes('\\') ? '\\' : '/') + n;
-async function showFree() { const f = await dm.freeSpace(curDir); $('#free').textContent = f ? 'খালি: ' + fmt(f) : ''; }
-function applyCat() { if (!dirManual) { curDir = joinDir(baseDir, CAT_DIR[$('#cat').value]); $('#dir').value = curDir; showFree(); } }
+let fmtSel = null, probeTimer = null, probeSeq = 0;
 function setAddIcon(name, video) { const c = catOf({ filename: name, type: video ? 'video' : 'file' }); const e = (extOf(name) || (video ? 'vid' : '?')).toUpperCase(); $('#addIco').className = 'ico big c-' + c; $('#addIco').innerHTML = `${ICON[c]}<span>${esc(e)}</span>`; }
 let fromBrowser = null; // ব্রাউজার থেকে এলে referrer/cookie মনে রাখা
-async function resetAdd() { fromBrowser = null; const s = await dm.settings(); baseDir = s.defaultDir; dirManual = false; $('#cat').value = 'other'; applyCat(); ['#url', '#fname', '#when', '#aUser', '#aPass'].forEach((k) => ($(k).value = '')); $('#useAuth').checked = false; $('#authRow').hidden = true; $('#dupWarn').hidden = true; $('#toQueue').checked = true; $('#fsize').textContent = ''; $('#isVideo').checked = false; $('#vbox').hidden = true; $('#schedRow').hidden = true; $('#addErr').textContent = ''; fmtSel = null; setAddIcon('', false); if (window.SDMX) SDMX.reset(); }
+async function resetAdd() { fromBrowser = null; ['#url', '#fname', '#when', '#aUser', '#aPass'].forEach((k) => ($(k).value = '')); $('#useAuth').checked = false; $('#authRow').hidden = true; $('#dupWarn').hidden = true; $('#toQueue').checked = true; $('#fsize').textContent = ''; $('#isVideo').checked = false; $('#vbox').hidden = true; $('#schedRow').hidden = true; $('#addErr').textContent = ''; fmtSel = null; setAddIcon('', false); if (window.SDMX) SDMX.reset(); await AddForm.reset(); }
 $('#btnAdd').onclick = async () => { await resetAdd(); $('#dlgAdd').showModal(); $('#url').focus(); };
 $('#cancelAdd').onclick = () => $('#dlgAdd').close();
-$('#pick').onclick = async () => { const d = await dm.chooseDir(); if (d) { dirManual = true; curDir = d; $('#dir').value = d; showFree(); } };
-$('#cat').onchange = () => { dirManual = false; applyCat(); };
-$('#btnLater').onclick = () => { $('#schedRow').hidden = !$('#schedRow').hidden; };
+$('#dlgAdd').addEventListener('close', () => AddForm.stop());
+$('#pick').onclick = async () => { const d = await dm.chooseDir(); if (d) AddForm.setDir(d); };
+$('#btnLater').onclick = () => { $('#schedRow').hidden = !$('#schedRow').hidden; AddForm.sync(); };
 $('#url').oninput = () => { clearTimeout(probeTimer); probeTimer = setTimeout(inspect, 600); };
 $('#isVideo').onchange = inspect;
 async function inspect() {
-  const url = $('#url').value.trim(); if (!/^https?:\/\//i.test(url)) return; const seq = ++probeSeq; $('#addErr').textContent = '';
+  const url = $('#url').value.trim(); if (!/^https?:\/\//i.test(url)) return; const seq = ++probeSeq; $('#addErr').textContent = ''; AddForm.checking();
   $('#dupWarn').hidden = !(await dm.findUrl(url)); if (seq !== probeSeq) return;
-  const sx = { dir: () => curDir, close: () => $('#dlgAdd').close() }; // প্লেলিস্ট (extras.js)
-  if (window.SDMX && await SDMX.isPlaylistOnly(url)) { if (seq !== probeSeq) return; $('#isVideo').checked = true; $('#cat').value = 'video'; applyCat(); setAddIcon('x.mp4', true); SDMX.playlist(url, { ...sx, onlyPlaylist: true }); return; }
+  const sx = { dir: () => AddForm.dir(), close: () => $('#dlgAdd').close() }; // প্লেলিস্ট (extras.js)
+  if (window.SDMX && await SDMX.isPlaylistOnly(url)) { if (seq !== probeSeq) return; $('#isVideo').checked = true; AddForm.category('video'); setAddIcon('x.mp4', true); SDMX.playlist(url, { ...sx, onlyPlaylist: true }); return; }
   const video = $('#isVideo').checked || VIDEO_SITES.test(url);
   if (video) {
     $('#isVideo').checked = true; $('#fsize').textContent = 'যাচাই হচ্ছে…';
     const r = await dm.videoInfo(url); if (seq !== probeSeq) return; $('#fsize').textContent = '';
     if (!r.ok) { $('#addErr').textContent = r.error; $('#vbox').hidden = true; return; }
     const v = r.v; $('#vbox').hidden = false; $('#vtitle').textContent = v.title || ''; $('#vthumb').src = v.thumbnail || ''; $('#vmeta').textContent = [v.uploader, v.duration ? hms(v.duration) : ''].filter(Boolean).join(' • ');
-    $('#fname').value = v.title || ''; setAddIcon('x.mp4', true); $('#cat').value = 'video'; applyCat();
+    $('#fname').value = v.title || ''; setAddIcon('x.mp4', true); AddForm.category('video');
     $('#vchips').innerHTML = v.options.map((o, k) => `<div class="chip${k === (v.options.length > 2 ? 1 : 0) ? ' on' : ''}" data-k="${k}"><b>${esc(o.ext)}</b>${esc(o.label)}</div>`).join('');
     const pre = v.options.length > 2 ? 1 : 0; fmtSel = v.options[pre].format; $('#vchips').onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; document.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c)); fmtSel = v.options[+c.dataset.k].format; };
     if (window.SDMX) SDMX.videoExtras(v, url, sx);
@@ -180,22 +181,25 @@ async function inspect() {
     $('#vbox').hidden = true; $('#fsize').textContent = 'যাচাই হচ্ছে…';
     const r = await dm.probe(url, fromBrowser); if (seq !== probeSeq) return;
     if (!r.ok) { $('#fsize').textContent = ''; $('#addErr').textContent = r.error; return; }
-    $('#fsize').textContent = r.v.size ? fmt(r.v.size) : 'সাইজ অজানা'; if (!$('#fname').value) $('#fname').value = r.v.name; setAddIcon($('#fname').value, false); $('#cat').value = catOf({ filename: $('#fname').value, type: 'file' }); applyCat();
+    $('#fsize').textContent = r.v.size ? fmt(r.v.size) : 'সাইজ অজানা'; if (!$('#fname').value) $('#fname').value = r.v.name; setAddIcon($('#fname').value, false); AddForm.auto($('#fname').value, catOf({ filename: $('#fname').value, type: 'file' })); AddForm.probed(url, fromBrowser, r.v);
   }
 }
+$('#btnCopyUrl').onclick = () => { const u = $('#url').value.trim(); if (u) dm.copy(u); };
 $('#useAuth').onchange = () => { $('#authRow').hidden = !$('#useAuth').checked; };
-$('#fname').oninput = () => setAddIcon($('#fname').value, $('#isVideo').checked);
+$('#fname').oninput = () => { setAddIcon($('#fname').value, $('#isVideo').checked); AddForm.showPath(); };
 $('#doAdd').onclick = async () => {
   const url = $('#url').value.trim(); let at = null;
   const later = !$('#schedRow').hidden;
   if (later && $('#when').value) { at = new Date($('#when').value).getTime(); if (isNaN(at)) { $('#addErr').textContent = 'সময় ঠিক নয়'; return; } }
   const video = $('#isVideo').checked, auth = $('#useAuth').checked;
-  const r = await dm.add({ url, filename: video ? '' : $('#fname').value.trim(), dir: curDir, video, scheduledAt: at, format: video ? fmtSel : null,
+  await AddForm.remember();
+  const extra = AddForm.payload(later);
+  const r = await dm.add({ ...extra, url, filename: video ? '' : $('#fname').value.trim(), dir: AddForm.dir(), video, scheduledAt: at, format: video ? fmtSel : null,
     queue: later && !at && $('#toQueue').checked, user: auth ? $('#aUser').value : '', pass: auth ? $('#aPass').value : '', subs: video && window.SDMX ? SDMX.opts().subs : false,
     referrer: fromBrowser && fromBrowser.referrer, cookie: fromBrowser && fromBrowser.cookie });
   if (!r.ok) { $('#addErr').textContent = r.error; return; }
   const wasBrowser = !!fromBrowser; $('#dlgAdd').close(); fromBrowser = null;
-  if (wasBrowser && r.v && r.v.status !== 'scheduled') dm.popup(r.v.id); // IDM-এর মতো মাঝখানে প্রোগ্রেস জানালা
+  if (wasBrowser && r.v && !['scheduled', 'paused'].includes(r.v.status)) dm.popup(r.v.id); // IDM-এর মতো মাঝখানে প্রোগ্রেস জানালা
 };
 
 // সেটিংস

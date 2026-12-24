@@ -1,5 +1,5 @@
 :root{--bg:#f3f5f8;--panel:#ffffff;--card:#f7f9fb;--line:#e1e6ec;--line2:#eef1f5;--ink:#16202c;--muted:#5d6b7c;--accent:#0e8f86;--accent-2:#14a37f;--accent-soft:rgba(14,143,134,.12);--seg-bg:#e3eaf0;--danger:#d64545;--ok:#14895f}
-body.dark{--bg:#0d131b;--panel:#121a24;--card:#17212d;--line:#243041;--line2:#1c2633;--ink:#e6edf5;--muted:#8d9db1;--accent:#27b7e8;--accent-2:#1fd39c;--accent-soft:rgba(39,183,232,.14);--seg-bg:#1f2a38;--danger:#f06262;--ok:#36d391}
+body.dark{--bg:#0a1126;--panel:#131d3d;--card:#1a264b;--line:#2c3a66;--line2:#1f2b52;--ink:#e8eefc;--muted:#95a5c8;--accent:#2fd6e0;--accent-2:#9b6bff;--accent-soft:rgba(47,214,224,.15);--seg-bg:#26345c;--danger:#f06262;--ok:#36d391}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
 body{font-family:"Segoe UI Variable","Segoe UI","Nirmala UI",system-ui,sans-serif;font-size:13px;color:var(--ink);background:var(--panel);overflow:hidden}
 [hidden]{display:none!important}.grow{flex:1}
@@ -48,3 +48,119 @@ select.in{width:auto}
 .chk{display:flex;gap:8px;align-items:center}.chk input{width:16px;height:16px;accent-color:var(--accent)}
 .muted{color:var(--muted);font-size:12px}
 ::-webkit-scrollbar{width:9px}::-webkit-scrollbar-thumb{background:var(--line);border-radius:5px}
+
+/* ===== গ্লাস ডিজাইন ===== */
+.sgrid{display:contents}
+.graph,.gauge{display:none}
+body:not(.t-mac):not(.t-brutal) .wrap{gap:9px;padding:4px 16px 12px}
+body:not(.t-mac):not(.t-brutal) #p-status{gap:9px}
+body:not(.t-mac):not(.t-brutal) .tab{padding:7px 12px}
+body:not(.t-mac):not(.t-brutal) .urlbox{padding:6px 10px}
+body:not(.t-mac):not(.t-brutal) #p-status>.statusline{order:1}
+body:not(.t-mac):not(.t-brutal) #p-status>.urlbox{order:0}
+body:not(.t-mac):not(.t-brutal) #p-status>.bigbar{order:2;flex:none;height:22px;border-radius:11px}
+body:not(.t-mac):not(.t-brutal) #p-status>.sgrid{order:3;display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr) 104px;gap:10px;align-items:center;flex:none;padding:7px 12px;border:1px solid var(--line);border-radius:11px;background:var(--card)}
+body:not(.t-mac):not(.t-brutal) #p-status>.msg{order:4}
+body:not(.t-mac):not(.t-brutal) #p-status>.msg:empty{display:none}
+body:not(.t-mac):not(.t-brutal) #p-status>.btns{order:5}
+body:not(.t-mac):not(.t-brutal) #details{order:6;gap:6px}
+body:not(.t-mac):not(.t-brutal) #details .dhead{padding-top:7px}
+body:not(.t-mac):not(.t-brutal) #details .segmap{flex:none;height:12px}
+body:not(.t-mac):not(.t-brutal) #details .tbl{min-height:56px}
+body:not(.t-mac):not(.t-brutal) .cards{display:flex;flex-direction:column;gap:2px;min-width:0}
+body:not(.t-mac):not(.t-brutal) .card{flex-direction:row;align-items:baseline;gap:8px;border:0;border-radius:0;background:transparent;padding:0;font-size:12px;white-space:nowrap}
+body:not(.t-mac):not(.t-brutal) .card span{width:96px;flex:none}
+body:not(.t-mac):not(.t-brutal) .card b{font-size:12.5px;flex:none}
+body:not(.t-mac):not(.t-brutal) .card small{font-size:11px;overflow:hidden;text-overflow:ellipsis}
+body:not(.t-mac):not(.t-brutal) #cSize2,body:not(.t-mac):not(.t-brutal) #spark{display:none}
+body:not(.t-mac):not(.t-brutal) .graph{display:flex;flex-direction:column;gap:2px;min-width:0}
+.graph svg{width:100%;height:72px;display:block}
+.graph small{font-size:10.5px;color:var(--muted);text-align:right}
+.graph line{stroke:var(--line2);stroke-width:1}
+.graph .area{fill:var(--accent-soft)}
+.graph .lnn{fill:none;stroke:var(--accent);stroke-width:2;vector-effect:non-scaling-stroke}
+body:not(.t-mac):not(.t-brutal) .gauge{display:block;position:relative;width:104px;height:92px}
+.gauge svg{width:104px;height:104px;display:block;margin-top:-4px}
+.gauge path{fill:none;stroke-width:8;stroke-linecap:round}
+.gauge .g-bg{stroke:var(--seg-bg)}
+.gauge .g-fg{stroke:var(--accent);stroke-dasharray:0 100;transition:stroke-dasharray .4s}
+.gauge div{position:absolute;left:0;right:0;top:30px;display:flex;flex-direction:column;align-items:center;line-height:1.2}
+.gauge b{font-size:18px}.gauge span{font-size:10.5px;color:var(--muted)}
+
+/* ───── ডার্ক থিম ───── */
+body.dark{background:radial-gradient(70% 60% at 100% 10%,rgba(112,78,235,.30),transparent 70%),radial-gradient(65% 65% at 0% 100%,rgba(0,184,224,.22),transparent 70%),#111a39}
+body.dark #tb{background:#101a37}
+body.dark .urlbox,body.dark .box,body.dark .tbl,body.dark #p-status>.sgrid,body.dark .pill,body.dark .ext{background:rgba(32,46,92,.55);border-color:rgba(132,160,255,.22)}
+body.dark .tbl th{background:#1a2650}
+body.dark .b{background:rgba(58,76,130,.34);border-color:rgba(132,160,255,.22)}
+body.dark .b:hover{border-color:var(--accent)}
+body.dark .b.primary{background:linear-gradient(100deg,#27c4e6,#8a6cff);border-color:rgba(170,190,255,.45);color:#fff;box-shadow:0 4px 14px rgba(92,108,255,.32)}
+body.dark .b.danger{background:transparent;border-color:var(--danger)}
+body.dark .in{background:rgba(12,20,48,.55);border-color:rgba(132,160,255,.22)}
+body.dark select option{background:#131d3d}
+body.dark .tab.on{border-image:linear-gradient(90deg,#2fe0d6,#9b6bff) 1}
+body.dark .bigbar{background:rgba(120,145,220,.18);border-color:rgba(132,160,255,.25)}
+body.dark .bigbar i{background:linear-gradient(90deg,#8a6cff,#38a8ff 55%,#2fe0d6);box-shadow:0 0 14px rgba(60,200,255,.75)}
+body.dark .bigbar span{text-shadow:0 1px 3px rgba(0,0,0,.75)}
+body.dark .segmap{background:rgba(120,145,220,.18)}
+body.dark .segmap i{background:linear-gradient(90deg,#38a8ff,#2fe0d6)}body.dark .segmap i.d{background:#8a6cff}
+body.dark .segmap u{background:#fff;opacity:.4}
+body.dark .graph .lnn,body.dark .gauge .g-fg{stroke:url(#gGauge)}
+
+/* ───── লাইট (হোয়াইট) থিম ───── */
+body.lite{--panel:#ffffff;--card:#f6f8fe;--line:#dbe2f2;--line2:#eaeefa;--ink:#17203a;--muted:#5c6886;--accent:#0891ab;--accent-2:#7c5cff;--accent-soft:rgba(8,145,171,.11);--seg-bg:#e3e9f7}
+body.lite{background:radial-gradient(70% 60% at 100% 10%,rgba(140,108,255,.18),transparent 70%),radial-gradient(65% 65% at 0% 100%,rgba(0,190,220,.16),transparent 70%),#f4f6fe}
+body.lite #tb{background:#f7f9ff}
+body.lite .urlbox,body.lite .box,body.lite .tbl,body.lite #p-status>.sgrid,body.lite .pill,body.lite .ext{background:rgba(255,255,255,.85);border-color:#dbe2f4}
+body.lite .tbl th{background:#f4f6fd}
+body.lite .b{background:#fff;border-color:#d5ddf0}
+body.lite .b:hover{border-color:var(--accent)}
+body.lite .b.primary{background:linear-gradient(100deg,#0aa9c4,#7c5cff);border-color:transparent;color:#fff;box-shadow:0 4px 12px rgba(100,90,240,.25)}
+body.lite .b.danger{background:#fff;border-color:var(--danger)}
+body.lite .tab.on{border-image:linear-gradient(90deg,#0aa9c4,#7c5cff) 1}
+body.lite .bigbar i{background:linear-gradient(90deg,#a18cff,#59bbff 55%,#35d6cf);box-shadow:0 0 10px rgba(80,150,255,.5)}
+body.lite .segmap i{background:linear-gradient(90deg,#38a8ff,#14c4bd)}body.lite .segmap i.d{background:#7c5cff}
+body.lite .segmap u{background:#5c6886;opacity:.35}
+body.lite .graph .lnn,body.lite .gauge .g-fg{stroke:url(#gGauge)}
+
+/* ===== ছোট, স্ট্যান্ডার্ড মাপের ডাউনলোড পপআপ (৫৬০ চওড়া) ===== */
+body{font-size:12.5px}
+.wrap{padding:4px 12px 10px;gap:8px}
+.tab{font-size:12.5px;padding:7px 10px}
+.btns{gap:6px}
+.b{height:30px;padding:0 9px;gap:5px;white-space:nowrap}
+body.t-mac .tab{padding:5px 12px}
+body.t-mac .card span{width:150px}
+body:not(.t-mac):not(.t-brutal) .wrap{gap:7px;padding:2px 12px 10px}
+body:not(.t-mac):not(.t-brutal) #p-status{gap:7px}
+body:not(.t-mac):not(.t-brutal) .tab{padding:6px 10px}
+body:not(.t-mac):not(.t-brutal) .urlbox{padding:3px 8px}
+body:not(.t-mac):not(.t-brutal) #p-status>.bigbar{height:20px}
+body:not(.t-mac):not(.t-brutal) #p-status>.sgrid{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 84px;gap:8px;padding:5px 10px}
+body:not(.t-mac):not(.t-brutal) .card{font-size:11.5px}
+body:not(.t-mac):not(.t-brutal) .card span{width:92px}
+body:not(.t-mac):not(.t-brutal) .card b{font-size:12px}
+body:not(.t-mac):not(.t-brutal) .gauge{width:84px;height:74px}
+.gauge svg{width:84px;height:84px}
+.gauge div{top:24px}.gauge b{font-size:15px}
+.graph svg{height:56px}
+.tbl th{padding:5px 10px}.tbl td{padding:4px 10px}
+body.t-brutal .b{padding:0 7px}
+body.t-brutal .tab{padding:6px 8px}
+body.t-mac .cards{padding:6px 12px}
+/* কম উচ্চতায় (বিস্তারিত লুকানো) সব থিমের বোতাম যেন দেখা যায় */
+@media (max-height:400px){
+  body.t-mac .wrap,body.t-brutal .wrap{gap:5px}
+  body.t-mac #p-status,body.t-brutal #p-status{gap:5px}
+  body.t-mac .urlbox,body.t-brutal .urlbox{padding:2px 8px}
+  body.t-mac .card,body.t-brutal .card{padding-top:0;padding-bottom:0;font-size:11.5px}
+  body.t-mac .card b,body.t-brutal .card b{font-size:12px}
+  body.t-mac .cards{padding:3px 12px}
+  body.t-brutal .bigbar{height:22px}
+  body.t-brutal .dot,body.t-brutal .statusline b{padding-top:0;padding-bottom:0}
+}
+body.t-brutal .card{gap:6px;padding-left:8px;padding-right:6px}
+body.t-brutal .card span{width:auto;flex:1;font-size:10.5px}
+body.t-brutal .card b{font-size:12px;flex:none}
+body.t-brutal #cPct{font-size:11px}
+body.t-brutal #spark{width:30px}

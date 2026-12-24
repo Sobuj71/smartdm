@@ -29,7 +29,8 @@ const popups = new Map();
 function openPopup(id) {
   const old = popups.get(id); if (old && !old.isDestroyed()) { old.show(); old.focus(); return; }
   const { screen } = require('electron'); const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const w = new BrowserWindow({ ...fitSize('popup', wa), resizable: false, maximizable: false, minimizable: true, alwaysOnTop: true,
+  const full = fitSize('popup', wa), height = Math.min(POPUP_SHORT, full.height); // ছোট মাপে খোলে; "বিস্তারিত দেখুন" চাপলে বড় হয়
+  const w = new BrowserWindow({ ...full, height, y: Math.round(wa.y + (wa.height - height) / 2), resizable: false, maximizable: false, minimizable: true, alwaysOnTop: true,
     title: 'SmartDM ডাউনলোড', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(),
     icon: APP_ICON,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
@@ -37,12 +38,13 @@ function openPopup(id) {
   popups.set(id, w); w.on('closed', () => popups.delete(id));
 }
 
-const OVERLAY = { dark: ['#0f1620', '#e6edf5'], light: ['#f3f5f8', '#16202c'], brutal: ['#d7f20f', '#111111'], mac: ['#f6f1f1', '#3a3a3c'] };
+const OVERLAY = { dark: ['#101a37', '#e8eefc'], light: ['#f7f9ff', '#17203a'], brutal: ['#d7f20f', '#111111'], mac: ['#f6f1f1', '#3a3a3c'] };
 function overlay(h = 34) { const c = OVERLAY[currentTheme] || OVERLAY.dark; return { color: c[0], symbolColor: c[1], height: h }; }
 // ব্রাউজার/ক্লিপবোর্ড থেকে লিংক এলে আলাদা ছোট জানালা (পুরো অ্যাপ খোলে না)
 function openAddWindow(data) {
   const { screen } = require('electron'); const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const w = new BrowserWindow({ ...fitSize('add', wa), resizable: false, maximizable: false, minimizable: false,
+  const size = fitSize('add', wa);
+  const w = new BrowserWindow({ ...size, minWidth: Math.min(520, size.width), minHeight: 300, resizable: true, maximizable: true, minimizable: true,
     alwaysOnTop: true, show: false, skipTaskbar: false, title: 'SmartDM — নতুন ডাউনলোড', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(),
     icon: APP_ICON,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
@@ -99,8 +101,20 @@ app.whenReady().then(async () => {
   ipcMain.handle('dm:openDir', () => { fs.mkdirSync(manager.settings.defaultDir, { recursive: true }); shell.openPath(manager.settings.defaultDir); });
   ipcMain.handle('dm:win', (e, a) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w) return; if (a === 'close') w.close(); else if (a === 'min') w.minimize(); else if (a === 'max' && w.isMaximizable()) { if (w.isMaximized()) w.unmaximize(); else w.maximize(); } });
   ipcMain.handle('dm:resizeSelf', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const { screen } = require('electron'); const wa = screen.getDisplayMatching(w.getBounds()).workArea; const b = w.getBounds(); const want = h === 'short' ? POPUP_SHORT : h === 'full' ? SIZES.popup.height : Math.round(+h || b.height); const nh = Math.max(240, Math.min(want, wa.height - 40)); w.setBounds({ x: b.x, y: Math.max(wa.y, Math.min(b.y + Math.round((b.height - nh) / 2), wa.y + wa.height - nh)), width: b.width, height: nh }); });
-  ipcMain.handle('dm:fitAdd', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const { screen } = require('electron'); const wa = screen.getDisplayMatching(w.getBounds()).workArea; const nh = Math.max(360, Math.min(Math.round(+h || SIZES.add.height), wa.height - 40)); const b = w.getBounds(); if (Math.abs(b.height - nh) > 4) w.setBounds({ x: b.x, y: Math.max(wa.y + 10, Math.round(wa.y + (wa.height - nh) / 2)), width: b.width, height: nh }); });
+  ipcMain.handle('dm:fitAdd', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const { screen } = require('electron'); const wa = screen.getDisplayMatching(w.getBounds()).workArea; if (w.isMaximized()) return; const nh = Math.max(300, Math.min(Math.round(+h || SIZES.add.height), wa.height - 40)); const b = w.getBounds(); if (Math.abs(b.height - nh) > 4) w.setBounds({ x: b.x, y: Math.max(wa.y + 10, Math.round(wa.y + (wa.height - nh) / 2)), width: b.width, height: nh }); });
   ipcMain.handle('dm:probe', (e, url, h) => manager.probeUrl(url, h && typeof h === 'object' ? { ...(h.cookie ? { Cookie: String(h.cookie) } : {}), ...(h.referrer ? { Referer: String(h.referrer) } : {}) } : {}).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
+  // নতুন ডাউনলোড জানালার স্পিড মিটার: প্রতি জানালায় একবারে একটাই মাপ
+  const speedTests = new Map();
+  const stopSpeed = (id) => { const t = speedTests.get(id); if (t) { speedTests.delete(id); t.stop(); } };
+  ipcMain.handle('dm:speedTest', (e, url, h) => {
+    const id = e.sender.id; stopSpeed(id);
+    if (!/^https?:\/\//i.test(String(url || ''))) return { bps: 0 };
+    const headers = h && typeof h === 'object' ? { ...(h.cookie ? { Cookie: String(h.cookie) } : {}), ...(h.referrer ? { Referer: String(h.referrer) } : {}) } : {};
+    const t = manager.measureSpeed(String(url), headers, (bps) => { if (!e.sender.isDestroyed()) e.sender.send('dm:speedSample', bps); });
+    speedTests.set(id, t); e.sender.once('destroyed', () => stopSpeed(id));
+    return t.promise;
+  });
+  ipcMain.handle('dm:speedStop', (e) => stopSpeed(e.sender.id));
   ipcMain.handle('dm:videoInfo', (e, url) => manager.videoInfo(url).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
   ipcMain.handle('dm:redownload', (e, id) => manager.redownload(id));
   ipcMain.handle('dm:copy', (e, t) => { lastClip = String(t || ''); clipboard.writeText(lastClip); });
@@ -117,6 +131,9 @@ app.whenReady().then(async () => {
     if (['light', 'dark', 'brutal', 'mac'].includes(o.theme)) opt.theme = o.theme;
     if (['bn', 'en'].includes(o.lang)) opt.lang = o.lang;
     if (o.proxy) opt.proxy = { enabled: !!o.proxy.enabled, host: String(o.proxy.host || '').trim(), port: Math.max(1, Math.min(65535, +o.proxy.port || 8080)), user: String(o.proxy.user || ''), pass: String(o.proxy.pass || '') };
+    // নিজের বানানো ক্যাটাগরি আর ক্যাটাগরিভিত্তিক মনে রাখা ফোল্ডার
+    if (Array.isArray(o.categories)) opt.categories = o.categories.slice(0, 20).map((c) => ({ name: String((c && c.name) || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '').replace(/[. ]+$/, '').trim().slice(0, 30), ext: String((c && c.ext) || '').toLowerCase().replace(/[^a-z0-9,]/g, '').slice(0, 120) })).filter((c) => c.name);
+    if (o.catDirs && typeof o.catDirs === 'object') opt.catDirs = Object.fromEntries(Object.entries(o.catDirs).slice(0, 40).map(([k, v]) => [String(k).slice(0, 40), String(v)]));
     if (o.scheduler) { const sc = o.scheduler; const hm = (v) => (/^\d{2}:\d{2}$/.test(v || '') ? v : ''); manager.settings.scheduler = { enabled: !!sc.enabled, start: hm(sc.start) || '02:00', stop: hm(sc.stop), days: (sc.days || []).map(Number).filter((d) => d >= 0 && d <= 6), afterDone: ['none', 'exit', 'sleep', 'shutdown'].includes(sc.afterDone) ? sc.afterDone : 'none' }; }
     applyProxy(); currentTheme = opt.theme; saveCfg();
     BrowserWindow.getAllWindows().forEach((w) => { if (w.isDestroyed()) return; w.webContents.send('dm:theme', opt.theme); w.webContents.send('dm:lang', opt.lang); try { w.setTitleBarOverlay(overlay(w === win ? 48 : 34)); } catch (e) { /* ignore */ } });

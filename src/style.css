@@ -1,6 +1,6 @@
 /* SmartDM — নতুন ডিজাইন: পরিষ্কার ডার্ক ও লাইট মোড, টিল/সায়ান রঙ, কার্ড, ভাগ-বার, লাইভ চার্ট */
 :root{--bg:#f3f5f8;--panel:#ffffff;--card:#f7f9fb;--line:#e1e6ec;--line2:#eef1f5;--ink:#16202c;--muted:#5d6b7c;--accent:#0e8f86;--accent-2:#14a37f;--accent-soft:rgba(14,143,134,.12);--seg:#0e8f86;--seg-bg:#e3eaf0;--danger:#d64545;--warn:#b7791f;--ok:#14895f;--shadow:0 1px 2px rgba(20,30,45,.06),0 4px 14px rgba(20,30,45,.05)}
-body.dark{--bg:#0d131b;--panel:#121a24;--card:#17212d;--line:#243041;--line2:#1c2633;--ink:#e6edf5;--muted:#8d9db1;--accent:#27b7e8;--accent-2:#1fd39c;--accent-soft:rgba(39,183,232,.14);--seg:#27b7e8;--seg-bg:#1f2a38;--danger:#f06262;--warn:#e0a83a;--ok:#36d391;--shadow:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.25)}
+body.dark{--bg:#0a1126;--panel:#131d3d;--card:#1a264b;--line:#2c3a66;--line2:#1f2b52;--ink:#e8eefc;--muted:#95a5c8;--accent:#2fd6e0;--accent-2:#9b6bff;--accent-soft:rgba(47,214,224,.15);--seg:#2fd6e0;--seg-bg:#26345c;--danger:#f06262;--warn:#e0a83a;--ok:#36d391;--shadow:0 1px 2px rgba(0,0,0,.3),0 6px 18px rgba(0,0,0,.25)}
 *{box-sizing:border-box}
 html,body{height:100%;margin:0}
 body{font-family:"Segoe UI Variable","Segoe UI","Nirmala UI",system-ui,sans-serif;font-size:13px;color:var(--ink);background:var(--bg);overflow:hidden}
@@ -221,3 +221,200 @@ dialog.wiz{width:920px}
 .ficon img{max-width:30px;max-height:30px;object-fit:contain}
 .ficon.pic{width:44px;height:30px;background:#000}
 .ficon.pic img{width:44px;height:30px;max-width:none;max-height:none;object-fit:cover}
+
+/* ===== গ্লাস ডিজাইন: আইকন টুলবার, সরু সাইডবার, ঘর-কাটা তালিকা ===== */
+#titlebar .hbtns{flex:none}
+#side{width:192px;padding:10px 9px;gap:4px}
+.sec{margin:10px 8px 4px}
+.nav{padding:5px 9px;gap:9px;font-size:12.5px}
+.nav.on::before{left:-9px;top:5px;bottom:5px}
+#side .btn.block{height:34px;flex:none}
+.side-link{padding:7px 9px;flex:none}
+.disk{padding:8px 9px;margin-top:4px}
+#pane{padding:10px 12px 10px;gap:10px}
+.toolbar{flex-wrap:nowrap;gap:4px;min-height:44px;padding:5px 8px;border:1px solid var(--line);border-radius:12px;background:var(--panel)}
+.toolbar .sep{flex:none;margin:0 3px}
+.toolbar .btn{height:32px;flex:none}
+.toolbar .btn>span{display:none}
+body:not(.t-brutal):not(.t-mac) .toolbar .btn:not(.primary){background:transparent;border-color:transparent}
+body:not(.t-brutal):not(.t-mac) .toolbar .btn:not(.primary):hover{background:var(--accent-soft);border-color:var(--line)}
+.toolbar .btn.icon{width:32px}
+.toolbar #btnSched{width:auto;min-width:32px;padding:0 7px}
+.toolbar #btnLimit{padding:0 8px;gap:5px}
+.toolbar .i{width:18px;height:18px}
+.toolbar .t-ok{color:var(--ok)}.toolbar .t-warn{color:var(--warn)}.toolbar .t-bad{color:var(--danger)}.toolbar .t-blue{color:#4b9df5}.toolbar .t-violet{color:#9b6bff}
+.toolbar .selwrap{height:32px;flex:0 1 auto;min-width:0}
+.toolbar .selwrap select{min-width:0;width:100%;max-width:122px;height:30px;font-size:12px}
+.toolbar .search{flex:1 1 90px;min-width:90px;max-width:220px;height:32px;padding:0 10px}
+.toolbar .search input{min-width:0;width:100%}
+.tablewrap{border-radius:10px}
+.grid th{padding:8px 9px;border-right:1px solid var(--line2)}
+.grid td{padding:7px 9px;border-right:1px solid var(--line2)}
+.grid th:last-child,.grid td:last-child{border-right:0}
+.c-name{width:22%}.c-size{width:12%}.c-st{width:10%}.c-prog{width:17%}.c-spd{width:12%}.c-eta{width:10%}.c-cat{width:10%}.c-q{width:7%}
+.fname{gap:8px}
+.ft{width:26px;height:30px}
+.ft.c-video{background:rgba(75,141,240,.16)}.ft.c-music{background:rgba(224,89,122,.16)}.ft.c-program{background:rgba(154,107,234,.18)}.ft.c-compressed{background:rgba(217,154,43,.18)}.ft.c-document{background:rgba(229,128,60,.18)}.ft.c-image{background:rgba(34,169,145,.18)}.ft.c-other{background:transparent}
+.telemetry{padding:9px 12px}
+.tele-head{margin-bottom:7px}
+.tile{padding:5px 11px}.tile b{font-size:15px}
+.chart{height:100px}
+
+/* নতুন ডাউনলোডের ফাইল কার্ড */
+.filecard{display:flex;align-items:center;gap:14px;padding:12px 14px;margin-bottom:12px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.fc-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
+.fc-main .in{flex:none;width:100%;height:34px;font-weight:600}
+.fc-meta{display:flex;gap:10px;align-items:center;min-height:18px;font-size:12.5px}
+.resbadge{font-size:11.5px;color:var(--ok);padding:1px 8px;border-radius:7px;background:rgba(54,211,145,.13);border:1px solid rgba(54,211,145,.3)}
+#btnCopyUrl{flex:none}
+/* আলাদা জানালায় #panel-এর উপরের ফাঁক যেন বাড়তি স্ক্রল না বানায় */
+body.addwin{display:flow-root}
+/* ব্যাচ ডাউনলোডে "তালিকা বানান" সারিটা নিচের ফিল্টার ঢেকে না রাখে */
+dialog.glass #bInput .dfoot{position:static;margin:12px 0;padding:0}
+
+/* ───── ডার্ক থিম: নীল কাচ, টিল থেকে বেগুনি আভা ───── */
+body.dark{background:radial-gradient(70% 60% at 92% 8%,rgba(112,78,235,.34),transparent 70%),radial-gradient(65% 65% at 0% 100%,rgba(0,184,224,.24),transparent 70%),radial-gradient(45% 45% at 55% 60%,rgba(36,84,210,.28),transparent 70%),#0a1126;background-attachment:fixed}
+body.dark #titlebar{background:#101a37}
+body.dark #side,body.dark #statusbar{background:rgba(19,29,61,.66)}
+body.dark .toolbar,body.dark .tablewrap,body.dark .telemetry{background:linear-gradient(160deg,rgba(33,48,94,.74),rgba(17,26,56,.80));border-color:rgba(132,160,255,.22);box-shadow:inset 0 1px 0 rgba(255,255,255,.05),0 10px 30px rgba(0,0,0,.28)}
+body.dark .grid th{background:#1a2650}
+body.dark .nav.on{background:linear-gradient(90deg,rgba(47,214,224,.22),rgba(155,107,255,.12))}
+body.dark .btn{background:rgba(58,76,130,.34);border-color:rgba(132,160,255,.22)}
+body.dark .btn:hover{border-color:var(--accent)}
+body.dark .btn.primary,body.dark .btn.green{background:linear-gradient(100deg,#27c4e6,#8a6cff);border-color:rgba(170,190,255,.45);color:#fff;box-shadow:0 4px 16px rgba(92,108,255,.35)}
+body.dark .btn.danger{background:transparent;border-color:var(--danger)}
+body.dark .search,body.dark .gstat,body.dark .selwrap,body.dark .in,body.dark .tile,body.dark .filecard{background:rgba(12,20,48,.55);border-color:rgba(132,160,255,.22)}
+body.dark .in:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+body.dark select option{background:#131d3d}
+body.dark .filecard{background:linear-gradient(100deg,rgba(47,214,224,.13),rgba(155,107,255,.14));box-shadow:inset 0 1px 0 rgba(255,255,255,.07)}
+body.dark .pbar{background:rgba(120,145,220,.2)}
+body.dark .pbar i,body.dark .cells i b,body.dark .disk-bar i{background:linear-gradient(90deg,#27d3e6,#8a6cff)}
+body.dark .st-downloading .cells i b{box-shadow:0 0 6px rgba(80,190,255,.7)}
+body.dark .st-done .pbar i{background:linear-gradient(90deg,#27c99a,#36e0c8)}
+body.dark .st-paused .pbar i,body.dark .st-scheduled .pbar i{background:var(--muted)}
+body.dark .st-error .pbar i{background:var(--danger)}
+body.dark .chart .lnn{stroke:url(#gLine);stroke-width:2.4}
+body.dark .chart .area{fill:url(#gArea)}
+body.dark dialog.glass{background:#131d3d;border-color:rgba(132,160,255,.34);box-shadow:0 0 0 1px rgba(47,214,224,.10),0 0 46px rgba(92,108,255,.28),0 24px 64px rgba(0,0,0,.5)}
+body.dark dialog::backdrop{background:rgba(4,9,26,.62)}
+body.dark .ctx{background:#17224a;border-color:rgba(132,160,255,.34)}
+body.dark.addwin{background:#131d3d}
+body.dark.addwin #panel{background:transparent}
+body.dark #dragbar{background:#101a37}
+
+/* ===== "ডাউনলোড ফাইলের তথ্য" ফর্ম ===== */
+dialog.addform{width:660px}
+.addform .frow{margin-bottom:8px}
+.addform .lbl{width:76px}
+.addform .in{height:32px}
+.addform .filecard{margin-bottom:10px;padding:9px 12px;gap:12px}
+.addform .fc-main .in{height:32px}
+.fc-speed{display:flex;align-items:center;gap:6px;flex:none}
+#wave{width:110px;height:48px}
+#wave path{fill:none;stroke-width:1.6;vector-effect:non-scaling-stroke}
+#wave .w1{stroke:var(--accent)}#wave .w2{stroke:var(--accent-2);opacity:.75}
+.spd{position:relative;width:76px;height:66px}
+.spd>svg{width:76px;height:76px;display:block}
+.spd path{fill:none;stroke-width:9;stroke-linecap:round}
+.spd .g-bg{stroke:var(--seg-bg)}
+.spd .g-fg{stroke:url(#gSpd);stroke-dasharray:0 100;transition:stroke-dasharray .25s}
+.spd div{position:absolute;left:0;right:0;top:22px;display:flex;flex-direction:column;align-items:center;line-height:1.15}
+.spd b{font-size:15px}.spd span{font-size:9.5px;color:var(--muted)}
+.inwrap{flex:1;min-width:0;position:relative;display:flex;align-items:center}
+.inwrap>.i{position:absolute;left:10px;color:var(--muted);pointer-events:none}
+.inwrap .in{width:100%;padding-left:34px}
+.inwrap.end>.i{left:auto;right:10px}
+.inwrap.end .in{padding-left:12px;padding-right:34px;text-overflow:ellipsis}
+.frow.opts{gap:18px}.frow.opts .lbl{margin-right:-8px}
+.addform select.in.mini{min-width:170px}
+.addform .frow.tight{margin-bottom:3px}
+.diskline{display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:11.5px;color:var(--muted);min-height:16px}
+.diskline .lbl{margin-right:4px}.diskline .i{width:13px;height:13px}
+textarea#note{flex:1;resize:none;padding:6px 12px;font:inherit;line-height:18px;height:auto;min-height:32px;margin:0;width:auto}
+.dlset{display:flex;flex-wrap:wrap;align-items:center;gap:6px 18px;margin:0 0 8px;padding:5px 12px 9px;border:1px solid var(--line);border-radius:10px}
+.dlset legend{padding:0 6px;font-size:12px;font-weight:700}
+.dlset label{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
+.dlset .in.mini{height:30px;min-width:130px}
+.dlset .in.w80{height:30px}
+#catList{display:flex;flex-wrap:wrap;gap:6px}
+.catchip{display:inline-flex;align-items:center;gap:6px;font-size:12px;padding:2px 4px 2px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card)}
+.catchip button{border:0;background:transparent;cursor:pointer;color:var(--muted);padding:0 4px}
+.addform .dfoot{gap:8px}
+.addform .dfoot .btn{padding:0 12px}
+.checks{display:flex;flex-direction:column;gap:3px;min-width:0}
+.checks .chk{font-size:12px}
+.checks .chk.dis{opacity:.45}
+.grid .nm{display:flex;flex-direction:column;line-height:1.3;min-width:0}
+.grid .nm small{font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+/* আলাদা জানালা */
+body.addwin #dragbar{padding-right:150px;white-space:nowrap}
+body.addwin #dragbar .resbadge{margin-left:auto}
+body.addwin #panel{padding:12px 18px 0;max-width:760px;margin-left:auto;margin-right:auto}
+body.addwin .addform .dhead{display:none}
+body.addwin .dfoot{padding:8px 0 12px;margin-top:4px}
+
+/* ───── লাইট (হোয়াইট) থিম: সাদা কাচ, একই টিল থেকে বেগুনি আভা ───── */
+body.lite{--bg:#eef2fb;--panel:#ffffff;--card:#f6f8fe;--line:#dbe2f2;--line2:#eaeefa;--ink:#17203a;--muted:#5c6886;--accent:#0891ab;--accent-2:#7c5cff;--accent-soft:rgba(8,145,171,.11);--seg:#0891ab;--seg-bg:#e3e9f7;--danger:#d64545;--warn:#b7791f;--ok:#14895f;--shadow:0 1px 2px rgba(40,50,110,.06),0 8px 24px rgba(50,60,140,.09)}
+body.lite{background:radial-gradient(70% 60% at 92% 6%,rgba(140,108,255,.20),transparent 70%),radial-gradient(65% 65% at 0% 100%,rgba(0,190,220,.18),transparent 70%),#eef2fb;background-attachment:fixed}
+body.lite #titlebar{background:#f7f9ff}
+body.lite #side,body.lite #statusbar{background:rgba(255,255,255,.66)}
+body.lite .toolbar,body.lite .tablewrap,body.lite .telemetry{background:rgba(255,255,255,.82);border-color:#dde3f6;box-shadow:var(--shadow)}
+body.lite .grid th{background:#f4f6fd}
+body.lite .nav.on{background:linear-gradient(90deg,rgba(8,145,171,.16),rgba(124,92,255,.10))}
+body.lite .btn{background:#fff;border-color:#d5ddf0}
+body.lite .btn:hover{border-color:var(--accent)}
+body.lite .btn.primary,body.lite .btn.green{background:linear-gradient(100deg,#0aa9c4,#7c5cff);border-color:transparent;color:#fff;box-shadow:0 4px 14px rgba(100,90,240,.28)}
+body.lite .btn.danger{background:#fff;border-color:var(--danger)}
+body.lite .filecard{background:linear-gradient(100deg,rgba(10,169,196,.12),rgba(124,92,255,.12));border-color:#d6def5}
+body.lite .in{background:#fff}
+body.lite .in:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+body.lite .pbar i,body.lite .cells i b,body.lite .disk-bar i{background:linear-gradient(90deg,#0aa9c4,#7c5cff)}
+body.lite .st-done .pbar i{background:linear-gradient(90deg,#14a374,#22b8a4)}
+body.lite .st-paused .pbar i,body.lite .st-scheduled .pbar i{background:#9aa6c2}
+body.lite .st-error .pbar i{background:var(--danger)}
+body.lite .chart .lnn{stroke:url(#gLine);stroke-width:2.4}
+body.lite .chart .area{fill:url(#gArea)}
+body.lite dialog.glass{border-color:#d3dbf5;box-shadow:0 0 40px rgba(110,100,240,.20),0 24px 60px rgba(30,40,90,.28)}
+body.lite dialog::backdrop{background:rgba(40,50,100,.30)}
+body.lite.addwin{background:#fff}
+body.lite #dragbar{background:#f7f9ff}
+body.t-mac.addwin .dfoot{background:transparent}
+body.t-brutal.addwin .dfoot{background:var(--panel)}
+/* নিচু পর্দায় (যেমন 1366×768, ১২৫% স্কেলিং) ফর্মের ফাঁক কমানো */
+@media (max-height:560px){
+  .addform .frow{margin-bottom:5px}.addform .filecard{padding:5px 12px;margin-bottom:6px}.addform .diskline{margin-bottom:4px}
+  .dlset{margin-bottom:4px;padding:2px 12px 6px}.addform .warn{padding:4px 12px;margin-bottom:6px}body.addwin #panel{padding-top:8px}
+}
+
+/* ===== ছোট, স্ট্যান্ডার্ড মাপের "নতুন ডাউনলোড" পপআপ ===== */
+dialog.addform{width:560px;padding:14px 16px;font-size:12.5px}
+dialog.addform .dhead{font-size:14px;margin-bottom:8px}
+dialog.glass.addform .dfoot{bottom:-14px;margin:6px -16px -14px;padding:8px 16px 12px}
+.addform .frow{margin-bottom:6px;gap:8px}
+.addform .lbl{width:66px;font-size:12px}
+.addform .in{height:30px;font-size:12.5px}
+.addform .btn{height:30px;padding:0 10px}
+.addform .btn.icon{width:30px;padding:0}
+.addform .filecard{padding:6px 10px;margin-bottom:8px;gap:10px;border-radius:10px}
+.addform .filecard .ico{width:36px;height:36px;font-size:15px}
+.addform .fc-main{gap:2px}.addform .fc-main .in{height:28px}
+.addform .fc-meta{font-size:11.5px;min-height:16px}
+.addform #wave{width:80px;height:36px}
+.addform .spd{width:58px;height:50px}
+.addform .spd>svg{width:58px;height:58px}
+.addform .spd div{top:16px}.addform .spd b{font-size:12.5px}.addform .spd span{font-size:8.5px}
+.addform .frow.tight{margin-bottom:2px}
+.addform .diskline{margin-bottom:4px;font-size:11px;min-height:14px}
+.addform select.in.mini{min-width:150px}
+.addform .chips{max-height:90px}.addform .chip{height:30px}
+.addform .vhead img{width:80px;height:45px}
+.addform textarea#note{min-height:30px;padding:5px 10px}
+.addform .dlset{gap:6px 12px;padding:2px 10px 7px;margin-bottom:6px}
+.addform .dlset .in.mini{min-width:110px;height:28px}
+.addform .err{min-height:0}
+.addform .dfoot{gap:6px}
+.addform .dfoot .btn{padding:0 10px;gap:5px}
+.addform .checks{gap:2px}.addform .checks .chk{font-size:11.5px}.addform .checks .chk input{width:14px;height:14px}
+body.addwin #dragbar{padding-left:12px;gap:8px}
+body.addwin #panel{padding:8px 14px 0}
+body.addwin .dfoot{padding:6px 0 8px;margin-top:2px}
