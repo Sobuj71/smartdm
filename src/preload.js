@@ -44,6 +44,8 @@ contextBridge.exposeInMainWorld('dm', {
   drag: (id) => ipcRenderer.send('dm:drag', id),
   pickFile: () => ipcRenderer.invoke('dm:pickFile'),
   latest: () => ipcRenderer.invoke('dm:latest'),
+  checkUpdate: () => ipcRenderer.invoke('dm:checkUpdate'),
+  onCheckNow: (cb) => ipcRenderer.on('dm:checkNow', () => cb()),
   openReleases: () => ipcRenderer.invoke('dm:openReleases'),
   onPrefill: (cb) => ipcRenderer.on('dm:prefill', (e, v) => cb(v)),
   onBatch: (cb) => ipcRenderer.on('dm:batch', (e, v) => cb(v)),

@@ -60,7 +60,7 @@ function tickSpark() {
   $('spark').innerHTML = `<path d="${spark.map((v, k) => (k ? 'L' : 'M') + (k / (spark.length - 1) * 120).toFixed(1) + ' ' + (24 - v / max * 22).toFixed(1)).join(' ')}"/>`;
 }
 setInterval(tickSpark, 500);
-function setHidden(h) { hidden = h; $('details').hidden = h; $('hideTxt').textContent = h ? T('বিস্তারিত দেখুন') : T('বিস্তারিত লুকান'); dm.resizeSelf(h ? 400 : 660); }
+function setHidden(h) { hidden = h; $('details').hidden = h; $('hideTxt').textContent = h ? T('বিস্তারিত দেখুন') : T('বিস্তারিত লুকান'); dm.resizeSelf(h ? 'short' : 'full'); }
 
 $('bPause').onclick = () => { if (!last) return; (last.status === 'downloading' || last.status === 'queued' || last.status === 'waiting') ? dm.pause(id) : dm.resume(id); };
 $('bCancel').onclick = async () => { await dm.remove(id, true); window.close(); };

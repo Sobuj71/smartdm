@@ -6,6 +6,7 @@ const { DownloadManager, startApi, setProxy, expandBatch, setAltOpener } = requi
 const { makeChromiumOpener } = require('./chromium-net');
 const { execFile, spawn } = require('child_process');
 const cfgExt = require('./config');
+const { SIZES, POPUP_SHORT, fitSize } = require('./win-size');
 const STATS_URL = 'https://smartdm.sksobuj7171.workers.dev/api/ping';
 
 let currentTheme = 'light';
@@ -28,8 +29,7 @@ const popups = new Map();
 function openPopup(id) {
   const old = popups.get(id); if (old && !old.isDestroyed()) { old.show(); old.focus(); return; }
   const { screen } = require('electron'); const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const PW = 820, PH = 660; // পর্দার মাঝখানে, IDM-এর মতো
-  const w = new BrowserWindow({ width: PW, height: PH, x: Math.round(wa.x + (wa.width - PW) / 2), y: Math.round(wa.y + (wa.height - PH) / 2), resizable: false, maximizable: false, minimizable: true, alwaysOnTop: true,
+  const w = new BrowserWindow({ ...fitSize('popup', wa), resizable: false, maximizable: false, minimizable: true, alwaysOnTop: true,
     title: 'SmartDM ডাউনলোড', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(),
     icon: APP_ICON,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
@@ -42,8 +42,7 @@ function overlay(h = 34) { const c = OVERLAY[currentTheme] || OVERLAY.dark; retu
 // ব্রাউজার/ক্লিপবোর্ড থেকে লিংক এলে আলাদা ছোট জানালা (পুরো অ্যাপ খোলে না)
 function openAddWindow(data) {
   const { screen } = require('electron'); const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const W = 640, H = 560;
-  const w = new BrowserWindow({ width: W, height: H, x: Math.round(wa.x + (wa.width - W) / 2), y: Math.round(wa.y + (wa.height - H) / 2), resizable: false, maximizable: false, minimizable: false,
+  const w = new BrowserWindow({ ...fitSize('add', wa), resizable: false, maximizable: false, minimizable: false,
     alwaysOnTop: true, show: false, skipTaskbar: false, title: 'SmartDM — নতুন ডাউনলোড', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(),
     icon: APP_ICON,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
@@ -59,7 +58,8 @@ const CLIP_EXT = /\.(zip|rar|7z|tar|gz|bz2|xz|iso|exe|msi|apk|dmg|deb|pdf|docx?|
 
 
 function createWindow() {
-  win = new BrowserWindow({ width: 1320, height: 800, minWidth: 980, minHeight: 600, title: 'SmartDM', autoHideMenuBar: true, show: !startHidden,
+  const { screen } = require('electron'); const size = fitSize('main', screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea);
+  win = new BrowserWindow({ ...size, minWidth: Math.min(980, size.width), minHeight: Math.min(600, size.height), title: 'SmartDM', autoHideMenuBar: true, show: !startHidden,
     titleBarStyle: 'hidden', titleBarOverlay: overlay(48),
     icon: APP_ICON,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
@@ -98,8 +98,8 @@ app.whenReady().then(async () => {
   ipcMain.handle('dm:itemLimit', (e, id, kbps) => manager.setItemLimit(id, kbps));
   ipcMain.handle('dm:openDir', () => { fs.mkdirSync(manager.settings.defaultDir, { recursive: true }); shell.openPath(manager.settings.defaultDir); });
   ipcMain.handle('dm:win', (e, a) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w) return; if (a === 'close') w.close(); else if (a === 'min') w.minimize(); else if (a === 'max' && w.isMaximizable()) { if (w.isMaximized()) w.unmaximize(); else w.maximize(); } });
-  ipcMain.handle('dm:resizeSelf', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const b = w.getBounds(); const nh = Math.max(240, Math.min(900, Math.round(+h || b.height))); w.setBounds({ x: b.x, y: b.y + Math.round((b.height - nh) / 2), width: b.width, height: nh }); });
-  ipcMain.handle('dm:fitAdd', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const { screen } = require('electron'); const wa = screen.getDisplayMatching(w.getBounds()).workArea; const nh = Math.max(360, Math.min(Math.round(+h || 560), wa.height - 40)); const b = w.getBounds(); if (Math.abs(b.height - nh) > 4) w.setBounds({ x: b.x, y: Math.max(wa.y + 10, Math.round(wa.y + (wa.height - nh) / 2)), width: b.width, height: nh }); });
+  ipcMain.handle('dm:resizeSelf', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const { screen } = require('electron'); const wa = screen.getDisplayMatching(w.getBounds()).workArea; const b = w.getBounds(); const want = h === 'short' ? POPUP_SHORT : h === 'full' ? SIZES.popup.height : Math.round(+h || b.height); const nh = Math.max(240, Math.min(want, wa.height - 40)); w.setBounds({ x: b.x, y: Math.max(wa.y, Math.min(b.y + Math.round((b.height - nh) / 2), wa.y + wa.height - nh)), width: b.width, height: nh }); });
+  ipcMain.handle('dm:fitAdd', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const { screen } = require('electron'); const wa = screen.getDisplayMatching(w.getBounds()).workArea; const nh = Math.max(360, Math.min(Math.round(+h || SIZES.add.height), wa.height - 40)); const b = w.getBounds(); if (Math.abs(b.height - nh) > 4) w.setBounds({ x: b.x, y: Math.max(wa.y + 10, Math.round(wa.y + (wa.height - nh) / 2)), width: b.width, height: nh }); });
   ipcMain.handle('dm:probe', (e, url, h) => manager.probeUrl(url, h && typeof h === 'object' ? { ...(h.cookie ? { Cookie: String(h.cookie) } : {}), ...(h.referrer ? { Referer: String(h.referrer) } : {}) } : {}).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
   ipcMain.handle('dm:videoInfo', (e, url) => manager.videoInfo(url).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
   ipcMain.handle('dm:redownload', (e, id) => manager.redownload(id));
@@ -143,7 +143,7 @@ app.whenReady().then(async () => {
   const extDir = () => [path.join(process.resourcesPath || '', 'extension'), path.join(__dirname, '..', 'extension')].find((p) => fs.existsSync(path.join(p, 'manifest.json')));
   const bundledExt = () => { try { return JSON.parse(fs.readFileSync(path.join(extDir(), 'manifest.json'), 'utf8')).version; } catch (e) { return null; } };
   const older = (a, b) => { const x = String(a || '0').split('.').map(Number), y = String(b || '0').split('.').map(Number); for (let k = 0; k < 3; k++) { if ((x[k] || 0) !== (y[k] || 0)) return (x[k] || 0) < (y[k] || 0); } return false; };
-  ipcMain.handle('dm:extStatus', () => { const b = bundledExt(); return { seen: extSeenAt > 0, seenAt: extSeenAt, version: extVersion, bundled: b, outdated: extSeenAt > 0 && !!b && older(extVersion || '1.0.0', b), hasStoreId: !!(cfgExt.chromeId || cfgExt.edgeId) }; });
+  ipcMain.handle('dm:extStatus', () => { const b = bundledExt(); return { seen: extSeenAt > 0, seenAt: extSeenAt, version: extVersion, bundled: b, outdated: extSeenAt > 0 && !!b && !!extVersion && older(extVersion, b), hasStoreId: !!(cfgExt.chromeId || cfgExt.edgeId) }; });
   // আগে "Load unpacked" করা ফোল্ডারটা প্রতিবার চালুর সময় নতুন ফাইল দিয়ে হালনাগাদ, যাতে Chrome-এ শুধু Reload চাপলেই হয়
   try { const src = extDir(), dest = path.join(dataDir, 'browser-extension'); if (src && fs.existsSync(path.join(dest, 'manifest.json'))) fs.cpSync(src, dest, { recursive: true, force: true }); } catch (e) { /* ignore */ }
   ipcMain.handle('dm:freeSpace', async (e, dir) => { try { fs.mkdirSync(dir, { recursive: true }); const st = await fs.promises.statfs(dir); return st.bavail * st.bsize; } catch (err) { return 0; } });
@@ -244,12 +244,20 @@ app.whenReady().then(async () => {
   const newer = (a, b) => { const x = a.replace(/^v/, '').split('.').map(Number), y = b.replace(/^v/, '').split('.').map(Number); for (let k = 0; k < 3; k++) { if ((x[k] || 0) > (y[k] || 0)) return true; if ((x[k] || 0) < (y[k] || 0)) return false; } return false; };
   let latest = null;
   const fromSite = async () => { const r = await net.fetch(SITE + '/api/windows?check', { headers: { 'User-Agent': 'SmartDM/' + app.getVersion() } }); if (!r.ok) return ''; const j = await r.json(); return (j && j.ok && j.version) || ''; };
+  let lastCheck = 0;
   const checkUpdate = async () => {
-    let v = '';
-    try { v = await fromSite(); } catch (e) { /* অফলাইন বা সাইট বন্ধ */ }
-    if (v && newer(v, app.getVersion())) { latest = v.replace(/^v/, ''); BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('dm:newVersion', latest)); }
+    let v = '', error = '';
+    lastCheck = Date.now();
+    try { v = await fromSite(); if (!v) error = 'সাইট ভার্সন জানায়নি'; } catch (e) { error = e.message || String(e); /* অফলাইন বা সাইট বন্ধ */ }
+    const isNew = !!(v && newer(v, app.getVersion()));
+    if (isNew) { latest = v.replace(/^v/, ''); BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('dm:newVersion', latest)); }
+    return { current: app.getVersion(), latest: v ? v.replace(/^v/, '') : '', isNew, error: v ? '' : error };
   };
   ipcMain.handle('dm:latest', () => latest);
+  // "আপডেট দেখুন" বোতাম: এখনই সাইটে দেখে; নতুন থাকলে অ্যাপ নিজেই নামানো শুরু করে
+  ipcMain.handle('dm:checkUpdate', () => checkUpdate());
+  // জানালা খুললে আবার দেখা (অ্যাপ ট্রেতে অনেকক্ষণ চললেও নতুন ভার্সন চোখে পড়ে), ১০ মিনিটে একবারের বেশি নয়
+  app.on('browser-window-focus', () => { if (Date.now() - lastCheck > 10 * 60 * 1000) checkUpdate(); });
   // "নামান" চাপলে অ্যাপ নিজেই সাইট থেকে নতুন ইনস্টলার নামিয়ে চালু করে, তারপর বন্ধ হয় যাতে ইনস্টলার পুরনো ফাইল বদলাতে পারে
   let updating = false;
   const updSend = (p) => BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('dm:updProgress', p));
@@ -286,7 +294,7 @@ app.whenReady().then(async () => {
       return { ok: false, error: e.message || String(e) };
     }
   });
-  setTimeout(checkUpdate, 15000); setInterval(checkUpdate, 24 * 3600 * 1000).unref();
+  setTimeout(checkUpdate, 15000); setInterval(checkUpdate, 3 * 3600 * 1000).unref(); // আগে দিনে একবার ছিল, এখন ৩ ঘণ্টায় একবার
 
   // কতজন অ্যাপ ব্যবহার করছে: দিনে একবার একটা নামহীন সংকেত (এলোমেলো ইনস্টল-আইডি, ভার্সন, 'windows')। নাম, ফাইল, লিংক বা IP কিছুই পাঠায় না। সেটিংস থেকে বন্ধ করা যায়।
   if (!cfg.installId) { cfg.installId = require('crypto').randomUUID(); saveCfg(); }
@@ -300,7 +308,7 @@ app.whenReady().then(async () => {
   createWindow();
   tray = new Tray(process.platform === 'win32' ? nativeImage.createFromPath(APP_ICON) : nativeImage.createFromPath(APP_PNG).resize({ width: 16, height: 16 }));
   tray.setToolTip('SmartDM');
-  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'খুলুন', click: showWin }, { label: 'কিউ চালু করুন', click: () => manager.startQueue() }, { label: 'কিউ থামান', click: () => manager.stopQueue() }, { type: 'separator' }, { label: 'বন্ধ করুন', click: () => { quitting = true; app.quit(); } }]));
+  tray.setContextMenu(Menu.buildFromTemplate([{ label: 'খুলুন', click: showWin }, { label: 'কিউ চালু করুন', click: () => manager.startQueue() }, { label: 'কিউ থামান', click: () => manager.stopQueue() }, { label: 'আপডেট দেখুন', click: () => { showWin(); toMain('dm:checkNow', true); } }, { type: 'separator' }, { label: 'বন্ধ করুন', click: () => { quitting = true; app.quit(); } }]));
   tray.on('click', showWin);
 });
 

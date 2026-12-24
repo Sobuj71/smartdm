@@ -16,7 +16,7 @@ if (STORE_BUILD) chrome.runtime.onInstalled.addListener((d) => { if (d && d.reas
 
 const API = 'http://127.0.0.1:6800';
 // ব্রাউজারের আসল User-Agent অ্যাপকে জানানো: লগইন/Cloudflare-এর কুকি এই UA-র সাথে বাঁধা থাকে
-const H = { 'Content-Type': 'application/json', 'X-SmartDM': '1', ...(typeof navigator !== 'undefined' && navigator.userAgent ? { 'X-SmartDM-UA': navigator.userAgent } : {}) };
+const H = { 'Content-Type': 'application/json', 'X-SmartDM': '1', 'X-SmartDM-Ver': chrome.runtime.getManifest().version, ...(typeof navigator !== 'undefined' && navigator.userAgent ? { 'X-SmartDM-UA': navigator.userAgent } : {}) };
 const VIDEO_SITES = /^https?:\/\/([^/]*\.)?(youtube\.com|youtu\.be|facebook\.com|fb\.watch|vimeo\.com|dailymotion\.com|twitter\.com|x\.com|instagram\.com|tiktok\.com)\//i;
 const SKIP_EXT = /\.(html?|php|aspx?)(\?|$)/i;
 

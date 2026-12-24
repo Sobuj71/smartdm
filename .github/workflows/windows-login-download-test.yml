@@ -20,3 +20,9 @@ jobs:
       - name: অ্যাপের Chromium নেটওয়ার্ক দিয়ে আটকে যাওয়া ফাইল নামানো (Electron)
         shell: bash
         run: npx electron test/win/chromium-net.js 2>&1 | tee chromium-net.log; grep -q 'ALL CHROMIUM NET TESTS PASSED' chromium-net.log
+      - name: জানালার মাপ পরীক্ষা (Electron)
+        shell: bash
+        run: npx electron test/win/window-size.js 2>&1 | tee window-size.log; grep -q 'WINDOW SIZE TEST PASSED' window-size.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: window-shots, path: window-shots }
