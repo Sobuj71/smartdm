@@ -6,7 +6,13 @@ const show = (r) => { $('#msg').textContent = r && r.ok ? 'পাঠানো �
 chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
   chrome.runtime.sendMessage({ type: 'status', url: tab.url }, (r) => {
     $('#st').innerHTML = r && r.app ? '<span class="ok">● অ্যাপ চালু আছে</span>' : '<span class="no">● SmartDM অ্যাপ চালু করুন</span>';
-    $('#vid').disabled = $('#all').disabled = !(r && r.app);
+    $('#vid').disabled = $('#all').disabled = !(r && r.app) || !!(r && r.blocked);
+    if (r && r.blocked) $('#msg').textContent = 'এই সাইটে SmartDM এক্সটেনশন কাজ করে না';
+    if (r && r.consent === false) { // স্টোরের কপিতে অনুমতি না দেওয়া পর্যন্ত
+      $('#vid').disabled = $('#all').disabled = $('#cap').disabled = true;
+      const b = document.createElement('button'); b.textContent = 'SmartDM-কে অনুমতি দিন'; b.onclick = () => chrome.runtime.sendMessage({ type: 'consent' }, () => window.close());
+      $('#msg').textContent = 'আপনি অনুমতি না দেওয়া পর্যন্ত এক্সটেনশন কিছু পাঠায় না।'; $('#msg').after(b);
+    }
   });
   $('#vid').onclick = () => chrome.runtime.sendMessage({ type: 'video', url: tab.url }, show);
   $('#all').onclick = () => chrome.runtime.sendMessage({ type: 'all', tabId: tab.id, referrer: tab.url }, (r) => { $('#msg').textContent = r && r.ok ? `${r.count}টা লিংক SmartDM-এ খুলেছে ✔` : 'ব্যর্থ: ' + ((r && r.error) || ''); });

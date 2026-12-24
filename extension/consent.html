@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8"><title>SmartDM — অনুমতি</title>
+<style>
+body{font-family:"Segoe UI","Nirmala UI",sans-serif;background:#f3f6fc;color:#1d2433;margin:0;padding:32px 16px}
+.c{max-width:640px;margin:auto;background:#fff;border-radius:14px;box-shadow:0 6px 24px #0002;padding:28px}
+h1{margin:0 0 6px;color:#1a56db;font-size:22px;display:flex;gap:10px;align-items:center}h1 img{width:36px;height:36px}
+h2{font-size:15px;margin:18px 0 6px}ul{margin:4px 0;padding-left:22px;line-height:1.7}p{line-height:1.6}
+.en{color:#555;font-size:13px;border-top:1px solid #e5e8ef;margin-top:18px;padding-top:12px}
+.b{display:flex;gap:10px;margin-top:20px}button{flex:1;padding:11px;border:0;border-radius:8px;font:600 15px inherit;cursor:pointer}
+#yes{background:#1a56db;color:#fff}#no{background:#e7eaf0;color:#1d2433}#done{display:none;margin-top:16px;font-weight:600}
+a{color:#1a56db}
+</style></head><body><div class="c">
+<h1><img src="icon48.png" alt="">SmartDM Integration</h1>
+<p>এই এক্সটেনশন ব্রাউজারের ডাউনলোড আর পেজের ভিডিও/অডিও আপনার কম্পিউটারের <b>SmartDM অ্যাপে</b> পাঠায়। কাজ শুরুর আগে জেনে নিন এটা কী কী তথ্য ব্যবহার করে।</p>
+<h2>যে তথ্য ব্যবহার হয়</h2>
+<ul>
+<li>যে ফাইল নামাতে চান তার লিংক, ফাইলের নাম আর যে পেজ থেকে নামাচ্ছেন সেই পেজের ঠিকানা</li>
+<li>ওই সাইটের কুকি আর ব্রাউজারের পরিচয় (User-Agent), যাতে লগইন লাগা ফাইলও অ্যাপ নামাতে পারে</li>
+<li>পেজে চলা ভিডিও/অডিওর লিংক (তালিকা দেখানোর জন্য), আর "সব লিংক নামান" চাপলে পেজের লিংকগুলো</li>
+</ul>
+<h2>কোথায় যায়</h2>
+<p>এসব শুধু এই কম্পিউটারেই চলা SmartDM অ্যাপে যায় (ঠিকানা 127.0.0.1)। আমাদের বা অন্য কারো সার্ভারে কিছু পাঠানো হয় না, বিক্রি বা শেয়ারও হয় না। এক্সটেনশন নিজে শুধু আপনার সেটিং মনে রাখে।</p>
+<p>বিস্তারিত: <a href="https://smartdm.sksobuj7171.workers.dev/privacy.html" target="_blank" rel="noopener">গোপনীয়তা নীতি</a></p>
+<div class="en"><b>In English:</b> SmartDM Integration sends the link, file name, page address, the browser's User-Agent and that site's cookies of downloads you start, plus media links found on the page, only to the SmartDM desktop app running on this computer (127.0.0.1). Nothing is sent to us or any other server, sold or shared. Click "I agree" to allow this.</div>
+<div class="b"><button id="yes">রাজি আছি / I agree</button><button id="no">না / No</button></div>
+<div id="done"></div>
+</div><script src="consent.js"></script></body></html>

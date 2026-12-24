@@ -1,3 +1,19 @@
+// Chrome Web Store-এর জন্য বানানো কপিতে build/webstore-pack.js এটাকে true করে দেয়।
+// এখানে (Load unpacked কপিতে) false থাকে, তাই আগের মতোই সব কাজ করে।
+const STORE_BUILD = false;
+// Web Store-এর নিয়মে স্টোরের এক্সটেনশন YouTube থেকে কিছু নামায় না
+const YT = /^https?:\/\/([^/]*\.)?(youtube\.com|youtu\.be|youtube-nocookie\.com|googlevideo\.com|ytimg\.com)(:\d+)?(\/|$)/i;
+const blockedUrl = (u) => STORE_BUILD && YT.test(u || '');
+const NO_SITE = 'এই সাইটে SmartDM এক্সটেনশন কাজ করে না';
+const NEED_OK = 'আগে খোলা পাতায় SmartDM-কে অনুমতি দিন';
+// স্টোরের কপিতে ব্যবহারকারী "রাজি আছি" না চাপা পর্যন্ত কোনো তথ্য SmartDM অ্যাপে যায় না
+let consent = !STORE_BUILD;
+if (STORE_BUILD) chrome.storage.local.get({ consent: false }, (v) => { consent = !!v.consent; });
+if (STORE_BUILD) chrome.storage.onChanged.addListener((c, area) => { if (area === 'local' && c.consent) consent = !!c.consent.newValue; });
+async function hasConsent() { if (!STORE_BUILD) return true; const v = await chrome.storage.local.get({ consent: false }); consent = !!v.consent; return consent; }
+function askConsent() { chrome.tabs.create({ url: chrome.runtime.getURL('consent.html') }); }
+if (STORE_BUILD) chrome.runtime.onInstalled.addListener((d) => { if (d && d.reason === 'install') askConsent(); });
+
 const API = 'http://127.0.0.1:6800';
 // ব্রাউজারের আসল User-Agent অ্যাপকে জানানো: লগইন/Cloudflare-এর কুকি এই UA-র সাথে বাঁধা থাকে
 const H = { 'Content-Type': 'application/json', 'X-SmartDM': '1', 'X-SmartDM-Ver': chrome.runtime.getManifest().version, ...(typeof navigator !== 'undefined' && navigator.userAgent ? { 'X-SmartDM-UA': navigator.userAgent } : {}) };
@@ -7,6 +23,8 @@ const SKIP_EXT = /\.(html?|php|aspx?)(\?|$)/i;
 async function alive() { try { const r = await fetch(API + '/ping?v=' + chrome.runtime.getManifest().version, { headers: H }); return r.ok; } catch (e) { return false; } }
 async function cookieFor(url) { try { const cs = await chrome.cookies.getAll({ url }); return cs.map((c) => c.name + '=' + c.value).join('; '); } catch (e) { return ''; } }
 async function send(payload) {
+  if (blockedUrl(payload.url)) return { ok: false, error: NO_SITE };
+  if (!(await hasConsent())) { askConsent(); return { ok: false, error: NEED_OK }; }
   if (!payload.cookie) payload.cookie = await cookieFor(payload.url);
   const r = await fetch(API + '/add', { method: 'POST', headers: H, body: JSON.stringify(payload) });
   return r.json();
@@ -33,7 +51,9 @@ chrome.runtime.onInstalled.addListener(() => {
 });
 
 async function sendAll(tabId, referrer) {
-  const links = await chrome.tabs.sendMessage(tabId, { type: 'links' });
+  if (blockedUrl(referrer)) return { ok: false, error: NO_SITE };
+  if (!(await hasConsent())) { askConsent(); return { ok: false, error: NEED_OK }; }
+  const links = ((await chrome.tabs.sendMessage(tabId, { type: 'links' })) || []).filter((l) => !blockedUrl(l.url));
   if (!links || !links.length) return { ok: false, error: 'এই পেজে কোনো লিংক পাওয়া যায়নি' };
   const r = await fetch(API + '/batch', { method: 'POST', headers: H, body: JSON.stringify({ links, referrer, cookie: await cookieFor(referrer) }) });
   return r.json();
@@ -53,11 +73,12 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 chrome.downloads.onCreated.addListener(async (item) => {
   try {
     const { capture } = await chrome.storage.local.get({ capture: true });
-    if (!capture || item.byExtensionId) return;
+    if (!capture || item.byExtensionId || !(await hasConsent())) return;
     // Chrome চালুর সময় পুরনো (আগে শেষ বা বাতিল হওয়া) ডাউনলোডের জন্যও এই ঘটনা আসে; শুধু এইমাত্র শুরু হওয়াগুলো ধরা
     if (item.state && item.state !== 'in_progress') return;
     if (item.startTime && Date.now() - Date.parse(item.startTime) > 30000) return;
     const url = item.finalUrl || item.url;
+    if (blockedUrl(url) || blockedUrl(item.referrer)) return; // Chrome নিজেই নামাবে
     if (!/^https?:/i.test(url) || SKIP_EXT.test(new URL(url).pathname) && !item.filename) return;
     if (!(await alive())) return; // অ্যাপ বন্ধ থাকলে Chrome নিজেই ডাউনলোড করবে
     const name = item.filename ? item.filename.split(/[\\/]/).pop() : '';
@@ -70,7 +91,8 @@ chrome.downloads.onCreated.addListener(async (item) => {
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
   (async () => {
-    if (msg.type === 'status') return reply({ app: await alive(), videoSite: VIDEO_SITES.test(msg.url || '') });
+    if (msg.type === 'status') return reply({ app: await alive(), videoSite: VIDEO_SITES.test(msg.url || '') && !blockedUrl(msg.url), blocked: blockedUrl(msg.url), consent: await hasConsent() });
+    if (msg.type === 'consent') { askConsent(); return reply({ ok: true }); }
     if (msg.type === 'video') { const r = await send({ url: msg.url, video: true, referrer: msg.referrer }); return reply(r); }
     if (msg.type === 'pair') { // শব্দহীন ভিডিও আর আলাদা অডিও: দুটোই নামিয়ে অ্যাপ জুড়ে দেয়
       const a = await send({ url: msg.video, referrer: msg.referrer, pair: true }); const b = await send({ url: msg.audio, referrer: msg.referrer, pair: true });
@@ -95,6 +117,7 @@ async function mediaOf(tabId) { const k = 'm' + tabId; const v = await chrome.st
 async function saveMedia(tabId, list) { await chrome.storage.session.set({ ['m' + tabId]: list }); }
 chrome.webRequest.onHeadersReceived.addListener((d) => {
   if (d.tabId < 0 || d.statusCode >= 400 || !/^https?:/i.test(d.url)) return;
+  if (!consent || blockedUrl(d.url) || blockedUrl(d.initiator)) return;
   let host = ''; try { host = new URL(d.url).hostname; } catch (e) { return; }
   if (SKIP_HOST.test(host)) return;
   const hv = (n) => ((d.responseHeaders || []).find((h) => h.name.toLowerCase() === n) || {}).value || '';

@@ -1,5 +1,8 @@
 // ভিডিও পেজে ভাসমান "SmartDM দিয়ে নামান" বাটন + পেজে চলা ভিডিও/অডিওর তালিকা (IDM-এর প্যানেলের মতো)
 (function () {
+  // Chrome Web Store-এর কপিতে (build/webstore-pack.js এটাকে true করে) YouTube-এ এক্সটেনশন কিছুই দেখায় না
+  const STORE_BUILD = false;
+  if (STORE_BUILD && /(^|\.)(youtube\.com|youtube-nocookie\.com|youtu\.be)$/i.test(location.hostname)) return;
   // পেজের সব লিংক (IDM-এর "Download All") — ফ্রেমের ভেতরেও কাজ করে
   chrome.runtime.onMessage.addListener((msg, sender, reply) => {
     if (msg.type !== 'links') return;
@@ -40,7 +43,7 @@
     const au = list.filter((x) => x.kind === 'audio').sort((a, b) => (b.size || 0) - (a.size || 0))[0];
     list.slice(0, 10).forEach((m) => row(`${ICON[m.kind] || '🎬'} ${m.name}`, m.kind === 'stream' ? 'স্ট্রিম' : fmt(m.size) + (m.kind === 'video' && au ? ' • সাউন্ডসহ' : ''),
       () => ask(m.kind === 'stream' ? { type: 'video', url: m.url, referrer: location.href } : m.kind === 'video' && au ? { type: 'pair', video: m.url, audio: au.url, referrer: location.href } : { type: 'file', url: m.url, filename: '', referrer: location.href }, done)));
-    row('🌐 পুরো পেজ থেকে ভিডিও খুঁজুন (yt-dlp)', '', () => ask({ type: 'video', url: location.href, referrer: location.href }, done));
+    row('🌐 পুরো পেজ থেকে ভিডিও খুঁজুন', '', () => ask({ type: 'video', url: location.href, referrer: location.href }, done));
     (document.fullscreenElement || document.documentElement).appendChild(panel);
     place();
   }
