@@ -6,6 +6,7 @@ const { DownloadManager, startApi, setProxy, expandBatch, setAltOpener } = requi
 const { makeChromiumOpener } = require('./chromium-net');
 const { execFile, spawn } = require('child_process');
 const cfgExt = require('./config');
+const { SIZES, POPUP_SHORT, fitSize } = require('./win-size');
 const STATS_URL = 'https://smartdm.sksobuj7171.workers.dev/api/ping';
 
 let currentTheme = 'light';
@@ -28,8 +29,7 @@ const popups = new Map();
 function openPopup(id) {
   const old = popups.get(id); if (old && !old.isDestroyed()) { old.show(); old.focus(); return; }
   const { screen } = require('electron'); const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const PW = 820, PH = 660; // পর্দার মাঝখানে, IDM-এর মতো
-  const w = new BrowserWindow({ width: PW, height: PH, x: Math.round(wa.x + (wa.width - PW) / 2), y: Math.round(wa.y + (wa.height - PH) / 2), resizable: false, maximizable: false, minimizable: true, alwaysOnTop: true,
+  const w = new BrowserWindow({ ...fitSize('popup', wa), resizable: false, maximizable: false, minimizable: true, alwaysOnTop: true,
     title: 'SmartDM ডাউনলোড', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(),
     icon: APP_ICON,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
@@ -42,8 +42,7 @@ function overlay(h = 34) { const c = OVERLAY[currentTheme] || OVERLAY.dark; retu
 // ব্রাউজার/ক্লিপবোর্ড থেকে লিংক এলে আলাদা ছোট জানালা (পুরো অ্যাপ খোলে না)
 function openAddWindow(data) {
   const { screen } = require('electron'); const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  const W = 640, H = 560;
-  const w = new BrowserWindow({ width: W, height: H, x: Math.round(wa.x + (wa.width - W) / 2), y: Math.round(wa.y + (wa.height - H) / 2), resizable: false, maximizable: false, minimizable: false,
+  const w = new BrowserWindow({ ...fitSize('add', wa), resizable: false, maximizable: false, minimizable: false,
     alwaysOnTop: true, show: false, skipTaskbar: false, title: 'SmartDM — নতুন ডাউনলোড', autoHideMenuBar: true, titleBarStyle: 'hidden', titleBarOverlay: overlay(),
     icon: APP_ICON,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
@@ -59,7 +58,8 @@ const CLIP_EXT = /\.(zip|rar|7z|tar|gz|bz2|xz|iso|exe|msi|apk|dmg|deb|pdf|docx?|
 
 
 function createWindow() {
-  win = new BrowserWindow({ width: 1320, height: 800, minWidth: 980, minHeight: 600, title: 'SmartDM', autoHideMenuBar: true, show: !startHidden,
+  const { screen } = require('electron'); const size = fitSize('main', screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea);
+  win = new BrowserWindow({ ...size, minWidth: Math.min(980, size.width), minHeight: Math.min(600, size.height), title: 'SmartDM', autoHideMenuBar: true, show: !startHidden,
     titleBarStyle: 'hidden', titleBarOverlay: overlay(48),
     icon: APP_ICON,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
@@ -98,8 +98,8 @@ app.whenReady().then(async () => {
   ipcMain.handle('dm:itemLimit', (e, id, kbps) => manager.setItemLimit(id, kbps));
   ipcMain.handle('dm:openDir', () => { fs.mkdirSync(manager.settings.defaultDir, { recursive: true }); shell.openPath(manager.settings.defaultDir); });
   ipcMain.handle('dm:win', (e, a) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w) return; if (a === 'close') w.close(); else if (a === 'min') w.minimize(); else if (a === 'max' && w.isMaximizable()) { if (w.isMaximized()) w.unmaximize(); else w.maximize(); } });
-  ipcMain.handle('dm:resizeSelf', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const b = w.getBounds(); const nh = Math.max(240, Math.min(900, Math.round(+h || b.height))); w.setBounds({ x: b.x, y: b.y + Math.round((b.height - nh) / 2), width: b.width, height: nh }); });
-  ipcMain.handle('dm:fitAdd', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const { screen } = require('electron'); const wa = screen.getDisplayMatching(w.getBounds()).workArea; const nh = Math.max(360, Math.min(Math.round(+h || 560), wa.height - 40)); const b = w.getBounds(); if (Math.abs(b.height - nh) > 4) w.setBounds({ x: b.x, y: Math.max(wa.y + 10, Math.round(wa.y + (wa.height - nh) / 2)), width: b.width, height: nh }); });
+  ipcMain.handle('dm:resizeSelf', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const { screen } = require('electron'); const wa = screen.getDisplayMatching(w.getBounds()).workArea; const b = w.getBounds(); const want = h === 'short' ? POPUP_SHORT : h === 'full' ? SIZES.popup.height : Math.round(+h || b.height); const nh = Math.max(240, Math.min(want, wa.height - 40)); w.setBounds({ x: b.x, y: Math.max(wa.y, Math.min(b.y + Math.round((b.height - nh) / 2), wa.y + wa.height - nh)), width: b.width, height: nh }); });
+  ipcMain.handle('dm:fitAdd', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const { screen } = require('electron'); const wa = screen.getDisplayMatching(w.getBounds()).workArea; const nh = Math.max(360, Math.min(Math.round(+h || SIZES.add.height), wa.height - 40)); const b = w.getBounds(); if (Math.abs(b.height - nh) > 4) w.setBounds({ x: b.x, y: Math.max(wa.y + 10, Math.round(wa.y + (wa.height - nh) / 2)), width: b.width, height: nh }); });
   ipcMain.handle('dm:probe', (e, url, h) => manager.probeUrl(url, h && typeof h === 'object' ? { ...(h.cookie ? { Cookie: String(h.cookie) } : {}), ...(h.referrer ? { Referer: String(h.referrer) } : {}) } : {}).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
   ipcMain.handle('dm:videoInfo', (e, url) => manager.videoInfo(url).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
   ipcMain.handle('dm:redownload', (e, id) => manager.redownload(id));
