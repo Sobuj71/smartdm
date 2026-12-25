@@ -165,6 +165,9 @@ finish() {
 
 # ডাউনলোডের অ্যানিমেশন: ভিডিও রেকর্ড (গেলা → ধূমকেতু → বিরতি → টিক)
 if [ "$SUITE" = "orb" ]; then
+  adb shell settings put global hide_error_dialogs 1   # ইমুলেটরের নিজের "isn't responding" জানালা যেন ছবি না ঢাকে
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
+  adb shell am force-stop com.google.android.apps.nexuslauncher; sleep 8
   start_main --es test_theme dark --es test_lang bn --ei tab 0
   sleep 3
   adb shell screenrecord --time-limit 40 /sdcard/orb.mp4 &
