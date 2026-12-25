@@ -1,0 +1,27 @@
+TORRENT OK
+ZIP OK
+shot 60-live-recording
+LIVE OK: 12-25 23:27:22.637  3826  5245 I SmartDM : DONE id=4 kind=4 size=608875 name=live [লাইভ 2026-12-25 23-27].mp4 uri=content://media/external/downloads/1000000022
+shot 61-gd-downloads
+total 1920
+-rwxrwx--- 1 u0_a189 media_rw  200000 2026-12-25 23:26 data.bin
+-rwxrwx--- 1 u0_a189 media_rw  608875 2026-12-25 23:27 live [লাইভ 2026-12-25 23-27].mp4
+-rwxrwx--- 1 u0_a189 media_rw 1048576 2026-12-25 23:26 movie.bin
+-rwxrwx--- 1 u0_a189 media_rw   90000 2026-12-25 23:26 readme.txt
+---- SmartDM log ----
+--------- beginning of main
+12-25 23:26:05.945  3826  3826 I SmartDM : HUB loaded items=0 done=0
+12-25 23:26:06.023  3826  3908 I SmartDM : GATE open
+12-25 23:26:24.651  3826  3910 I SmartDM : YT ready
+12-25 23:26:25.951  3826  3910 I SmartDM : YT update DONE yt-dlp 2026.12.12
+12-25 23:26:35.613  3826  4960 W SmartDM : aria2: 12/25 23:26:35 [ERROR] Exception caught while loading DHT routing table from /data/user/0/com.mohammadia.smartdm/files/dht.dat
+12-25 23:26:35.614  3826  4960 W SmartDM : aria2: Exception: [/home/builder/.termux-build/aria2/src/src/DHTRoutingTableDeserializer.cc:83] errorCode=1 Failed to load DHT routing table from /data/user/0/com.mohammadia.smartdm/files/dht.dat
+12-25 23:26:39.975  3826  4960 I SmartDM : DONE id=1 kind=2 size=1048576 name=movie.bin uri=content://media/external/downloads/1000000019
+12-25 23:26:45.119  3826  5098 I SmartDM : DONE id=2 kind=3 size=90000 name=readme.txt uri=content://media/external/downloads/1000000020
+12-25 23:26:45.179  3826  5099 I SmartDM : DONE id=3 kind=3 size=200000 name=data.bin uri=content://media/external/downloads/1000000021
+12-25 23:26:56.345  3826  5151 I SmartDM : INFO ok url=http://10.0.2.2:8099/live.m3u8 title=live 2026-12-25 23:26 formats=1
+12-25 23:27:22.637  3826  5245 I SmartDM : DONE id=4 kind=4 size=608875 name=live [লাইভ 2026-12-25 23-27].mp4 uri=content://media/external/downloads/1000000022
+12-25 23:27:25.280  3826  5510 I SmartDM : THUMB id=4 320x240 status=3 name=live [লাইভ 2026-12-25 23-27].mp4
+12-25 23:27:25.350  3826  4961 I SmartDM : THUMB id=4 320x240 status=3 name=live [লাইভ 2026-12-25 23-27].mp4
+---- SmartDM log (music) ----
+result FAIL=0
