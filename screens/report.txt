@@ -1,0 +1,72 @@
+shot 01-downloads-empty-dark
+music search: 12-25 05:53:15.870  3750  4758 I SmartDM : MUSIC search ytmusic n=30 q=top hits 2026
+shot 21-music-home-dark
+shot 21b-music-results-dark
+youtube stream failed here (expected on GitHub servers): 12-25 05:53:46.729  3750  3750 W SmartDM : PLAYER failed: সাইটটা এই ইন্টারনেট সংযোগ থেকে আপাতত ভিডিও দিচ্ছে না। একটু পরে, বা Wi-Fi/মোবাইল ডেটা বদলে আবার চেষ্টা করুন
+shot 22a-nowplaying-youtube-dark
+shot 22b-youtube-sign-in-page
+shot 22c-youtube-in-browser
+MUSIC STREAM OK: 12-25 05:54:27.703  3750  6145 I SmartDM : MUSIC resolved video=false alt=true id= ext=mp4 host=archive.org
+shot 22-nowplaying-dark
+media session state after leaving the app: 3 (3 = playing)
+BACKGROUND PLAY OK
+shot 23-notification-player
+shot 23b-mini-player-dark
+PREFETCH OK: 12-25 05:55:04.282  3750  6373 I SmartDM : MUSIC prefetched next in 2681ms id=
+next song start: 12-25 05:55:06.508  3750  3750 I SmartDM : PLAYER playing id= video=false waited=1603ms
+shot 23c-nowplaying-blur-queue
+SWIPE NEXT OK
+shot 23d-mini-player-after-queue
+spotify: 12-25 05:55:18.605  3750  6494 I SmartDM : MUSIC spotify playlist tracks=50
+shot 24-spotify-import-dark
+shot 25-browser-home-logos-dark
+shot 25b-browser-home-more-dark
+shot 26-browser-bar-bottom-dark
+shot 27-history-played-dark
+shot 40-music-home
+shot 41-music-search
+shot 46-music-merged-sources
+shot 42-music-suggest
+shot 43-music-library
+shot 44-music-playlist
+shot 45-music-accounts
+shot 28-music-light
+shot 29-nowplaying-light
+shot 30a-site-splash-dark
+shot 30-site-app-mode-dark
+shot 31-bars-hidden-dark
+shot 31b-bars-back-dark
+shot 32-full-screen-dark
+video play: 12-25 05:57:29.595  3750  3750 I SmartDM : PLAYER playing id= video=true waited=3990ms
+shot 33-player-video-dark
+PLAYER PIP OK
+shot 34-pip-player-home
+BROWSER PIP OK
+shot 35-pip-browser
+---- SmartDM log (music) ----
+12-25 05:53:15.870  3750  4758 I SmartDM : MUSIC search ytmusic n=30 q=top hits 2026
+12-25 05:53:37.221  3750  5133 W SmartDM : PLAYER resolve failed alt=false: WARNING: [youtube] jNQXAC9IVRw: Unable to download webpage: HTTP Error 429: Too Many Requests (caused by <HTTPError 429: Too Many Requests>)
+12-25 05:53:46.728  3750  5355 W SmartDM : PLAYER resolve failed alt=true: WARNING: [youtube] jNQXAC9IVRw: Unable to download webpage: HTTP Error 429: Too Many Requests (caused by <HTTPError 429: Too Many Requests>)
+12-25 05:53:46.729  3750  3750 W SmartDM : PLAYER failed: সাইটটা এই ইন্টারনেট সংযোগ থেকে আপাতত ভিডিও দিচ্ছে না। একটু পরে, বা Wi-Fi/মোবাইল ডেটা বদলে আবার চেষ্টা করুন
+12-25 05:54:24.088  3750  6104 I SmartDM : MUSIC resolved video=false alt=false id= ext=ogv host=archive.org
+12-25 05:54:24.871  3750  3750 W SmartDM : PLAYER error what=1 extra=-2147483648 alt=false
+12-25 05:54:27.703  3750  6145 I SmartDM : MUSIC resolved video=false alt=true id= ext=mp4 host=archive.org
+12-25 05:54:28.728  3750  3750 I SmartDM : PLAYER playing id= video=false waited=3854ms
+12-25 05:54:57.972  3750  6295 I SmartDM : MUSIC resolved video=false alt=false id= ext=mp3 host=www.soundhelix.com
+12-25 05:54:59.100  3750  3750 I SmartDM : PLAYER playing id= video=false waited=5555ms
+12-25 05:55:04.282  3750  6373 I SmartDM : MUSIC resolved video=false alt=false id= ext=mp3 host=www.soundhelix.com
+12-25 05:55:04.282  3750  6373 I SmartDM : MUSIC prefetched next in 2681ms id=
+12-25 05:55:06.508  3750  3750 I SmartDM : PLAYER playing id= video=false waited=1603ms
+12-25 05:55:12.800  3750  3750 I SmartDM : PLAYER playing id= video=false waited=1707ms
+12-25 05:55:18.605  3750  6494 I SmartDM : MUSIC spotify playlist tracks=50
+12-25 05:55:56.206  3750  6614 I SmartDM : MUSIC search ytmusic n=20 q=tum hi ho
+12-25 05:56:06.246  3750  6652 I SmartDM : MUSIC search ytmusic n=20 q=housewife
+12-25 05:57:24.478  3750  6921 I SmartDM : MUSIC resolved video=true alt=false id= ext=ogv host=archive.org
+12-25 05:57:25.604  3750  3750 W SmartDM : PLAYER error what=1 extra=-2147483648 alt=false
+12-25 05:57:28.642  3750  6960 I SmartDM : MUSIC resolved video=true alt=true id= ext=mp4 host=archive.org
+12-25 05:57:29.595  3750  3750 I SmartDM : PLAYER playing id= video=true waited=3990ms
+12-25 05:57:39.151  3750  3750 I SmartDM : PIP player true
+12-25 05:57:55.606  3750  3750 I SmartDM : PIP player false
+12-25 05:57:55.945  3750  3750 I SmartDM : PIP true
+12-25 05:58:02.743  3750  3750 I SmartDM : PIP false
+result FAIL=0
