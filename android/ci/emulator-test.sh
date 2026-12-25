@@ -186,6 +186,102 @@ if [ "$SUITE" = "orb" ]; then
   exit $FAIL
 fi
 
+# থাম্বনেইল, ডাউনলোডের অবস্থা আর সেভ ফোল্ডার
+if [ "$SUITE" = "files" ]; then
+  # ইমুলেটরের নিজের "Pixel Launcher isn't responding" জানালা যেন কিছু না আটকায়
+  adb shell settings put global hide_error_dialogs 1
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
+  adb shell am force-stop com.google.android.apps.nexuslauncher; sleep 15
+  # পর্দায় লেখা খুঁজে চাপা (uiautomator)
+  tap_text() {
+    for i in $(seq 1 "${2:-15}"); do
+      adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1
+      adb pull /sdcard/ui.xml /tmp/ui.xml > /dev/null 2>&1
+      XY=$(python3 -I - "$1" /tmp/ui.xml <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+pat = re.compile(sys.argv[1], re.I)
+try: root = ET.parse(sys.argv[2]).getroot()
+except Exception: sys.exit(0)
+for n in root.iter('node'):
+    t = (n.get('text') or '') + ' ' + (n.get('content-desc') or '')
+    if pat.search(t.strip()):
+        a, b, c, d = map(int, re.findall(r'\d+', n.get('bounds')))
+        print((a + c) // 2, (b + d) // 2); break
+PY
+)
+      if [ -n "$XY" ]; then adb shell input tap $XY; log "tapped '$1'"; return 0; fi
+      sleep 1
+    done
+    log "NOT FOUND on screen: $1"; return 1
+  }
+  done_count() { adb logcat -d -s SmartDM:* | grep -c "DONE id="; }
+  wait_done() { for i in $(seq 1 "$2"); do [ "$(done_count)" -ge "$1" ] && return 0; sleep 1; done; log "ONLY $(done_count) DONE, wanted $1"; FAIL=1; return 1; }
+  start_main --es test_theme dark --es test_lang bn --ei tab 0
+  sleep 8
+  wait_log "YT update" 120   # ভিডিও ইঞ্জিন আপডেট হওয়ার মাঝখানে লিংক দিলে ব্যর্থ হয়
+  # চলার সময়: ভিডিও ফাইল (ধীরে) আর একটা ভিডিও সাইট
+  share "https://archive.org/download/Popeye_forPresident/Popeye_forPresident_512kb.mp4" --ez test_autostart true --ei test_limit_kb 700
+  sleep 3; adb shell input keyevent 4
+  share "https://archive.org/details/Popeye_forPresident" --ez test_autostart true --es test_quality 360 --ei test_limit_kb 200
+  wait_log "INFO (ok|failed) url=https://archive.org/details/Popeye_forPresident" 120; sleep 3; adb shell input keyevent 4
+  start_main --ei tab 0
+  shot 50-list-downloading 14
+  adb shell cmd statusbar expand-notifications
+  shot 51-notification-downloading 3
+  adb shell cmd statusbar collapse
+  start_main --ez test_open_detail true
+  shot 52-detail-downloading 4
+  adb shell input keyevent 4
+  wait_done 1 240
+  shot 53-banner-done 1
+  wait_done 2 400
+  # ছবি, PDF, গান
+  share "https://www.gstatic.com/webp/gallery/1.jpg" --ez test_autostart true; sleep 3; adb shell input keyevent 4
+  share "https://raw.githubusercontent.com/mozilla/pdf.js/master/web/compressed.tracemonkey-pldi-09.pdf" --ez test_autostart true; sleep 3; adb shell input keyevent 4
+  share "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" --ez test_autostart true; sleep 3; adb shell input keyevent 4
+  wait_done 5 300
+  start_main --ei tab 0
+  shot 54-list-done-thumbnails 5
+  adb shell cmd statusbar expand-notifications
+  shot 55-notifications-done 3
+  adb shell cmd statusbar collapse
+  start_main --ez test_open_detail true
+  shot 56-detail-done 3
+  adb shell input keyevent 4
+  log "$(adb logcat -d -s SmartDM:* | grep THUMB | cut -c1-200)"
+  [ "$(adb logcat -d -s SmartDM:* | grep THUMB | awk '{for(i=1;i<=NF;i++) if($i~/^id=/) print $i}' | sort -u | wc -l)" -ge 4 ] && log "THUMBNAILS OK" || { log "THUMBNAILS MISSING"; FAIL=1; }
+  # অন্য ফোল্ডার বাছা: সেটিংসে, তারপর সেখানে ডাউনলোড
+  adb shell mkdir -p /sdcard/Download/MyVideos
+  start_main --es test_pick_savedir "Download/MyVideos" --ei tab 3
+  shot 57-folder-picker 5
+  tap_text "use this folder" 20; tap_text "^allow$" 15
+  sleep 2
+  shot 58-settings-folder 2
+  share "https://proof.ovh.net/files/1Mb.dat"
+  shot 59-new-download-folder-row 8
+  tap_text "বদলান" 10 && shot 60-folder-choice 2
+  adb shell input keyevent 4; adb shell input keyevent 4
+  N=$(done_count)
+  share "https://proof.ovh.net/files/1Mb.dat" --ez test_autostart true
+  wait_done $((N + 1)) 180
+  F=$(adb shell ls /sdcard/Download/MyVideos/ | tr -d '\r' | tr '\n' ' ')
+  if echo "$F" | grep -qi "1mb"; then log "CUSTOM FOLDER OK ($F)"; else log "CUSTOM FOLDER EMPTY ($F)"; FAIL=1; fi
+  shot 61-detail-custom-folder 2
+  # ফোল্ডার মুছে গেলেও ফাইল হারায় না: ডিফল্টে যায়
+  adb shell rm -rf /sdcard/Download/MyVideos
+  N=$(done_count)
+  share "https://www.gstatic.com/webp/gallery/2.jpg" --ez test_autostart true
+  wait_done $((N + 1)) 120
+  if adb shell ls /sdcard/Download/SmartDM/ | grep -q "2.jpg"; then log "FALLBACK OK"; else log "FALLBACK FILE MISSING: $(adb logcat -d -s SmartDM:* | grep -E 'SAVEDIR|DONE' | tail -3 | cut -c1-200)"; FAIL=1; fi
+  start_main --es test_theme light --ei tab 0
+  shot 62-list-light 5
+  CR=$(adb logcat -d | grep -c "FATAL EXCEPTION"); log "crashes: $CR"; [ "$CR" = "0" ] || FAIL=1
+  adb logcat -d -s SmartDM:* | cut -c1-300 >> "$REPORT"
+  adb logcat -d > "$OUT/logcat.txt"
+  log "result FAIL=$FAIL"
+  exit $FAIL
+fi
+
 if [ "$SUITE" = "music" ]; then
   start_main --es test_theme dark --es test_lang bn --ei tab 0
   shot 01-downloads-empty-dark 20

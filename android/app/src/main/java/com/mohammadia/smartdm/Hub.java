@@ -92,6 +92,7 @@ public final class Hub {
 
     public static Item add(Item it) {
         it.created = System.currentTimeMillis();
+        if (it.saveDir == null) it.saveDir = Prefs.saveDir();
         if (it.conns <= 0) it.conns = Prefs.conns();
         if (it.limit == 0) it.limit = Prefs.limit();
         it.openWhenDone = Prefs.openWhenDone();
@@ -152,6 +153,7 @@ public final class Hub {
             try { Thread.sleep(800); } catch (InterruptedException ignored) { }
             Store.deleteTemp(it);
             if (deleteFile) Store.deleteFinal(app, it);
+            Thumbs.drop(it.id);
         }).start();
     }
 
@@ -164,6 +166,7 @@ public final class Hub {
         new Thread(() -> {
             try { Thread.sleep(600); } catch (InterruptedException ignored) { }
             Store.deleteTemp(it);
+            Thumbs.drop(it.id);
             synchronized (it) { it.segs.clear(); }
             it.done = 0; it.total = it.kind == Item.KIND_VIDEO ? -1 : it.total;
             it.tempPath = null; it.finalUri = null; it.error = null; it.status = Item.QUEUED;

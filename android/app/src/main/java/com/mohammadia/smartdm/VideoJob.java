@@ -145,12 +145,16 @@ public class VideoJob implements Hub.Job {
             it.done = it.total;
             synchronized (it) { seg.end = Math.max(0, it.total - 1); seg.pos = it.total; seg.owned = false; seg.state = T.s("st_done"); }
             it.mime = Store.mimeOf(it.name, null);
-            it.finalUri = Store.publish(ctx, out, it.name, it.mime);
+            it.finalUri = Store.publish(ctx, out, it);
             File[] subsFiles = dir.listFiles();   // সাবটাইটেল ফাইলও একই ফোল্ডারে
             if (subsFiles != null) for (File f : subsFiles) {
                 String n = f.getName().toLowerCase(Locale.ROOT);
                 if (f.isFile() && (n.endsWith(".srt") || n.endsWith(".vtt"))) {
-                    try { Store.publish(ctx, f, Store.clean(f.getName()), n.endsWith(".srt") ? "application/x-subrip" : "text/vtt"); } catch (Exception ignored) { }
+                    try {
+                        String type = n.endsWith(".srt") ? "application/x-subrip" : "text/vtt";
+                        if (it.saveDir != null && !it.saveDir.isEmpty()) SaveDir.write(ctx, it.saveDir, f, Store.clean(f.getName()), type);
+                        else Store.publish(ctx, f, Store.clean(f.getName()), type);
+                    } catch (Exception ignored) { }
                 }
             }
             Store.rm(dir);

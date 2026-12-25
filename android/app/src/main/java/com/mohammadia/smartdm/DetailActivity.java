@@ -24,7 +24,8 @@ public class DetailActivity extends Activity {
     final Handler h = new Handler(Looper.getMainLooper());
     boolean running;
 
-    TextView badge, name, url, speedNum, speedUnit, status, conns, pct, sizeLine, resumeTxt, tabConn;
+    ThumbView thumb;
+    TextView savedAt, name, url, speedNum, speedUnit, status, conns, pct, sizeLine, resumeTxt, tabConn;
     Views.Graph graph;
     OrbView orb;
     Views.SegBar segBar;
@@ -81,10 +82,12 @@ public class DetailActivity extends Activity {
         // ফাইলের মাথা
         LinearLayout head = Ui.row(this);
         head.setGravity(Gravity.TOP);
-        badge = Ui.badge(this, it.ext(), 74);
-        head.addView(badge);
+        thumb = new ThumbView(this, 96, 72);
+        head.addView(thumb);
         LinearLayout hc = Ui.col(this);
-        name = Ui.one(this, it.name, 19, Pal.text, true);
+        name = Ui.text(this, it.name, 16.5f, Pal.text, true);
+        name.setMaxLines(3);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         hc.addView(name);
         LinearLayout ur = Ui.row(this);
         ur.setGravity(Gravity.TOP);
@@ -123,6 +126,9 @@ public class DetailActivity extends Activity {
         sizeLine = Ui.one(this, "", 13.5f, Pal.sub, false);
         card.addView(sizeLine, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 10, 0, 14));
 
+        savedAt = Ui.text(this, "", 12.5f, Pal.sub, false);
+        card.addView(savedAt, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 12));
+
         btnRow = Ui.row(this);
         pauseBtn = Ui.button(this, Icon.PAUSE_CIRCLE, T.s("pause"), 0, v -> {
             Item x = Hub.get(id);
@@ -136,9 +142,12 @@ public class DetailActivity extends Activity {
         btnRow.addView(Ui.button(this, Icon.GAUGE, T.s("speed_limit"), 2, v -> showPane(1)), Ui.margins(Ui.lpw(1.25f), 8, 0, 0, 0));
         card.addView(btnRow);
 
-        doneRow = Ui.row(this);
-        doneRow.addView(Ui.button(this, Icon.OPEN, T.s("open_file"), 0, v -> { Item x = Hub.get(id); if (x != null) ItemRow.open(this, x); }), Ui.lpw(1));
-        doneRow.addView(Ui.button(this, Icon.FOLDER, T.s("open_folder"), 2, v -> openFolder()), Ui.margins(Ui.lpw(1), 8, 0, 0, 0));
+        doneRow = Ui.col(this);
+        LinearLayout doneMore = Ui.row(this);
+        doneRow.addView(Ui.button(this, Icon.OPEN, T.s("open_file"), 0, v -> { Item x = Hub.get(id); if (x != null) ItemRow.open(this, x); }), Ui.lp(Ui.MATCH, Ui.WRAP));
+        doneMore.addView(Ui.button(this, Icon.FWD, T.s("x_share"), 2, v -> { Item x = Hub.get(id); if (x != null) ItemRow.share(this, x); }), Ui.lpw(1));
+        doneMore.addView(Ui.button(this, Icon.FOLDER, T.s("open_folder"), 2, v -> openFolder()), Ui.margins(Ui.lpw(1.2f), 8, 0, 0, 0));
+        doneRow.addView(doneMore, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 8, 0, 0));
         card.addView(doneRow);
 
         resumeBox = Ui.row(this);
@@ -204,7 +213,9 @@ public class DetailActivity extends Activity {
     }
 
     void openFolder() {
-        try { startActivity(Store.folderIntent()); } catch (Exception e) { Ui.toast(this, T.s("folder_path")); }
+        Item x = Hub.get(id);
+        try { startActivity(Store.folderIntent(x)); }
+        catch (Exception e) { Ui.toast(this, x == null ? T.s("folder_path") : T.f("sv_at", SaveDir.label(x.saveDir))); }
     }
 
     void showPane(int k) {
@@ -344,8 +355,8 @@ public class DetailActivity extends Activity {
         Item it = Hub.get(id);
         if (it == null) { finish(); return; }
         name.setText(it.name.isEmpty() ? T.s("st_preparing") : it.name);
-        String ext = it.ext();
-        badge.setText(ext.length() > 4 ? ext.substring(0, 4) : ext);
+        thumb.bind(it);
+        savedAt.setText(Vault.has(it) ? "" : T.f(it.status == Item.DONE ? "sv_at" : "sv_to", SaveDir.label(it.saveDir)));
         String[] p = Fmt.speedParts(it.isActive() ? it.speed : 0);
         speedNum.setText(p[0]);
         speedUnit.setText(p[1]);
@@ -354,7 +365,7 @@ public class DetailActivity extends Activity {
         int col;
         String st;
         switch (it.status) {
-            case Item.DONE: col = Pal.green; st = T.s("st_done"); break;
+            case Item.DONE: col = Pal.green; st = T.s("x_done"); break;
             case Item.ERROR: col = Pal.red; st = T.s("st_error"); break;
             case Item.PAUSED: col = Pal.amber; st = T.s("st_paused"); break;
             case Item.QUEUED: col = Pal.amber; st = T.s("st_queued"); break;

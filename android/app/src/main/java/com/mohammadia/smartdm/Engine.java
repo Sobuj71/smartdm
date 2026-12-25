@@ -235,7 +235,7 @@ public class Engine implements Hub.Job {
                     if (raf.length() > it.total) raf.setLength(it.total);
                 }
             }
-            it.finalUri = Store.publish(ctx, file, it.name, it.mime);
+            it.finalUri = Store.publish(ctx, file, it);
             it.done = it.total > 0 ? it.total : it.done;
             it.status = Item.DONE;
             it.finished = System.currentTimeMillis();

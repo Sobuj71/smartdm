@@ -45,6 +45,9 @@ public final class Prefs {
     }
     public static String pingDay() { return sp.getString("ping_day", ""); }
     public static void pingDay(String v) { sp.edit().putString("ping_day", v).apply(); }
+    /** ডাউনলোডের ডিফল্ট ফোল্ডার ("" = Download/SmartDM) */
+    public static String saveDir() { return sp.getString("save_dir", ""); }
+    public static void saveDir(String v) { sp.edit().putString("save_dir", v).apply(); }
     public static boolean askedNotif() { return sp.getBoolean("asked_notif", false); }
     public static void askedNotif(boolean v) { sp.edit().putBoolean("asked_notif", v).apply(); }
 }

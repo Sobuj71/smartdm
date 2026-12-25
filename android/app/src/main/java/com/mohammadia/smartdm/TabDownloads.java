@@ -31,6 +31,8 @@ public class TabDownloads {
     final ListFilter types;   // ফাইলের ধরন আর নাম দিয়ে খোঁজা (ListFilter.java)
     String clipLink;
     View restoreBtn;
+    final LinearLayout notifCard;
+    private String shownShape = "";
 
     public TabDownloads(Activity a) {
         this.a = a;
@@ -85,6 +87,13 @@ public class TabDownloads {
         clipCard.addView(cb);
         clipCard.setVisibility(View.GONE);
         root.addView(clipCard, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 12));
+
+        // নোটিফিকেশন বন্ধ থাকলে জানানো
+        notifCard = Ui.card(a);
+        notifCard.addView(Ui.text(a, T.s("x_notif_off"), 13, Pal.amber, false), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 10));
+        notifCard.addView(Ui.button(a, 0, T.s("x_notif_on"), 2, v -> openNotifSettings()), Ui.lp(Ui.MATCH, Ui.WRAP));
+        notifCard.setVisibility(View.GONE);
+        root.addView(notifCard, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 12));
 
         // মোট স্পিড
         LinearLayout sum = Ui.card(a);
@@ -156,13 +165,45 @@ public class TabDownloads {
             if (!types.match(it)) continue;
             out.add(it);
         }
+        // আগে যা নামছে, তারপর অপেক্ষার, তারপর শেষ হওয়া (নতুন শেষ হওয়াটা ওপরে)
+        java.util.Collections.sort(out, (x, y) -> {
+            int g = group(x) - group(y);
+            if (g != 0) return g;
+            return group(x) == 2 ? Long.compare(y.finished, x.finished) : 0;
+        });
         return out;
+    }
+
+    static int group(Item it) { return it.isActive() ? 0 : it.status == Item.DONE ? 2 : 1; }
+
+    static String shape(List<Item> l) {
+        StringBuilder b = new StringBuilder();
+        for (Item it : l) b.append(it.id).append(':').append(group(it)).append(',');
+        return b.toString();
+    }
+
+    void openNotifSettings() {
+        Intent i = android.os.Build.VERSION.SDK_INT >= 26
+                ? new Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, a.getPackageName())
+                : new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, android.net.Uri.parse("package:" + a.getPackageName()));
+        try { a.startActivity(i); } catch (Exception ignored) { }
     }
 
     void rebuild() {
         list.removeAllViews();
         rows.clear();
-        for (Item it : visible()) {
+        List<Item> vis = visible();
+        shownShape = shape(vis);
+        int[] n = new int[3];
+        for (Item it : vis) n[group(it)]++;
+        int last = -1;
+        for (Item it : vis) {
+            int g = group(it);
+            if (g != last) {
+                last = g;
+                String head = T.f(g == 0 ? "x_sec_active" : g == 1 ? "x_sec_wait" : "x_sec_done", n[g]);
+                list.addView(Ui.one(a, head, 13, g == 0 ? Pal.accent : g == 2 ? Pal.green : Pal.sub, true), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 4, 2, 0, 8));
+            }
             ItemRow r = new ItemRow(a, it);
             rows.put(it.id, r);
             list.addView(r.view, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 10));
@@ -181,14 +222,12 @@ public class TabDownloads {
 
     public void refresh() {
         List<Item> vis = visible();
-        boolean same = vis.size() == rows.size();
-        if (same) {
-            int i = 0;
-            Long[] keys = rows.keySet().toArray(new Long[0]);
-            for (Item it : vis) { if (keys[i++] != it.id) { same = false; break; } }
-        }
-        if (!same) rebuild();
+        if (!shape(vis).equals(shownShape)) rebuild();
         else for (Item it : vis) { ItemRow r = rows.get(it.id); if (r != null) r.update(it); }
+        if (android.os.Build.VERSION.SDK_INT >= 24) {
+            android.app.NotificationManager nm = a.getSystemService(android.app.NotificationManager.class);
+            notifCard.setVisibility(nm.areNotificationsEnabled() ? View.GONE : View.VISIBLE);
+        }
 
         long sp = Hub.totalSpeed;
         String[] p = Fmt.speedParts(sp);

@@ -18,11 +18,13 @@ public class ItemRow {
     final Activity a;
     final long id;
     final LinearLayout view;
-    final TextView badge, name, info;
+    final ThumbView thumb;
+    final TextView name, info;
     final Views.Mini bar;
     final FrameLayout action;
     final ImageView actionIcon;
     int lastIconType = -1;
+    private int lastLook = -1;
 
     public ItemRow(Activity a, Item it) {
         this.a = a;
@@ -31,10 +33,12 @@ public class ItemRow {
         view.setBackground(Ui.round(Pal.card, 16, Pal.stroke, 1));
         view.setPadding(Ui.dp(12), Ui.dp(12), Ui.dp(8), Ui.dp(12));
         Ui.press(view, 16);
-        badge = Ui.badge(a, it.ext(), 46);
-        view.addView(badge);
+        thumb = new ThumbView(a, 84, 62);
+        view.addView(thumb);
         LinearLayout mid = Ui.col(a);
-        name = Ui.one(a, it.name, 15, Pal.text, true);
+        name = Ui.text(a, it.name.isEmpty() ? it.url : it.name, 14.5f, Pal.text, true);
+        name.setMaxLines(2);
+        name.setEllipsize(android.text.TextUtils.TruncateAt.END);
         info = Ui.one(a, "", 12.5f, Pal.sub, false);
         bar = new Views.Mini(a);
         mid.addView(name);
@@ -69,6 +73,14 @@ public class ItemRow {
         } catch (Exception e) { Ui.toast(a, T.s("cant_open")); }
     }
 
+    static void share(Activity a, Item it) {
+        if (Vault.has(it)) { Ui.toast(a, T.s("vault_only_inside")); return; }
+        try {
+            Intent i = Store.shareIntent(it);
+            if (i != null) a.startActivity(i);
+        } catch (Exception e) { Ui.toast(a, T.s("cant_open")); }
+    }
+
     void menu(View anchor) {
         Item it = Hub.get(id);
         if (it == null) return;
@@ -76,6 +88,7 @@ public class ItemRow {
         if (it.status == Item.DONE && PlayerActivity.playable(it)) pm.getMenu().add(0, 6, 0, T.s("play"));
         boolean inVault = Vault.has(it);
         if (it.status == Item.DONE && !inVault) pm.getMenu().add(0, 1, 0, PlayerActivity.playable(it) ? T.s("open_other") : T.s("open_file"));
+        if (it.status == Item.DONE && !inVault && Store.shareIntent(it) != null) pm.getMenu().add(0, 9, 0, T.s("x_share"));
         if (it.status == Item.DONE) pm.getMenu().add(0, 8, 0, T.s(inVault ? "vault_out" : "vault_in"));
         boolean hasUrl = it.url != null && !it.url.isEmpty();   // তালিকায় ফেরানো পুরনো ফাইলের লিংক জানা নেই
         if (hasUrl && !PcLink.addr().isEmpty()) pm.getMenu().add(0, 7, 0, T.s("pc_send"));
@@ -86,6 +99,7 @@ public class ItemRow {
         pm.setOnMenuItemClickListener(m -> {
             switch (m.getItemId()) {
                 case 1: open(a, it); break;
+                case 9: share(a, it); break;
                 case 2: copy(a, it.url); break;
                 case 3: Hub.restart(id); break;
                 case 4: Hub.remove(id, false); break;
@@ -109,7 +123,7 @@ public class ItemRow {
 
     public static String statusLine(Item it) {
         switch (it.status) {
-            case Item.DONE: return Fmt.size(it.total) + " • " + T.s("st_done");
+            case Item.DONE: return T.s("x_done") + " • " + Fmt.size(it.total);
             case Item.ERROR: return T.s("st_error") + ": " + (it.error == null ? "" : it.error);
             case Item.PAUSED: return (it.total > 0 ? Fmt.pct0(it.frac()) + " • " + Fmt.size(it.done) + " / " + Fmt.size(it.total) : Fmt.size(it.done)) + " • " + T.s("st_paused");
             case Item.QUEUED:
@@ -118,7 +132,7 @@ public class ItemRow {
             case Item.CONNECTING: return it.stateText == null || it.stateText.isEmpty() ? T.s("st_connecting") : it.stateText;
             case Item.SAVING: return T.s("st_saving");
             default:
-                String s = it.total > 0 ? Fmt.pct0(it.frac()) + " • " : Fmt.size(it.done) + " • ";
+                String s = T.s("x_running") + " • " + (it.total > 0 ? Fmt.pct0(it.frac()) + " • " : Fmt.size(it.done) + " • ");
                 s += Fmt.speed(it.speed);
                 if (it.eta() >= 0) s += " • " + Fmt.time(it.eta()) + " " + T.s("left");
                 return s;
@@ -126,11 +140,18 @@ public class ItemRow {
     }
 
     public void update(Item it) {
-        if (!name.getText().toString().equals(it.name)) name.setText(it.name.isEmpty() ? it.url : it.name);
-        String ext = it.ext();
-        if (!badge.getText().toString().equals(ext.length() > 4 ? ext.substring(0, 4) : ext)) badge.setText(ext.length() > 4 ? ext.substring(0, 4) : ext);
+        String title = it.name.isEmpty() ? it.url : it.name;
+        if (!name.getText().toString().equals(title)) name.setText(title);
+        thumb.bind(it);
+        // যেটা এখন নামছে তার সারি আলাদা রঙে, যাতে এক নজরে ধরা যায়
+        int look = it.isActive() ? 1 : 0;
+        if (look != lastLook) {
+            lastLook = look;
+            view.setBackground(look == 1 ? Ui.round(Pal.dark ? 0xFF10283A : 0xFFE6F7FB, 16, Pal.accent, 1.6f) : Ui.round(Pal.card, 16, Pal.stroke, 1));
+            Ui.press(view, 16);
+        }
         info.setText(statusLine(it));
-        info.setTextColor(it.status == Item.ERROR ? Pal.red : it.status == Item.DONE ? Pal.green : Pal.sub);
+        info.setTextColor(it.status == Item.ERROR ? Pal.red : it.status == Item.DONE ? Pal.green : it.isActive() ? Pal.accent : Pal.sub);
         bar.setVisibility(it.status == Item.DONE ? View.GONE : View.VISIBLE);
         bar.set(it.frac(), it.status == Item.PAUSED ? Pal.amber : it.status == Item.ERROR ? Pal.red : 0);
         int type = it.status == Item.DONE ? Icon.OPEN : (it.isActive() || it.status == Item.QUEUED) ? Icon.PAUSE : Icon.PLAY;

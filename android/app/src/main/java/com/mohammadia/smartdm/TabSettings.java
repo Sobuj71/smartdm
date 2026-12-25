@@ -62,6 +62,12 @@ public class TabSettings {
         dl.addView(sw(T.s("s_wifi"), T.s("s_wifi_hint"), Prefs.wifiOnly(), v -> { Prefs.wifiOnly(v); Hub.kick(); }));
         dl.addView(sw(T.s("s_bg"), T.s("s_bg_hint"), Prefs.background(), Prefs::background));
         dl.addView(sw(T.s("s_clip"), T.s("s_clip_hint"), Prefs.clipboard(), Prefs::clipboard));
+        dl.addView(Ui.gap(a, 14));
+        dl.addView(label(T.s("sv_setting"), T.s("sv_setting_hint")));
+        dl.addView(Ui.text(a, SaveDir.label(Prefs.saveDir()), 13.5f, Pal.accent, true), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 8, 0, 8));
+        dl.addView(Ui.button(a, Icon.FOLDER, T.s("sv_pick"), 2, v -> SaveDir.pick(a)), Ui.lp(Ui.MATCH, Ui.WRAP));
+        if (!Prefs.saveDir().isEmpty()) dl.addView(Ui.button(a, 0, T.s("sv_reset"), 2, v -> { Prefs.saveDir(""); build(); }), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 8, 0, 0));
+        dl.addView(Ui.text(a, T.s("sv_note"), 12, Pal.sub, false), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 2, 8, 0, 0));
         SettingsX.build(this);   // ডেটা ও সময়, পিসি (SettingsX.java)
 
         // শেষ হলে
@@ -106,7 +112,7 @@ public class TabSettings {
         String ver = "1.0";
         try { ver = a.getPackageManager().getPackageInfo(a.getPackageName(), 0).versionName; } catch (Exception ignored) { }
         ab.addView(Ui.text(a, "SmartDM " + ver + " • Mohammadia Digital", 13.5f, Pal.text, false));
-        ab.addView(Ui.text(a, T.s("s_folder"), 12.5f, Pal.sub, false), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 4, 0, 10));
+        ab.addView(Ui.gap(a, 10));
         ab.addView(Ui.button(a, Icon.GLOBE, T.s("check_update"), 2, v -> UpdateCheck.check(a, true)), Ui.lp(Ui.MATCH, Ui.WRAP));
         ab.addView(Ui.text(a, T.s("rs_hint"), 12.5f, Pal.sub, false), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 14, 0, 8));
         ab.addView(Ui.button(a, Icon.FOLDER, T.s("rs_btn"), 2, v -> Restore.pick(a)), Ui.lp(Ui.MATCH, Ui.WRAP));
