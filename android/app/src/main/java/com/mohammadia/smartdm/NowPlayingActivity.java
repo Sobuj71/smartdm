@@ -42,7 +42,7 @@ public class NowPlayingActivity extends Activity {
     TextView repeatOne;
     SeekBar seek;
     LinearLayout queueBox;
-    String shownKey = "", artKey = "";
+    String shownKey = "", artKey = null;   // null: প্রথমবার ছবি না থাকলেও চিহ্ন বসে
     int shownQueue = -1, shownIndex = -2;
     boolean dragging;
     int baseColor;
