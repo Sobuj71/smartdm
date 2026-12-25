@@ -6,7 +6,7 @@ import java.util.Locale;
 /** একটা ডাউনলোড। ডাটাবেসে যা থাকে আর চলার সময় যা হিসাব হয়, দুটোই এখানে। */
 public class Item {
     public static final int QUEUED = 0, RUNNING = 1, PAUSED = 2, DONE = 3, ERROR = 4, CONNECTING = 6, SAVING = 7;
-    public static final int KIND_FILE = 0, KIND_VIDEO = 1;
+    public static final int KIND_FILE = 0, KIND_VIDEO = 1, KIND_TORRENT = 2, KIND_ZIP = 3, KIND_LIVE = 4;
 
     public long id;
     public String url = "", name = "", mime = "", referer, cookies, ua, tempPath, finalUri, error, format, site;
@@ -50,7 +50,7 @@ public class Item {
         String n = name == null ? "" : name;
         int i = n.lastIndexOf('.');
         if (i > 0 && i < n.length() - 1 && n.length() - i <= 6) return n.substring(i + 1).toUpperCase(Locale.ROOT);
-        if (kind == KIND_VIDEO) return "MP4";
+        if (kind == KIND_VIDEO || kind == KIND_LIVE) return "MP4";
         return "FILE";
     }
 

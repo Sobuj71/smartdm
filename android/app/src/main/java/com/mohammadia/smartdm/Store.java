@@ -175,6 +175,14 @@ public final class Store {
 
     /** ফাইলটা ফোন থেকে মুছে দেয় (শুধু SmartDM-এর নিজের রাখা ফাইল) */
     public static void deleteFinal(Context c, Item it) {
+        // কয়েক ফাইলের টরেন্ট: সবগুলো মোছা
+        if (it.kind == Item.KIND_TORRENT && it.format != null && it.format.startsWith("uris:")) {
+            for (String one : it.format.substring(5).split("\n")) if (!one.isEmpty() && !one.equals(it.finalUri)) {
+                Item x = new Item();
+                x.finalUri = one;
+                deleteFinal(c, x);
+            }
+        }
         if (it.finalUri == null) return;
         try {
             Uri u = Uri.parse(it.finalUri);

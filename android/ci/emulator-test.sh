@@ -164,6 +164,29 @@ finish() {
 }
 
 # ডাউনলোডের অ্যানিমেশন: ভিডিও রেকর্ড (গেলা → ধূমকেতু → বিরতি → টিক)
+# টরেন্ট, ZIP-এর ভেতরের ফাইল আর লাইভ রেকর্ড: রানারের নিজের ছোট সার্ভার থেকে (ইমুলেটরে ঠিকানা 10.0.2.2)
+if [ "$SUITE" = "gd" ]; then
+  python3 android/ci/gd-server.py 8099 > /tmp/gd-server.log 2>&1 &
+  SRV=$!
+  for i in $(seq 1 60); do curl -s http://127.0.0.1:8099/ready >/dev/null && break; sleep 1; done
+  start_main --es test_theme dark; sleep 25
+  share "http://10.0.2.2:8099/t.torrent" --ez test_autostart true
+  if wait_log "DONE id=[0-9]+ kind=2 size=1048576 " 180; then log "TORRENT OK"; else log "TORRENT FAILED"; FAIL=1; fi
+  share "http://10.0.2.2:8099/a.zip" --ez test_autostart true --ez test_zip true
+  for i in $(seq 1 90); do [ "$(adb logcat -d -s SmartDM:* | grep -cE 'DONE id=[0-9]+ kind=3')" -ge 2 ] && break; sleep 1; done
+  if [ "$(adb logcat -d -s SmartDM:* | grep -cE 'DONE id=[0-9]+ kind=3')" -ge 2 ]; then log "ZIP OK"; else log "ZIP FAILED"; FAIL=1; fi
+  share "http://10.0.2.2:8099/live.m3u8" --ez test_autostart true --ei test_stop_ms 20000
+  shot 60-live-recording 14
+  if wait_log "DONE id=[0-9]+ kind=4 " 180; then log "LIVE OK: $(adb logcat -d -s SmartDM:* | grep -E 'DONE id=[0-9]+ kind=4' | tail -1 | cut -c1-200)"; else log "LIVE FAILED"; FAIL=1; fi
+  start_main --ei tab 0
+  shot 61-gd-downloads 5
+  adb shell ls -l /sdcard/Download/SmartDM/ | tee -a "$REPORT"
+  log "---- SmartDM log ----"
+  adb logcat -d -s SmartDM:* | cut -c1-400 | tee -a "$REPORT"
+  kill $SRV 2>/dev/null
+  finish
+fi
+
 if [ "$SUITE" = "orb" ]; then
   adb shell settings put global hide_error_dialogs 1   # ইমুলেটরের নিজের "isn't responding" জানালা যেন ছবি না ঢাকে
   adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1

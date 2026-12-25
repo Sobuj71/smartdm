@@ -308,6 +308,7 @@ public class DetailActivity extends Activity {
         if (hasUrl) pm.getMenu().add(0, 3, 0, T.s("restart"));
         pm.getMenu().add(0, 4, 0, T.s("remove_list"));
         if (it.status == Item.DONE) pm.getMenu().add(0, 5, 0, T.s("delete_file"));
+        if (it.status == Item.DONE && it.finalUri != null) pm.getMenu().add(0, 6, 0, T.s("gd_hash"));
         pm.setOnMenuItemClickListener(m -> {
             switch (m.getItemId()) {
                 case 1: ItemRow.copy(this, it.url); break;
@@ -315,6 +316,7 @@ public class DetailActivity extends Activity {
                 case 3: Hub.restart(id); break;
                 case 4: Hub.remove(id, false); finish(); break;
                 case 5: Hub.remove(id, true); finish(); break;
+                case 6: GdUi.verify(this, it); break;
             }
             return true;
         });
@@ -373,7 +375,7 @@ public class DetailActivity extends Activity {
             case Item.SAVING: col = Pal.accent; st = T.s("st_saving"); break;
             default:
                 col = Pal.green;
-                st = it.kind == Item.KIND_VIDEO && !it.stateText.isEmpty() ? it.stateText : T.s("st_receiving");
+                st = it.kind != Item.KIND_FILE && !it.stateText.isEmpty() ? it.stateText : T.s("st_receiving");
                 if (it.kind == Item.KIND_FILE) {
                     boolean recv = false;
                     String other = null;
@@ -387,8 +389,9 @@ public class DetailActivity extends Activity {
                 }
         }
         statusDot.color(col);
-        int active = it.isActive() ? (it.kind == Item.KIND_VIDEO ? 1 : it.active) : 0;
-        String connTxt = it.kind == Item.KIND_VIDEO ? (it.site != null ? it.site : "yt-dlp") : T.f("active_conns", active);
+        int active = it.isActive() ? (it.kind == Item.KIND_VIDEO || it.kind == Item.KIND_LIVE || it.kind == Item.KIND_ZIP ? 1 : it.active) : 0;
+        String connTxt = it.kind == Item.KIND_VIDEO ? (it.site != null ? it.site : "yt-dlp") : it.kind == Item.KIND_TORRENT ? T.s("gd_bt_title")
+                : it.kind == Item.KIND_LIVE ? "ffmpeg" : T.f("active_conns", active);
         status.setText(android.text.Html.fromHtml(T.s("status") + ": <font color='" + hex(col) + "'>" + android.text.Html.escapeHtml(st) + "</font>  •  " + connTxt));
         if (it.status == Item.ERROR && it.error != null) {
             sizeLine.setText(it.error);
@@ -411,7 +414,7 @@ public class DetailActivity extends Activity {
             btnRow.setVisibility(done ? View.GONE : View.VISIBLE);
             doneRow.setVisibility(done ? View.VISIBLE : View.GONE);
             boolean running = it.isActive() || it.status == Item.QUEUED;
-            pauseLabel.setText(running ? T.s("pause") : T.s("resume"));
+            pauseLabel.setText(running ? T.s(it.kind == Item.KIND_LIVE ? "gd_live_stop" : "pause") : T.s("resume"));
             pauseIcon.setImageDrawable(new Icon(running ? Icon.PAUSE_CIRCLE : Icon.PLAY, Pal.dark ? 0xFF062530 : 0xFF0B3B49));
         }
         boolean probed = it.total > 0 || it.done > 0 || it.status == Item.DONE;

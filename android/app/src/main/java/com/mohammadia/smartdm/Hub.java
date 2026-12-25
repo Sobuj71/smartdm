@@ -168,7 +168,7 @@ public final class Hub {
             Store.deleteTemp(it);
             Thumbs.drop(it.id);
             synchronized (it) { it.segs.clear(); }
-            it.done = 0; it.total = it.kind == Item.KIND_VIDEO ? -1 : it.total;
+            it.done = 0; it.total = it.kind == Item.KIND_VIDEO || it.kind == Item.KIND_LIVE ? -1 : it.total;
             it.tempPath = null; it.finalUri = null; it.error = null; it.status = Item.QUEUED;
             save(it);
             kick();
@@ -178,7 +178,7 @@ public final class Hub {
     public static void setLimit(long id, long bps) {
         Item it = get(id);
         if (it == null) return;
-        boolean changedVideo = it.kind == Item.KIND_VIDEO && it.isActive() && it.limit != bps;
+        boolean changedVideo = (it.kind == Item.KIND_VIDEO || it.kind == Item.KIND_TORRENT) && it.isActive() && it.limit != bps;
         it.limit = bps;
         save(it);
         if (changedVideo) {   // yt-dlp চলার মাঝে লিমিট বদলায় না, তাই একবার থামিয়ে আবার চালায়
@@ -257,7 +257,8 @@ public final class Hub {
             Item it = snap.get(i);
             if (it.status != Item.QUEUED || it.retryAt > now) continue;
             synchronized (jobs) { if (jobs.containsKey(it.id)) continue; }
-            Job j = it.kind == Item.KIND_VIDEO ? new VideoJob(app, it) : new Engine(app, it);
+            Job j = it.kind == Item.KIND_VIDEO ? new VideoJob(app, it) : it.kind == Item.KIND_TORRENT ? new TorrentJob(app, it)
+                    : it.kind == Item.KIND_ZIP ? new ZipJob(app, it) : it.kind == Item.KIND_LIVE ? new LiveJob(app, it) : new Engine(app, it);
             it.status = Item.CONNECTING;
             synchronized (jobs) { jobs.put(it.id, j); }
             j.start();
@@ -296,8 +297,9 @@ public final class Hub {
                         it.lastTick = now;
                         it.lastDone = it.done;
                     }
-                } else if (it.kind == Item.KIND_VIDEO && it.isActive()) {
-                    it.active = 1;
+                } else if (it.kind != Item.KIND_FILE && it.isActive()) {
+                    // ভিডিও, টরেন্ট, ZIP আর লাইভ নিজেরাই স্পিড ও কানেকশন বসায়
+                    if (it.kind != Item.KIND_TORRENT) it.active = 1;
                 } else {
                     it.active = 0;
                     it.lastTick = 0;

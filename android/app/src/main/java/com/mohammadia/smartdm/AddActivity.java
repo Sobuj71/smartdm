@@ -40,7 +40,7 @@ import java.util.TreeMap;
 public class AddActivity extends Activity {
     final Handler h = new Handler(Looper.getMainLooper());
     EditText urlBox, nameBox;
-    LinearLayout result, actions, qualityBox;
+    LinearLayout result, actions, qualityBox, startBtn;
     TextView msg;
     ProgressBar spin;
     String ua, referer, cookies, mimeHint;
@@ -48,7 +48,7 @@ public class AddActivity extends Activity {
     int job;
 
     // যাচাইয়ের ফল
-    boolean isVideo;
+    boolean isVideo, isLive, isTorrent;
     Engine.Probe probe;
     VideoInfo info;
     String quality = "best";
@@ -76,7 +76,14 @@ public class AddActivity extends Activity {
             String txt = i.getStringExtra(Intent.EXTRA_TEXT);
             if (LinkList.all(txt).size() > 1) { urlBox.setText(txt); analyze(); return; }
             url = Sites.extract(txt);
+            int mg = txt == null ? -1 : txt.indexOf("magnet:?");
+            if (mg >= 0) url = txt.substring(mg).split("\\s+")[0];
             if (url == null && txt != null) { msg(T.s("no_link_in_share"), Pal.red); urlBox.setText(txt); return; }
+        }
+        // ম্যাগনেট লিংকে চাপলে বা ফাইল ম্যানেজার থেকে .torrent খুললে
+        if (url == null && Intent.ACTION_VIEW.equals(i.getAction()) && i.getData() != null) {
+            android.net.Uri d = i.getData();
+            url = "magnet".equals(d.getScheme()) ? d.toString() : copyTorrent(d);
         }
         ua = i.getStringExtra("ua");
         referer = i.getStringExtra("referer");
@@ -158,6 +165,10 @@ public class AddActivity extends Activity {
 
         sheet.addView(Ui.button(this, Icon.LINK, T.s("check_link"), 2, v -> analyze()), Ui.lp(Ui.MATCH, Ui.WRAP));
         sheet.addView(Ui.button(this, Icon.FOLDER, T.s("ll_from_file"), 2, v -> LinkList.pickFile(this)), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 8, 0, 0));
+        sheet.addView(Ui.button(this, Icon.LINK, T.s("gd_bt_file"), 2, v -> {
+            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+            try { startActivityForResult(pick, PICK_TORRENT); } catch (Exception e) { msg(T.s("rs_no_picker"), Pal.red); }
+        }), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 8, 0, 0));
 
         LinearLayout mr = Ui.row(this);
         spin = new ProgressBar(this);
@@ -196,7 +207,8 @@ public class AddActivity extends Activity {
         setSaveDir(saveDir);
 
         actions = Ui.row(this);
-        actions.addView(Ui.button(this, Icon.DOWNLOAD, T.s("start_download"), 0, v -> start(true)), Ui.lpw(1.4f));
+        startBtn = Ui.button(this, Icon.DOWNLOAD, T.s("start_download"), 0, v -> start(true));
+        actions.addView(startBtn, Ui.lpw(1.4f));
         actions.addView(Ui.button(this, Icon.QUEUE, T.s("later"), 2, v -> start(false)), Ui.margins(Ui.lpw(1), 10, 0, 0, 0));
         actions.setVisibility(View.GONE);
         sheet.addView(actions, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 16, 0, 0));
@@ -211,6 +223,10 @@ public class AddActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == PICK_TORRENT && res == RESULT_OK && data != null && data.getData() != null) {
+            String f = copyTorrent(data.getData());
+            if (f != null) { urlBox.setText(f); analyze(); } else msg(T.s("bad_link"), Pal.red);
+        }
         if (req == SaveDir.REQ && res == RESULT_OK) {
             String t = SaveDir.accept(this, data);
             if (t != null) setSaveDir(t);
@@ -224,6 +240,7 @@ public class AddActivity extends Activity {
     }
 
     void showActions() {
+        ((TextView) startBtn.getChildAt(1)).setText(T.s(isLive ? "gd_live_start" : "start_download"));
         actions.setVisibility(View.VISIBLE);
         folderRow.setVisibility(View.VISIBLE);
     }
@@ -238,9 +255,10 @@ public class AddActivity extends Activity {
 
     void analyze() {
         String raw = urlBox.getText().toString().trim();
-        java.util.ArrayList<String> many = LinkList.all(raw);   // একসাথে অনেক লিংক (LinkList.java)
+        java.util.ArrayList<String> many = raw.startsWith("magnet:?") ? new java.util.ArrayList<>() : LinkList.all(raw);   // একসাথে অনেক লিংক (LinkList.java)
         if (many.size() > 1) { LinkList.show(this, many); return; }
-        String url = Sites.extract(raw);
+        boolean local = raw.startsWith("/") && TorrentJob.isTorrent(raw);
+        String url = raw.startsWith("magnet:?") || local ? raw : Sites.extract(raw);
         if (url == null) { msg(T.s("bad_link"), Pal.red); return; }
         if (!url.equals(raw)) urlBox.setText(url);
         final int my = ++job;
@@ -249,8 +267,10 @@ public class AddActivity extends Activity {
         folderRow.setVisibility(View.GONE);
         info = null; probe = null; cutUi = null;
         busy(true);
-        boolean video = !forceFile && Sites.isVideoSite(url);
+        isLive = false; isTorrent = false;
+        boolean video = !forceFile && (Sites.isVideoSite(url) || LiveJob.isM3u8(url));
         pcRow.setVisibility(View.GONE);
+        if (!forceFile && TorrentJob.isTorrent(url)) { showTorrent(url); return; }
         if (video && Playlist.only(url)) { Playlist.show(this, my, url); return; }   // শুধু প্লেলিস্টের লিংক
         msg(video ? T.f("checking_video", Sites.siteName(url)) : T.s("checking_link"), Pal.sub);
         new Thread(() -> {
@@ -287,7 +307,10 @@ public class AddActivity extends Activity {
             VideoInfo vi = YoutubeDL.getInstance().getInfo(r);
             android.util.Log.i("SmartDM", "INFO ok url=" + url + " title=" + vi.getTitle() + " formats=" + (vi.getFormats() == null ? 0 : vi.getFormats().size()));
             Bitmap thumb = loadThumb(vi.getThumbnail());
-            post(my, () -> showVideo(url, vi, thumb));
+            String stream = vi.getRequestedFormats() != null && !vi.getRequestedFormats().isEmpty() ? vi.getRequestedFormats().get(0).getUrl() : vi.getUrl();
+            if (LiveJob.isM3u8(url)) stream = url;
+            boolean live = vi.getDuration() == 0 && stream != null && stream.contains(".m3u8") && LiveJob.isLivePlaylist(stream, referer, cookies);
+            post(my, () -> { isLive = live; showVideo(url, vi, thumb); });
         } catch (Throwable e) {
             String m = VideoJob.friendly(e);
             android.util.Log.w("SmartDM", "INFO failed url=" + url + " error=" + m + " raw=" + String.valueOf(e.getMessage()).replace('\n', ' '));
@@ -340,9 +363,47 @@ public class AddActivity extends Activity {
         result.addView(Ui.one(this, T.f("will_use_conns", p.resumable ? Prefs.conns() : 1), 12.5f, Pal.sub, false), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 2, 8, 0, 0));
         String u = urlBox.getText().toString().trim();
         msg(Hub.duplicate(u) ? T.s("duplicate") : bigOnMobile(p.total), Pal.amber);
+        if (p.resumable && p.name.toLowerCase(Locale.ROOT).endsWith(".zip")) {
+            result.addView(Ui.button(this, Icon.QUEUE, T.s("gd_zip_show"), 2, v -> GdUi.pickZip(this, u)), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 10, 0, 0));
+        }
         showActions();
         pcRow.setVisibility(PcLink.addr().isEmpty() ? View.GONE : View.VISIBLE);
+        if (autostart) { if (getIntent().getBooleanExtra("test_zip", false)) GdUi.pickZip(this, u); else start(true); }
+    }
+
+    void showTorrent(String url) {
+        busy(false);
+        isTorrent = true;
+        isVideo = false;
+        result.removeAllViews();
+        String n = url.startsWith("magnet:") ? TorrentJob.magnetName(url) : url.substring(url.lastIndexOf('/') + 1).replaceAll("(?i)\\.torrent.*$", "");
+        LinearLayout card = Ui.card(this);
+        card.addView(Ui.one(this, n.isEmpty() ? T.s("gd_bt_title") : n, 15, Pal.text, true));
+        card.addView(Ui.text(this, T.s("gd_bt_note"), 12.5f, Pal.sub, false));
+        result.addView(card);
+        msg(Hub.duplicate(url) ? T.s("duplicate") : "", Pal.amber);
+        showActions();
         if (autostart) start(true);
+    }
+
+    static final int PICK_TORRENT = 7441;
+
+    /** বাছা .torrent ফাইল অ্যাপের নিজের ঘরে কপি করে তার ঠিকানা */
+    String copyTorrent(android.net.Uri uri) {
+        try {
+            java.io.File dir = new java.io.File(getFilesDir(), "torrents");
+            dir.mkdirs();
+            java.io.File f = new java.io.File(dir, System.currentTimeMillis() + ".torrent");
+            try (InputStream in = getContentResolver().openInputStream(uri); java.io.OutputStream out = new java.io.FileOutputStream(f)) {
+                byte[] b = new byte[65536];
+                int k, all = 0;
+                while ((k = in.read(b)) > 0) {
+                    if ((all += k) > 20 * 1024 * 1024) throw new java.io.IOException("too big");
+                    out.write(b, 0, k);
+                }
+            }
+            return f.getAbsolutePath();
+        } catch (Exception e) { return null; }
     }
 
     /** মোবাইল ডেটায় বড় ফাইল (১০০ MB-এর বেশি) হলে কত ডেটা যাবে তা জানানো */
@@ -426,6 +487,7 @@ public class AddActivity extends Activity {
         }
         addQ(qr, "audio", T.s("q_audio_m4a"), audioSize);
         addQ(qr, "mp3", T.s("q_mp3"), audioSize);
+        if (isLive) result.addView(Ui.text(this, T.s("gd_live_note"), 13, Pal.amber, false), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 2, 0, 0, 8));
         quality = qKeys.contains(want) ? want : "best";
         String tq = autostart ? getIntent().getStringExtra("test_quality") : null;
         if (tq != null) quality = tq;
@@ -493,7 +555,17 @@ public class AddActivity extends Activity {
         it.cookies = cookies;
         it.conns = Prefs.conns();
         it.saveDir = saveDir;
-        if (isVideo && info != null) {
+        if (isTorrent) {
+            it.kind = Item.KIND_TORRENT;
+            String n = url.startsWith("magnet:") ? TorrentJob.magnetName(url) : url.substring(url.lastIndexOf('/') + 1).replaceAll("(?i)\\.torrent.*$", "");
+            it.name = Store.clean(n.isEmpty() ? "torrent" : n);
+        } else if (isLive && info != null) {
+            it.kind = Item.KIND_LIVE;
+            it.format = "mp3".equals(quality) || "audio".equals(quality) ? "best" : quality;
+            it.site = Sites.siteName(url);
+            it.thumbUrl = info.getThumbnail();
+            it.name = Store.clean(info.getTitle() == null ? "live" : info.getTitle());
+        } else if (isVideo && info != null) {
             it.kind = Item.KIND_VIDEO;
             boolean audioOnly = "audio".equals(quality) || "mp3".equals(quality);
             it.format = quality + (subs && !audioOnly ? "|subs" : "");
@@ -520,6 +592,8 @@ public class AddActivity extends Activity {
         it.status = now ? Item.QUEUED : Item.PAUSED;
         if (!now) it.stateText = T.s("st_paused");
         Hub.add(it);
+        int stopAfter = autostart ? getIntent().getIntExtra("test_stop_ms", 0) : 0;   // ইমুলেটর পরীক্ষায় রেকর্ড নিজে থামানো
+        if (stopAfter > 0) { final long added = it.id; Hub.h.postDelayed(() -> Hub.pause(added), stopAfter); }
         Prefs.lastClip(url);
         if (now) startActivity(new Intent(this, DetailActivity.class).putExtra("id", it.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         else Ui.toast(this, T.s("added_queue"));

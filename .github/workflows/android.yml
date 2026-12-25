@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: 'ইমুলেটর পরীক্ষা: full (সব), files (থাম্বনেইল ও সেভ ফোল্ডার), orb, বা music (শুধু মিউজিক, ব্রাউজার, হিস্টরি)'
+        description: 'ইমুলেটর পরীক্ষা: full (সব), files (থাম্বনেইল ও সেভ ফোল্ডার), gd (টরেন্ট, ZIP, লাইভ), orb, বা music (শুধু মিউজিক, ব্রাউজার, হিস্টরি)'
         required: false
         default: full
   push:
@@ -122,6 +122,9 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
+      - name: পরীক্ষার লাইভ স্ট্রিম বানাতে ffmpeg
+        if: ${{ github.event.inputs.suite == 'gd' }}
+        run: command -v ffmpeg || (sudo apt-get update && sudo apt-get install -y ffmpeg)
       - name: ইমুলেটরে চালিয়ে দেখা ও স্ক্রিনশট
         uses: reactivecircus/android-emulator-runner@v2
         with:

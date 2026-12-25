@@ -243,5 +243,5 @@ public final class T {
         p("app_later", "পরে", "Later");
         p("app_downloading", "নতুন ভার্সন নামানো হচ্ছে, নোটিফিকেশনে দেখা যাবে", "Downloading the new version; see the notification");
     }
-    static { Tx.load(); }   // নতুন সুবিধার লেখা (Tx.java); শেষে চলে, তাই পুরনো কোনো লেখা বদলাতে পারে
+    static { Tx.load(); TxGd.load(); }   // নতুন সুবিধার লেখা (Tx.java); শেষে চলে, তাই পুরনো কোনো লেখা বদলাতে পারে
 }
