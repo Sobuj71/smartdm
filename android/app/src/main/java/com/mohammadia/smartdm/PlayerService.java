@@ -218,6 +218,7 @@ public class PlayerService extends Service {
         final Music.Track t = current();
         if (t == null) { stopAll(); return; }
         release();
+        dropNext();
         final int token = ++loadToken;
         loadStart = System.currentTimeMillis();
         final int seek = pendingSeek;
@@ -254,6 +255,20 @@ public class PlayerService extends Service {
             final java.util.Map<String, String> fh = headers;
             h.post(() -> { if (token == loadToken) startPlayer(t, fu, fh, seek, token, video); });
         }, "player-load").start();
+        // ঠিকানা খুঁজতে খুব বেশি সময় লাগলে "লোড হচ্ছে"-তে আটকে না থেকে আরেকভাবে চেষ্টা, তারপর পরিষ্কার বার্তা
+        h.postDelayed(() -> {
+            if (token != loadToken || mp != null || !loading) return;
+            android.util.Log.w(Music.TAG, "PLAYER resolve slow alt=" + alt + " after " + (System.currentTimeMillis() - loadStart) + "ms");
+            tooSlow(t, seek);
+        }, RESOLVE_LIMIT);
+    }
+
+    static final long RESOLVE_LIMIT = 30_000, PREPARE_LIMIT = 20_000;
+
+    /** আটকে গেলে: প্রথমবার অন্য ধরনের ঠিকানায় আরেকবার, তাতেও না হলে থেমে জানানো */
+    void tooSlow(Music.Track t, int seek) {
+        if (!t.isLocal() && !altTried) { altTried = true; pendingSeek = Math.max(seek, 0); load(true); return; }
+        failed(T.s("mu_too_slow"));
     }
 
     void startPlayer(Music.Track t, Uri u, java.util.Map<String, String> headers, int seek, int token, boolean video) {
@@ -282,24 +297,41 @@ public class PlayerService extends Service {
                 h.removeCallbacks(prefetchR);
                 h.postDelayed(prefetchR, 2500);   // এই গান চালু হলো, এবার পরের গানের ঠিকানা আগে থেকে
             });
-            mp.setOnCompletionListener(m -> onDone());
-            mp.setOnErrorListener((m, what, extra) -> {
-                android.util.Log.w(Music.TAG, "PLAYER error what=" + what + " extra=" + extra + " alt=" + altTried);
-                synchronized (Music.streams) { Music.streams.keySet().removeIf(k -> k.endsWith("|" + t.key()) || k.endsWith("|" + t.url)); }   // শুধু এই গানের পুরনো ঠিকানা বাদ
-                if (token != loadToken) return true;
-                if (!t.isLocal() && !altTried) {   // এই ধরনের ফাইল ফোন চালাতে পারেনি: সাধারণ MP4 দিয়ে আরেকবার
-                    altTried = true;
-                    pendingSeek = Math.max(seek, 0);
-                    load(true);
-                    return true;
-                }
-                failed(T.s("cant_play"));
-                return true;
-            });
+            listen(mp, t, token, seek);
             mp.prepareAsync();
+            final MediaPlayer mine = mp;
+            h.postDelayed(() -> {   // গান তৈরি হতে খুব দেরি (নেট আটকে গেছে): অন্যভাবে চেষ্টা বা বার্তা
+                if (token != loadToken || prepared || mp != mine) return;
+                android.util.Log.w(Music.TAG, "PLAYER prepare slow after " + (System.currentTimeMillis() - loadStart) + "ms");
+                forget(t);
+                tooSlow(t, seek);
+            }, PREPARE_LIMIT);
         } catch (Exception e) {
             failed(T.s("cant_play"));
         }
+    }
+
+    /** শেষ হলে পরের গান, না চললে আরেকভাবে চেষ্টা */
+    void listen(MediaPlayer p, Music.Track t, int token, int seek) {
+        p.setOnCompletionListener(m -> { if (token == loadToken) onDone(); });
+        p.setOnErrorListener((m, what, extra) -> {
+            android.util.Log.w(Music.TAG, "PLAYER error what=" + what + " extra=" + extra + " alt=" + altTried);
+            forget(t);
+            if (token != loadToken) return true;
+            if (!t.isLocal() && !altTried) {   // এই ধরনের ফাইল ফোন চালাতে পারেনি: সাধারণ MP4 দিয়ে আরেকবার
+                altTried = true;
+                pendingSeek = Math.max(seek, 0);
+                load(true);
+                return true;
+            }
+            failed(T.s("cant_play"));
+            return true;
+        });
+    }
+
+    /** শুধু এই গানের পুরনো ঠিকানা বাদ */
+    static void forget(Music.Track t) {
+        synchronized (Music.streams) { Music.streams.keySet().removeIf(k -> k.endsWith("|" + t.key()) || k.endsWith("|" + t.url)); }
     }
 
     void failed(String m) {
@@ -337,17 +369,96 @@ public class PlayerService extends Service {
     final Runnable prefetchR = () -> {
         final Music.Track n = upcoming();
         final boolean video = videoMode;
+        if (nextTrack != null && nextTrack != n) dropNext();   // তালিকা বদলেছে: আগে তৈরি রাখা গানটা আর পরের নয়
         if (n == null) { similar(); return; }
-        if (n.isLocal() || Music.cached(n, video)) return;
+        if (nextTrack == n) return;
+        if (n.isLocal()) { prepareNext(n, Uri.parse(n.local), null); return; }
+        final boolean had = Music.cached(n, video);
         new Thread(() -> {
             long t0 = System.currentTimeMillis();
             try {
-                Music.resolve(n, video, false);
-                android.util.Log.i(Music.TAG, "MUSIC prefetched next in " + (System.currentTimeMillis() - t0) + "ms id=" + n.id);
+                Music.Stream st = Music.resolve(n, video, false);
+                if (!had) android.util.Log.i(Music.TAG, "MUSIC prefetched next in " + (System.currentTimeMillis() - t0) + "ms id=" + n.id);
                 if (n.thumb != null && !n.thumb.isEmpty()) Img.fetch(n.thumb);
+                if (!video) h.post(() -> prepareNext(n, Uri.parse(st.url), st.headers));
             } catch (Throwable e) { android.util.Log.w(Music.TAG, "MUSIC prefetch failed: " + e.getMessage()); }
         }, "player-prefetch").start();
     };
+
+    // ---------------- পরের গান আগে থেকেই বাজানোর জন্য তৈরি (দ্বিতীয় প্লেয়ার) ----------------
+
+    static MediaPlayer nextMp;
+    static Music.Track nextTrack;
+    static boolean nextReady;
+    static int nextGen;
+
+    /** পরের গানটা দ্বিতীয় একটা প্লেয়ারে খুলে কিছুটা নামিয়ে রাখা: সময় হলে সাথে সাথে বাজে */
+    void prepareNext(Music.Track n, Uri u, java.util.Map<String, String> headers) {
+        if (self == null || videoMode || n != upcoming() || nextTrack == n) return;
+        dropNext();
+        final int gen = ++nextGen;
+        final long t0 = System.currentTimeMillis();
+        try {
+            MediaPlayer p = new MediaPlayer();
+            p.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).setContentType(AudioAttributes.CONTENT_TYPE_MUSIC).build());
+            p.setWakeMode(getApplicationContext(), PowerManager.PARTIAL_WAKE_LOCK);
+            if (headers != null && !headers.isEmpty()) p.setDataSource(this, u, headers); else p.setDataSource(this, u);
+            p.setOnPreparedListener(m -> {
+                if (gen != nextGen) return;
+                nextReady = true;
+                android.util.Log.i(Music.TAG, "MUSIC next buffered in " + (System.currentTimeMillis() - t0) + "ms id=" + n.id);
+            });
+            p.setOnErrorListener((m, w, e) -> {
+                if (gen == nextGen) { android.util.Log.w(Music.TAG, "MUSIC next buffer failed what=" + w); forget(n); dropNext(); }
+                return true;
+            });
+            nextMp = p;
+            nextTrack = n;
+            p.prepareAsync();
+        } catch (Exception e) { android.util.Log.w(Music.TAG, "MUSIC next buffer failed: " + e); dropNext(); }
+    }
+
+    static void dropNext() {
+        nextGen++;
+        nextReady = false;
+        nextTrack = null;
+        try { if (nextMp != null) { nextMp.reset(); nextMp.release(); } } catch (Exception ignored) { }
+        nextMp = null;
+    }
+
+    /** তৈরি রাখা পরের গানে সাথে সাথে চলে যাওয়া (না পারলে false: তখন সাধারণভাবে খোঁজা) */
+    boolean promoteNext() {
+        final Music.Track n = nextTrack;
+        if (!nextReady || nextMp == null || n == null || videoMode || n != upcoming()) return false;
+        synchronized (queue) { int at = queue.indexOf(n); if (at < 0) return false; index = at; }
+        MediaPlayer old = mp;
+        mp = nextMp;
+        nextMp = null;
+        nextTrack = null;
+        nextReady = false;
+        nextGen++;
+        final int token = ++loadToken;
+        loadStart = System.currentTimeMillis();
+        try { if (old != null) { old.reset(); old.release(); } } catch (Exception ignored) { }
+        prepared = true;
+        loading = false;
+        error = null;
+        altTried = false;
+        art = null;
+        name = n.title;
+        listen(mp, n, token, 0);
+        if (focus()) mp.start();
+        applySpeed();
+        noisy(true);
+        loadArt(n);
+        notifyNow();
+        updateSession();
+        if (!n.isLocal()) History.add(History.PLAY, n.title, n.url, n.artist, n.thumb);
+        android.util.Log.i(Music.TAG, "PLAYER playing id=" + n.id + " video=false waited=" + (System.currentTimeMillis() - loadStart) + "ms ready=1");
+        h.removeCallbacks(prefetchR);
+        h.postDelayed(prefetchR, 2500);
+        return true;
+    }
 
     static boolean autoplay() { return Hub.app.getSharedPreferences("music", 0).getBoolean("autoplay", true); }
     static void autoplay(boolean on) { Hub.app.getSharedPreferences("music", 0).edit().putBoolean("autoplay", on).apply(); }
@@ -398,6 +509,7 @@ public class PlayerService extends Service {
     }
 
     void goNext(boolean user) {
+        if (promoteNext()) return;   // পরের গান আগে থেকেই তৈরি: অপেক্ষা ছাড়াই
         synchronized (queue) {
             if (queue.isEmpty()) return;
             if (index + 1 < queue.size()) index++;
@@ -550,6 +662,7 @@ public class PlayerService extends Service {
     void stopAll() {
         loadToken++;
         release();
+        dropNext();
         loading = false;
         noisy(false);
         h.removeCallbacks(sleepR);
@@ -562,6 +675,7 @@ public class PlayerService extends Service {
 
     @Override public void onDestroy() {
         release();
+        dropNext();
         noisy(false);
         try { if (session != null) session.release(); } catch (Exception ignored) { }
         self = null;
