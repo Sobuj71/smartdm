@@ -170,11 +170,12 @@ if [ "$SUITE" = "orb" ]; then
   adb shell screenrecord --time-limit 40 /sdcard/orb.mp4 &
   REC=$!
   sleep 1
-  share "https://proof.ovh.net/files/10Mb.dat" --ez test_autostart true --ei test_limit_kb 768
+  share "https://proof.ovh.net/files/10Mb.dat" --ez test_autostart true --ei test_limit_kb 512
   shot 30-orb-eating 0
   shot 31-orb-riding 6
-  adb shell am start -W -n $PKG/.MainActivity --ez test_pause_all true > /dev/null; adb shell input keyevent 4; shot 32-orb-paused 3
-  adb shell am start -W -n $PKG/.MainActivity --ez test_resume_all true > /dev/null; adb shell input keyevent 4; shot 33-orb-resumed 2
+  start_main --ez test_pause_all true; start_main --ez test_open_detail true; shot 32-orb-paused 3
+  adb shell input keyevent 4
+  start_main --ez test_resume_all true; start_main --ez test_open_detail true; shot 33-orb-resumed 2
   if wait_log "DONE id=" 60; then log "orb download done"; else log "ORB DOWNLOAD NOT DONE"; FAIL=1; fi
   shot 34-orb-done 3
   wait $REC; adb pull /sdcard/orb.mp4 "$OUT/orb.mp4" >/dev/null && log "recording saved"
