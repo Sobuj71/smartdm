@@ -26,7 +26,7 @@ public class DetailActivity extends Activity {
 
     TextView badge, name, url, speedNum, speedUnit, status, conns, pct, sizeLine, resumeTxt, tabConn;
     Views.Graph graph;
-    Views.Blocks blocks;
+    OrbView orb;
     Views.SegBar segBar;
     Views.Dot statusDot;
     LinearLayout pauseBtn, connTable, tabBody, connPane, limitPane, donePane, resumeBox, btnRow, doneRow;
@@ -52,7 +52,7 @@ public class DetailActivity extends Activity {
     @Override protected void onNewIntent(android.content.Intent i) {
         super.onNewIntent(i);
         long nid = i.getLongExtra("id", -1);
-        if (nid != id && Hub.get(nid) != null) { id = nid; connRows.clear(); build(Hub.get(nid)); refresh(); }
+        if (nid != id && Hub.get(nid) != null) { id = nid; connRows.clear(); lastStatus = -99; build(Hub.get(nid)); refresh(); }
     }
 
     void build(Item it) {
@@ -118,8 +118,8 @@ public class DetailActivity extends Activity {
         card.addView(sr);
         pct = Ui.one(this, "0%", 30, Pal.text, true);
         card.addView(pct, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 10, 0, 10));
-        blocks = new Views.Blocks(this);
-        card.addView(blocks, Ui.lp(Ui.MATCH, Ui.dp(24)));
+        orb = new OrbView(this);
+        card.addView(orb, Ui.lp(Ui.MATCH, Ui.dp(130)));
         sizeLine = Ui.one(this, "", 13.5f, Pal.sub, false);
         card.addView(sizeLine, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 10, 0, 14));
 
@@ -392,7 +392,7 @@ public class DetailActivity extends Activity {
         }
         float f = it.frac();
         pct.setText(it.total > 0 || it.status == Item.DONE ? T.f("complete", Fmt.pct(f)) : (it.isActive() ? T.s("st_receiving") : "--"));
-        blocks.set(f, it.isActive() && it.total <= 0);
+        orb.set(it, it.total > 0 ? Fmt.size(it.done) + " / " + Fmt.size(it.total) : Fmt.size(it.done), T.s("st_done"));
 
         if (it.status != lastStatus) {
             lastStatus = it.status;

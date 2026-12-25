@@ -1,0 +1,28 @@
+name: Windows download animation test
+on:
+  push:
+    branches: [feature/download-orb]
+    paths: ['src/**', 'test/win/orb-*', '.github/workflows/windows-orb-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  shot:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npx electron test/win/orb-shot.js orb-frames
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: orb-frames, path: orb-frames, retention-days: 7 }
+      - name: প্রিভিউ শাখায় ছবি রাখা (Android পরীক্ষার মতো)
+        if: always()
+        shell: bash
+        run: |
+          cd orb-frames && git init -q -b p && git config user.name "github-actions" && git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -q -m "Windows popup frames ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/windows-preview-download-orb
