@@ -33,8 +33,7 @@ function render(v) {
   $('cRate').textContent = active ? fmt(v.speed) + '/s' : '—';
   $('cEta').textContent = done ? '0' : active && v.eta ? hms(v.eta) : '—';
   $('cRes').textContent = v.type === 'video' ? T('হ্যাঁ') : v.resumable ? T('হ্যাঁ') : v.size ? T('না') : '—';
-  $('fill').style.width = pct.toFixed(1) + '%';
-  $('barTxt').textContent = `${pct.toFixed(2)}% • ${fmt(v.downloaded)}${v.size ? ' / ' + fmt(v.size) : ''}${active ? ' • ' + fmt(v.speed) + '/s' : ''}`;
+  showOrb(v, name);
   const msg = $('msg'); msg.className = 'msg'; msg.textContent = '';
   if (done) { msg.textContent = T('সম্পন্ন') + ' — ' + (v.dir || ''); msg.classList.add('ok'); }
   else if (v.status === 'error') { msg.textContent = v.error || T('ত্রুটি হয়েছে'); msg.classList.add('err'); }
@@ -52,10 +51,35 @@ function render(v) {
   if (done && !wasDone) {
     wasDone = true;
     if ($('oFile').checked) dm.openFile(id); else if ($('oFolder').checked) dm.openFolder(id);
-    if ($('auto').checked && !closing) { closing = true; setTimeout(() => window.close(), 1800); }
+    if ($('auto').checked && !closing) { closing = true; setTimeout(() => window.close(), orb.introLeft(performance.now()) + 2600); }
   }
 }
+// গিলে-ফেলা অ্যানিমেশন (orb.js)। প্রতিটা ডাউনলোডে গেলার দৃশ্য একবারই চলে।
+const orb = new DownloadOrb($('orb'));
+let orbOn = false, orbRaf = 0;
+function showOrb(v, name) {
+  const done = v.status === 'done';
+  if (!orbOn && (v.filename || v.status === 'error')) {
+    orbOn = true;
+    const ate = JSON.parse(localStorage.getItem('orbAte') || '[]');
+    const fresh = !done && v.status !== 'error' && !ate.includes(id);
+    if (fresh) localStorage.setItem('orbAte', JSON.stringify([...ate.slice(-199), id]));
+    orb.start(performance.now(), fresh);
+  }
+  orb.set({ name, ext: $('ext').textContent, pct: v.percent || 0, status: v.status, known: !!(v.size || v.percent), doneText: T('সম্পন্ন'),
+    info: `${fmt(v.downloaded)}${v.size ? ' / ' + fmt(v.size) : ''}${v.status === 'downloading' ? ' • ' + fmt(v.speed) + '/s' : ''}` });
+  const css = getComputedStyle(document.body); orb.ink = css.getPropertyValue('--ink').trim() || orb.ink; orb.muted = css.getPropertyValue('--muted').trim() || orb.muted;
+  if (orbOn && !orbRaf) orbRaf = requestAnimationFrame(orbFrame);
+}
+// জানালা লুকানো বা ছোট করা থাকলে requestAnimationFrame নিজেই থেমে যায়; স্থির অবস্থাতেও লুপ থামে
+function orbFrame(now) {
+  orbRaf = 0;
+  if ($('p-status').hidden) return;
+  orb.draw(now);
+  if (!orb.settled(now)) orbRaf = requestAnimationFrame(orbFrame);
+}
 function tickSpark() {
+  if (last && orbOn && !orbRaf) orbRaf = requestAnimationFrame(orbFrame);
   spark.push(last && last.status === 'downloading' ? last.speed || 0 : 0); spark.shift();
   const max = Math.max(1, ...spark);
   $('spark').innerHTML = `<path d="${spark.map((v, k) => (k ? 'L' : 'M') + (k / (spark.length - 1) * 120).toFixed(1) + ' ' + (24 - v / max * 22).toFixed(1)).join(' ')}"/>`;
@@ -74,7 +98,7 @@ function drawGraph(max) {
 }
 setInterval(tickSpark, 500);
 // জানালার উচ্চতা ভেতরের জিনিসের মাপে, যাতে নিচে ফাঁকা না থাকে। "বিস্তারিত" খোলা থাকলে সর্বোচ্চ FULL, তার বেশি হলে তালিকা স্ক্রল হয়।
-const FULL = 500;
+const FULL = 580;
 let asked = 0;
 function fit() {
   const body = document.body;

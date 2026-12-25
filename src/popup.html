@@ -29,7 +29,7 @@
     <div class="graph"><svg id="graph" viewBox="0 0 240 90" preserveAspectRatio="none" aria-hidden="true"></svg><small>লাইভ ট্রান্সফার গ্রাফ</small></div>
     <div class="gauge"><svg viewBox="0 0 100 100" aria-hidden="true"><defs><linearGradient id="gGauge" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#2fe0d6"/><stop offset=".55" stop-color="#38a8ff"/><stop offset="1" stop-color="#a66bff"/></linearGradient></defs><path class="g-bg" d="M21.7 78.3 A40 40 0 1 1 78.3 78.3"/><path class="g-fg" id="gArc" d="M21.7 78.3 A40 40 0 1 1 78.3 78.3" pathLength="100"/></svg><div><b id="gNum">0</b><span id="gUnit">KB/s</span></div></div>
     </div>
-    <div class="bigbar"><i id="fill"></i><span id="barTxt">0%</span></div>
+    <div class="stage"><canvas id="orb"></canvas></div>
     <div class="msg" id="msg"></div>
     <div class="btns">
       <button class="b" id="bHide"><svg class="i" viewBox="0 0 24 24"><path d="M11 6l-6 6 6 6M19 6l-6 6 6 6"/></svg><span id="hideTxt">বিস্তারিত লুকান</span></button>
@@ -71,5 +71,6 @@
     <div class="tbl tall"><table><thead><tr><th>নং</th><th>শুরু</th><th>মোট</th><th>নেমেছে</th><th>স্পিড</th><th>অবস্থা</th></tr></thead><tbody id="ctab2"></tbody></table></div>
   </section>
 </div>
+<script src="orb.js"></script>
 <script src="popup.js"></script>
 </body></html>
