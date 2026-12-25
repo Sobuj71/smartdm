@@ -46,9 +46,8 @@ final class ThumbView extends FrameLayout {
         addView(tag, tp);
         tick = new FrameLayout(c);
         ImageView t = new ImageView(c);
-        t.setImageDrawable(new Icon(Icon.CHECK, 0xFFFFFFFF));
-        tick.addView(t, new LayoutParams(Ui.dp(13), Ui.dp(13), Gravity.CENTER));
-        tick.setBackground(Ui.round(0xFF16A34A, 10));
+        t.setImageDrawable(new Icon(Icon.CHECK, 0xFF16A34A));   // সবুজ গোলে সাদা টিক
+        tick.addView(t, new LayoutParams(Ui.dp(19), Ui.dp(19), Gravity.CENTER));
         LayoutParams kp = new LayoutParams(Ui.dp(19), Ui.dp(19), Gravity.TOP | Gravity.END);
         kp.setMargins(0, Ui.dp(3), Ui.dp(3), 0);
         addView(tick, kp);
