@@ -1,0 +1,47 @@
+shot 50-list-downloading
+shot 51-notification-downloading
+shot 52-detail-downloading
+shot 53-banner-done
+shot 54-list-done-thumbnails
+shot 55-notifications-done
+shot 56-detail-done
+12-25 09:17:58.647  4572  4836 I SmartDM : THUMB id=2 80x55 status=1 name=Popeye for President.mp4
+12-25 09:18:08.147  4572  4836 I SmartDM : THUMB id=1 320x240 status=1 name=Popeye_forPresident_512kb.mp4
+12-25 09:18:24.702  4572  5742 I SmartDM : THUMB id=1 320x240 status=3 name=Popeye_forPresident_512kb.mp4
+12-25 09:20:19.345  4572  6644 I SmartDM : THUMB id=3 480x321 status=3 name=1.jpg
+12-25 09:20:29.065  4572  6715 I SmartDM : THUMB id=4 371x480 status=3 name=compressed.tracemonkey-pldi-09.pdf
+THUMBNAILS OK
+shot 57-folder-picker
+tapped 'use this folder'
+tapped '^allow$'
+shot 58-settings-folder
+shot 59-new-download-folder-row
+tapped 'বদলান'
+shot 60-folder-choice
+CUSTOM FOLDER OK (1Mb.dat )
+shot 61-detail-custom-folder
+FALLBACK OK
+shot 62-list-light
+crashes: 0
+--------- beginning of main
+12-25 09:17:33.594  4572  4572 I SmartDM : HUB loaded items=0 done=0
+12-25 09:17:33.603  4572  4594 I SmartDM : GATE open
+12-25 09:17:41.566  4572  4596 I SmartDM : YT ready
+12-25 09:17:43.027  4572  4596 I SmartDM : YT update DONE yt-dlp 2026.12.12
+12-25 09:17:57.939  4572  4932 I SmartDM : INFO ok url=https://archive.org/details/Popeye_forPresident title=Popeye for President formats=2
+12-25 09:17:58.647  4572  4836 I SmartDM : THUMB id=2 80x55 status=1 name=Popeye for President.mp4
+12-25 09:18:08.147  4572  4836 I SmartDM : THUMB id=1 320x240 status=1 name=Popeye_forPresident_512kb.mp4
+12-25 09:18:24.042  4572  4831 I SmartDM : DONE id=1 kind=0 size=26989036 name=Popeye_forPresident_512kb.mp4 uri=content://media/external/downloads/1000000019
+12-25 09:18:24.702  4572  5742 I SmartDM : THUMB id=1 320x240 status=3 name=Popeye_forPresident_512kb.mp4
+12-25 09:20:16.259  4572  5166 I SmartDM : DONE id=2 kind=1 size=26138707 name=Popeye for President [Popeye_forPresident].ogv uri=content://media/external/downloads/1000000020
+12-25 09:20:19.232  4572  6631 I SmartDM : DONE id=3 kind=0 size=44891 name=1.jpg uri=content://media/external/downloads/1000000021
+12-25 09:20:19.345  4572  6644 I SmartDM : THUMB id=3 480x321 status=3 name=1.jpg
+12-25 09:20:25.126  4572  6685 I SmartDM : DONE id=4 kind=0 size=1016315 name=compressed.tracemonkey-pldi-09.pdf uri=content://media/external/downloads/1000000022
+12-25 09:20:29.065  4572  6715 I SmartDM : THUMB id=4 371x480 status=3 name=compressed.tracemonkey-pldi-09.pdf
+12-25 09:20:32.293  4572  6734 I SmartDM : DONE id=5 kind=0 size=8945229 name=SoundHelix-Song-1.mp3 uri=content://media/external/downloads/1000000023
+12-25 09:21:17.804  4572  7132 I SmartDM : DONE id=6 kind=0 size=1048576 name=1Mb.dat uri=content://com.android.externalstorage.documents/tree/primary%3ADownload%2FMyVideos/document/primary%3ADownload%2FMyVideos%2F1Mb.dat
+12-25 09:21:23.498  4572  7195 W SmartDM : SAVEDIR failed, using default: java.io.FileNotFoundException: Missing file for primary:Download/MyVideos at /storage/emulated/0/Download/MyVideos
+12-25 09:21:23.715  4572  7195 I SmartDM : DONE id=7 kind=0 size=88316 name=2.jpg uri=content://media/external/downloads/1000000027
+12-25 09:21:24.584  4572  7208 I SmartDM : THUMB id=7 480x353 status=3 name=2.jpg
+12-25 09:21:24.831  4572  4836 I SmartDM : THUMB id=7 480x353 status=3 name=2.jpg
+result FAIL=0
