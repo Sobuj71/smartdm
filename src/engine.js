@@ -805,7 +805,7 @@ class DownloadManager extends EventEmitter {
     if (c.aborted) return;
     c.proc = null;
     const d = new Date(), p = (n) => String(n).padStart(2, '0');
-    const base = sanitize((it.filename || title || 'live').replace(/\.(ts|mp4|m3u8)$/i, '')).slice(0, 120) || 'live';
+    const base = sanitize((it.filename || title || 'live').replace(/\.(ts|mp4|m3u8)$/i, '').replace(/ \d{4}-\d{2}-\d{2} \d{2}[:_]\d{2}$/, '')).slice(0, 120) || 'live';
     const name = uniquePath(it.dir, `${base.replace(/ \[লাইভ [^\]]*\]$/, '')} [লাইভ ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}-${p(d.getMinutes())}].ts`);
     it.filename = name; it.secs = 0; it.downloaded = 0; it.size = 0; it.percent = 0; it.recording = true; it.resumable = false;
     const ts = path.join(it.dir, name);

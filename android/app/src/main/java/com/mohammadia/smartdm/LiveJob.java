@@ -185,7 +185,7 @@ public class LiveJob implements Hub.Job {
         boolean ok = p.waitFor() == 0 && mp4.length() > 0;
         File out = ok ? mp4 : ts;
         if (ok) ts.delete(); else mp4.delete();
-        String base = it.name == null || it.name.isEmpty() || it.name.startsWith("http") ? "live" : it.name.replaceAll("(?i)\\.(mp4|ts|m3u8)$", "").replaceAll(" \\[(লাইভ|live) [^\\]]*\\]$", "");
+        String base = it.name == null || it.name.isEmpty() || it.name.startsWith("http") ? "live" : it.name.replaceAll("(?i)\\.(mp4|ts|m3u8)$", "").replaceAll(" \\[(লাইভ|live) [^\\]]*\\]$", "").replaceAll(" \\d{4}-\\d{2}-\\d{2} \\d{2}[:_]\\d{2}$", "");
         it.name = Store.clean(base + " [" + (T.bn ? "লাইভ " : "live ") + new SimpleDateFormat("yyyy-MM-dd HH-mm", Locale.US).format(new Date()) + "]" + (ok ? ".mp4" : ".ts"));
         it.total = out.length();
         it.done = it.total;

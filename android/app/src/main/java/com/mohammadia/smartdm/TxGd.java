@@ -9,9 +9,9 @@ final class TxGd {
         T.p("gd_bt_title", "টরেন্ট", "Torrent");
         T.p("gd_bt_note", "নামার সময় একই ফাইলের অংশ অন্যদের কাছেও যায়; শেষ হলে আর শেয়ার হয় না। বড় ফাইল হলে Wi-Fi ব্যবহার করুন।", "Parts of the file are also uploaded to others while downloading; sharing stops when it finishes. Use Wi-Fi for big files.");
         T.p("gd_bt_file", "টরেন্ট ফাইল বাছুন", "Choose a torrent file");
-        T.p("gd_live_note", "🔴 লাইভ চলছে: রেকর্ড শুরু হবে, \"রেকর্ড থামান\" চাপলে ফাইল সেভ হবে।", "🔴 Live now: recording will start. Tap \"Stop recording\" to save the file.");
+        T.p("gd_live_note", "🔴 লাইভ চলছে: রেকর্ড শুরু হবে, \"থামান\" চাপলে ফাইল সেভ হবে।", "🔴 Live now: recording will start. Tap \"Stop\" to save the file.");
         T.p("gd_live_start", "রেকর্ড শুরু", "Start recording");
-        T.p("gd_live_stop", "রেকর্ড থামান", "Stop recording");
+        T.p("gd_live_stop", "থামান", "Stop");
         T.p("gd_recording", "রেকর্ড হচ্ছে %s", "Recording %s");
         T.p("gd_no_live", "লাইভ স্ট্রিম পাওয়া যায়নি", "Live stream not found");
         T.p("gd_zip_show", "ZIP-এর ভেতরের ফাইল বেছে নিন", "Choose files inside the ZIP");
