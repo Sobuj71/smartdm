@@ -12,7 +12,7 @@ import android.view.View;
 import java.util.ArrayList;
 import java.util.List;
 
-/** নিজের আঁকা ছোট ভিউ: স্পিড গ্রাফ, কানেকশন বার, ব্লক প্রোগ্রেস বার */
+/** নিজের আঁকা ছোট ভিউ: স্পিড গ্রাফ, কানেকশন বার, সরু বার */
 public final class Views {
 
     /** গত কয়েক সেকেন্ডের স্পিডের রেখা */
@@ -109,51 +109,6 @@ public final class Views {
                 c.drawRect(x0, in, x0 + Ui.dp(1.6f), h - in, paint);
             }
             c.restore();
-        }
-    }
-
-    /** মূল প্রোগ্রেস বার: ছোট ছোট ব্লক, ছবির মতো */
-    public static class Blocks extends View {
-        float frac;
-        boolean indeterminate;
-        long t0 = System.currentTimeMillis();
-        final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        final RectF r = new RectF();
-
-        public Blocks(Context c) { super(c); }
-
-        public void set(float f, boolean ind) { frac = f; indeterminate = ind; invalidate(); }
-
-        @Override protected void onDraw(Canvas c) {
-            float w = getWidth(), h = getHeight();
-            float rad = h / 2f;
-            r.set(0, 0, w, h);
-            paint.setShader(null);
-            paint.setStyle(Paint.Style.FILL);
-            paint.setColor(Pal.track);
-            c.drawRoundRect(r, rad, rad, paint);
-            paint.setStyle(Paint.Style.STROKE);
-            paint.setStrokeWidth(Ui.dp(1.2f));
-            paint.setColor(Pal.stroke);
-            c.drawRoundRect(r, rad, rad, paint);
-            paint.setStyle(Paint.Style.FILL);
-            float in = Ui.dp(4);
-            float bw = Ui.dp(5), gap = Ui.dp(3);
-            float avail = w - 2 * in;
-            float start = 0, end;
-            if (indeterminate) {
-                float t = ((System.currentTimeMillis() - t0) % 1600) / 1600f;
-                start = avail * t * 1.3f - avail * 0.3f;
-                end = start + avail * 0.3f;
-                postInvalidateDelayed(40);
-            } else end = avail * Math.max(0, Math.min(1, frac));
-            paint.setShader(new LinearGradient(in, 0, in + avail, 0, Pal.accent2, Pal.accent, Shader.TileMode.CLAMP));
-            for (float x = 0; x + bw <= avail; x += bw + gap) {
-                if (x + bw < start || x > end) continue;
-                r.set(in + x, in, in + x + bw, h - in);
-                c.drawRoundRect(r, Ui.dp(1.5f), Ui.dp(1.5f), paint);
-            }
-            paint.setShader(null);
         }
     }
 
