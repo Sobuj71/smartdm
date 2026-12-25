@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -36,6 +37,9 @@ public class NowPlayingActivity extends Activity {
     ProgressBar spin;
     TextView title, artist, pos, dur, errText, speedChip, sleepChip, modeChip;
     LinearLayout ytmBtn;
+    ImageView bgArt;
+    View bgShade;
+    TextView repeatOne;
     SeekBar seek;
     LinearLayout queueBox;
     String shownKey = "", artKey = "";
@@ -62,6 +66,17 @@ public class NowPlayingActivity extends Activity {
         baseColor = Pal.dark ? 0xFF1E293B : 0xFFE2E8F0;
         root = new FrameLayout(this);
         paintBg(baseColor);
+        // পেছনে গানের ছবিটাই ঝাপসা করে (Android 12 থেকে); তার ওপর হালকা রঙের পর্দা যাতে লেখা পড়া যায়
+        bgArt = new ImageView(this);
+        bgArt.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        bgArt.setAlpha(Pal.dark ? 0.55f : 0.4f);
+        bgArt.setVisibility(View.GONE);
+        if (Build.VERSION.SDK_INT >= 31) {
+            try { bgArt.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(Ui.dp(40), Ui.dp(40), android.graphics.Shader.TileMode.CLAMP)); } catch (Exception ignored) { }
+        }
+        root.addView(bgArt, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+        bgShade = new View(this);
+        root.addView(bgShade, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
         sv = new ScrollView(this);
         sv.setFillViewport(true);
         col = Ui.col(this);
@@ -95,6 +110,9 @@ public class NowPlayingActivity extends Activity {
         spin = new ProgressBar(this);
         spin.setIndeterminateTintList(android.content.res.ColorStateList.valueOf(Color.WHITE));
         media.addView(spin, new FrameLayout.LayoutParams(Ui.dp(48), Ui.dp(48), Gravity.CENTER));
+        // ছবির ওপর বাঁয়ে টানলে পরের গান, ডানে টানলে আগের গান
+        Swipe.attach(media, () -> PlayerService.next(this), () -> PlayerService.prev(this), null);
+        media.setOnClickListener(v -> { });
         int side = getResources().getDisplayMetrics().widthPixels - Ui.dp(40);
         mediaLp = Ui.margins(Ui.lp(Ui.MATCH, Math.min(side, Ui.dp(360))), 0, 14, 0, 22);
         col.addView(media, mediaLp);
@@ -149,6 +167,10 @@ public class NowPlayingActivity extends Activity {
         ctl.setGravity(Gravity.CENTER);
         FrameLayout rp = Ui.iconBtn(this, Icon.REPEAT, Pal.sub, 44, v -> { PrefsX.repeat((PrefsX.repeat() + 1) % 3); refreshRepeat(); Ui.toast(this, T.s("mu_rep" + PrefsX.repeat())); });
         repeatIc = (ImageView) rp.getChildAt(0);
+        repeatOne = Ui.one(this, "1", 9.5f, Pal.onAccent, true);   // একটা গান বারবার: ছোট "১" চিহ্ন
+        repeatOne.setGravity(Gravity.CENTER);
+        repeatOne.setBackground(Ui.round(Pal.accent, 8));
+        rp.addView(repeatOne, new FrameLayout.LayoutParams(Ui.dp(15), Ui.dp(15), Gravity.END | Gravity.TOP));
         ctl.addView(rp);
         ctl.addView(Ui.iconBtn(this, Icon.PREV, Pal.text, 54, v -> PlayerService.prev(this)), Ui.margins(Ui.lp(Ui.dp(54), Ui.dp(54)), 10, 0, 6, 0));
         FrameLayout pb = new FrameLayout(this);
@@ -216,6 +238,11 @@ public class NowPlayingActivity extends Activity {
         int top = blend(c, Pal.bg, Pal.dark ? 0.55f : 0.35f);
         GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{top, Pal.bg, Pal.bg});
         root.setBackground(g);
+        if (bgShade != null) {   // ঝাপসা ছবির ওপর: ওপরে গানের রং, নিচে অ্যাপের রং
+            int bgA = Pal.bg & 0x00FFFFFF;
+            bgShade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{(top & 0x00FFFFFF) | 0x66000000, bgA | 0xB3000000, bgA | 0xF2000000}));
+        }
         getWindow().setStatusBarColor(top);
     }
 
@@ -252,7 +279,11 @@ public class NowPlayingActivity extends Activity {
         if (!t.thumb.equals(artKey)) {
             artKey = t.thumb;
             Img.load(art, t.thumb);
-            Img.get(t.thumb, bm -> paintBg(Img.average(bm, baseColor)));
+            Img.get(t.thumb, bm -> {
+                paintBg(Img.average(bm, baseColor));
+                if (Build.VERSION.SDK_INT >= 31) { bgArt.setImageBitmap(bm); bgArt.setVisibility(View.VISIBLE); }
+            });
+            if (t.thumb.isEmpty()) bgArt.setVisibility(View.GONE);
         }
         boolean video = PlayerService.videoMode && !t.isLocal();
         surf.setVisibility(video ? View.VISIBLE : View.GONE);
@@ -293,11 +324,33 @@ public class NowPlayingActivity extends Activity {
             if (i < at) continue;
             final int k = i;
             Music.Track t = q.get(i);
-            LinearLayout r = TabMusic.trackRow(this, t, i == at, v -> PlayerService.jump(this, k), null);
+            LinearLayout r = TabMusic.trackRow(this, t, i == at, v -> PlayerService.jump(this, k), i == at ? null : v -> queueMenu(v, k));
             queueBox.addView(r, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 8));
             shown++;
         }
         if (q.size() <= 1) queueBox.addView(Ui.text(this, T.s("mu_queue_hint"), 13, Pal.sub, false));
+    }
+
+    /** পরের গানের তালিকা সাজানো: এর পরে চালান, ওপরে/নিচে সরান, সরিয়ে দিন */
+    void queueMenu(View anchor, int k) {
+        android.widget.PopupMenu pm = new android.widget.PopupMenu(this, anchor);
+        int at = PlayerService.index;
+        if (k != at + 1) pm.getMenu().add(0, 1, 0, T.s("mu_q_next"));
+        if (k > at + 1) pm.getMenu().add(0, 2, 1, T.s("mu_q_up"));
+        if (k < PlayerService.queue.size() - 1) pm.getMenu().add(0, 3, 2, T.s("mu_q_down"));
+        pm.getMenu().add(0, 4, 3, T.s("mu_q_remove"));
+        pm.setOnMenuItemClickListener(mi -> {
+            switch (mi.getItemId()) {
+                case 1: PlayerService.move(k, PlayerService.index + 1); break;
+                case 2: PlayerService.move(k, k - 1); break;
+                case 3: PlayerService.move(k, k + 1); break;
+                case 4: PlayerService.remove(k); break;
+            }
+            shownQueue = -1;
+            update();
+            return true;
+        });
+        pm.show();
     }
 
     void shuffle() {
@@ -317,7 +370,8 @@ public class NowPlayingActivity extends Activity {
 
     void refreshRepeat() {
         int r = PrefsX.repeat();
-        repeatIc.setImageDrawable(new Icon(r == 0 ? Icon.REPEAT : Icon.REPEAT, r == 0 ? Pal.muted : Pal.accent));
+        repeatIc.setImageDrawable(new Icon(Icon.REPEAT, r == 0 ? Pal.muted : Pal.accent));
+        repeatOne.setVisibility(r == 2 ? View.VISIBLE : View.GONE);
     }
 
     void refreshMode() {

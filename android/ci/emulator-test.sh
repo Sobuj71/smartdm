@@ -57,6 +57,23 @@ music_tests() {
   adb shell cmd statusbar collapse
   start_main --ei tab 4
   shot 23b-mini-player-dark 3
+  # পরপর দুটো গান: প্রথমটা চলার সময় পরেরটার ঠিকানা আগে থেকে খোঁজা হয় কিনা, আর পরেরটা কত দ্রুত শুরু হয়
+  start_main --es test_music_queue "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3,https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3"
+  if wait_log "MUSIC prefetched next" 150; then
+    log "PREFETCH OK: $(adb logcat -d -s SmartDM:* | grep 'MUSIC prefetched next' | tail -1)"
+    P0=$(adb logcat -d -s SmartDM:* | grep -c "PLAYER playing")
+    adb shell input keyevent 87
+    for i in $(seq 1 30); do [ "$(adb logcat -d -s SmartDM:* | grep -c 'PLAYER playing')" -gt "$P0" ] && break; sleep 1; done
+    log "next song start: $(adb logcat -d -s SmartDM:* | grep 'PLAYER playing' | tail -1)"
+  else log "PREFETCH NOT SEEN: $(adb logcat -d -s SmartDM:* | grep -E 'MUSIC prefetch|PLAYER (playing|failed)' | tail -2 | cut -c1-200)"; FAIL=1; fi
+  shot 23c-nowplaying-blur-queue 3
+  # ছবির ওপর বাঁয়ে টানলে পরের গান
+  P1=$(adb logcat -d -s SmartDM:* | grep -c "PLAYER playing")
+  adb shell input swipe 900 700 150 720 120
+  for i in $(seq 1 30); do [ "$(adb logcat -d -s SmartDM:* | grep -c 'PLAYER playing')" -gt "$P1" ] && break; sleep 1; done
+  if [ "$(adb logcat -d -s SmartDM:* | grep -c 'PLAYER playing')" -gt "$P1" ]; then log "SWIPE NEXT OK"; else log "swipe next not seen"; fi
+  start_main --ei tab 4
+  shot 23d-mini-player-after-queue 3
   start_main --es test_spotify "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"
   if wait_log "MUSIC spotify" 60; then log "spotify: $(adb logcat -d -s SmartDM:* | grep 'MUSIC spotify' | tail -1)"; else log "SPOTIFY IMPORT NO ANSWER"; fi
   shot 24-spotify-import-dark 4

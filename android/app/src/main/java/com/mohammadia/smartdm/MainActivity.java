@@ -10,6 +10,8 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
+
+import java.util.ArrayList;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.Gravity;
@@ -79,6 +81,11 @@ public class MainActivity extends Activity {
         if (i.hasExtra("test_bar_bottom")) { PrefsX.barBottom(i.getBooleanExtra("test_bar_bottom", false)); tBr = null; }
         if (i.hasExtra("test_bar_compact")) { PrefsX.barCompact(i.getBooleanExtra("test_bar_compact", false)); tBr = null; }
         if (i.hasExtra("test_music_play")) { String u = i.getStringExtra("test_music_play"); h.postDelayed(() -> Music.playLink(this, u, ""), 600); }
+        if (i.hasExtra("test_music_queue")) {   // কয়েকটা লিংক পরপর: পরের গান আগে থেকে তৈরি হয় কিনা দেখা
+            ArrayList<Music.Track> l = new ArrayList<>();
+            for (String u : i.getStringExtra("test_music_queue").split(",")) if (!u.trim().isEmpty()) l.add(Music.linkTrack(u.trim(), ""));
+            h.postDelayed(() -> Music.play(this, l, 0), 600);
+        }
         if (i.hasExtra("test_spotify")) {
             String u = i.getStringExtra("test_spotify");
             h.postDelayed(() -> { select(4); if (tMu != null) tMu.importSpotify(u); }, 600);
