@@ -1,0 +1,92 @@
+shot 01-downloads-empty-dark
+music search: 12-25 06:54:37.612  3864  4886 I SmartDM : MUSIC search ytmusic n=30 q=top hits 2026
+shot 21-music-home-dark
+shot 21b-music-results-dark
+youtube stream failed here (expected on GitHub servers): 12-25 06:55:01.197  3864  3864 W SmartDM : PLAYER failed: সাইটটা এই ইন্টারনেট সংযোগ থেকে আপাতত ভিডিও দিচ্ছে না। একটু পরে, বা Wi-Fi/মোবাইল ডেটা বদলে আবার চেষ্টা করুন
+shot 22a-nowplaying-youtube-dark
+shot 22b-youtube-sign-in-page
+shot 22c-youtube-in-browser
+MUSIC STREAM OK: 12-25 06:55:50.970  3864  6433 I SmartDM : MUSIC resolved video=false alt=true id= ext=mp4 host=archive.org
+shot 22-nowplaying-dark
+media session state after leaving the app: 3 (3 = playing)
+BACKGROUND PLAY OK
+shot 23-notification-player
+shot 23b-mini-player-dark
+PREFETCH OK: 12-25 06:56:34.829  3864  6835 I SmartDM : MUSIC prefetched next in 3289ms id=
+NEXT BUFFERED: 12-25 06:56:36.420  3864  3864 I SmartDM : MUSIC next buffered in 1578ms id=
+next song start: 12-25 06:56:38.134  3864  3864 I SmartDM : PLAYER playing id= video=false waited=52ms ready=1
+NEXT FROM READY PLAYER OK
+shot 23c-nowplaying-blur-queue
+SWIPE NEXT OK
+shot 23d-mini-player-after-queue
+STUCK SONG HANDLED after 29s: 12-25 06:55:01.197  3864  3864 W SmartDM : PLAYER failed: সাইটটা এই ইন্টারনেট সংযোগ থেকে আপাতত ভিডিও দিচ্ছে না। একটু পরে, বা Wi-Fi/মোবাইল ডেটা বদলে আবার চেষ্টা  12-25 06:57:19.245  3864  3864 W SmartDM : PLAYER failed: ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না 
+shot 23e-stuck-song-message
+warm: 12-25 06:54:45.447  3864  4916 W SmartDM : MUSIC warm failed: WARNING: [youtube] No title found in player responses; falling back to title from initial data. Ot 
+spotify: 12-25 06:57:24.267  3864  7135 I SmartDM : MUSIC spotify playlist tracks=50
+shot 24-spotify-import-dark
+shot 25-browser-home-logos-dark
+shot 25b-browser-home-more-dark
+shot 26-browser-bar-bottom-dark
+shot 27-history-played-dark
+shot 40-music-home
+shot 41-music-search
+shot 46-music-merged-sources
+shot 42-music-suggest
+shot 43-music-library
+shot 44-music-playlist
+shot 45-music-accounts
+shot 28-music-light
+shot 29-nowplaying-light
+shot 30a-site-splash-dark
+shot 30-site-app-mode-dark
+shot 31-bars-hidden-dark
+shot 31b-bars-back-dark
+shot 32-full-screen-dark
+video play: 12-25 06:59:46.166  3864  3864 I SmartDM : PLAYER playing id= video=true waited=6166ms
+shot 33-player-video-dark
+PLAYER PIP OK
+shot 34-pip-player-home
+BROWSER PIP OK
+shot 35-pip-browser
+---- SmartDM log (music) ----
+12-25 06:54:37.612  3864  4886 I SmartDM : MUSIC search ytmusic n=30 q=top hits 2026
+12-25 06:54:45.447  3864  4916 W SmartDM : MUSIC warm failed: WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing
+12-25 06:54:54.553  3864  5133 W SmartDM : PLAYER resolve failed alt=false: WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing
+12-25 06:55:01.196  3864  5234 W SmartDM : PLAYER resolve failed alt=true: WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing
+12-25 06:55:01.197  3864  3864 W SmartDM : PLAYER failed: সাইটটা এই ইন্টারনেট সংযোগ থেকে আপাতত ভিডিও দিচ্ছে না। একটু পরে, বা Wi-Fi/মোবাইল ডেটা বদলে আবার চেষ্টা করুন
+12-25 06:55:43.389  3864  6240 I SmartDM : MUSIC resolved video=false alt=false id= ext=ogv host=archive.org
+12-25 06:55:46.043  3864  3864 W SmartDM : PLAYER error what=1 extra=-2147483648 alt=false
+12-25 06:55:50.970  3864  6433 I SmartDM : MUSIC resolved video=false alt=true id= ext=mp4 host=archive.org
+12-25 06:55:53.115  3864  3864 I SmartDM : PLAYER playing id= video=false waited=7070ms
+12-25 06:56:27.436  3864  6769 I SmartDM : MUSIC resolved video=false alt=false id= ext=mp3 host=www.soundhelix.com
+12-25 06:56:29.039  3864  3864 I SmartDM : PLAYER playing id= video=false waited=7530ms
+12-25 06:56:34.828  3864  6835 I SmartDM : MUSIC resolved video=false alt=false id= ext=mp3 host=www.soundhelix.com
+12-25 06:56:34.829  3864  6835 I SmartDM : MUSIC prefetched next in 3289ms id=
+12-25 06:56:36.420  3864  3864 I SmartDM : MUSIC next buffered in 1578ms id=
+12-25 06:56:38.134  3864  3864 I SmartDM : PLAYER playing id= video=false waited=52ms ready=1
+12-25 06:56:43.922  3864  3864 I SmartDM : PLAYER playing id= video=false waited=1674ms
+12-25 06:56:46.668  3864  3864 I SmartDM : MUSIC next buffered in 244ms id=
+12-25 06:57:04.807  3864  6999 W SmartDM : PLAYER resolve failed alt=false: ERROR: [generic] stuck-song: Unable to download webpage: timed out (caused by TransportError('timed out'))
+12-25 06:57:19.237  3864  7057 W SmartDM : PLAYER resolve failed alt=true: ERROR: [generic] stuck-song: Unable to download webpage: timed out (caused by TransportError('timed out'))
+12-25 06:57:19.245  3864  3864 W SmartDM : PLAYER failed: ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না
+12-25 06:57:24.267  3864  7135 I SmartDM : MUSIC spotify playlist tracks=50
+12-25 06:57:28.732  3864  4916 W SmartDM : MUSIC warm failed: WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing
+12-25 06:57:59.260  3864  4916 W SmartDM : MUSIC warm failed: WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing
+12-25 06:58:02.967  3864  7330 I SmartDM : MUSIC search ytmusic n=20 q=tum hi ho
+12-25 06:58:03.632  3864  4916 W SmartDM : MUSIC warm failed: WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing
+12-25 06:58:09.633  3864  4916 W SmartDM : MUSIC warm failed: WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing
+12-25 06:58:13.110  3864  4916 W SmartDM : MUSIC warm failed: WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing
+12-25 06:58:13.208  3864  7438 I SmartDM : MUSIC search ytmusic n=20 q=housewife
+12-25 06:58:18.541  3864  4916 W SmartDM : MUSIC warm failed: WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing
+12-25 06:58:23.651  3864  4916 W SmartDM : MUSIC warm failed: WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing
+12-25 06:58:45.796  3864  4916 W SmartDM : MUSIC warm failed: WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing
+12-25 06:58:58.378  3864  4916 W SmartDM : MUSIC warm failed: WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing
+12-25 06:59:38.139  3864  7831 I SmartDM : MUSIC resolved video=true alt=false id= ext=ogv host=archive.org
+12-25 06:59:39.996  3864  3864 W SmartDM : PLAYER error what=1 extra=-2147483648 alt=false
+12-25 06:59:44.140  3864  7880 I SmartDM : MUSIC resolved video=true alt=true id= ext=mp4 host=archive.org
+12-25 06:59:46.166  3864  3864 I SmartDM : PLAYER playing id= video=true waited=6166ms
+12-25 06:59:58.367  3864  3864 I SmartDM : PIP player true
+12-25 07:00:15.980  3864  3864 I SmartDM : PIP player false
+12-25 07:00:16.172  3864  3864 I SmartDM : PIP true
+12-25 07:00:22.060  3864  3864 I SmartDM : PIP false
+result FAIL=0
