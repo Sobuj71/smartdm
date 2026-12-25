@@ -10,7 +10,7 @@ const VIDEO_SITES = /(youtube\.com|youtu\.be|facebook\.com|fb\.watch|vimeo\.com|
 
 const urlName = (u) => { try { return decodeURIComponent(new URL(u).pathname.split('/').pop()); } catch (e) { return ''; } };
 const extOf = (n) => (/\.([a-z0-9]{1,5})$/i.exec(n || '') || [, ''])[1].toLowerCase();
-const catOf = (i) => { if (i.type === 'video' && !extOf(i.filename)) return 'video'; const e = extOf(i.filename || (i.url && urlName(i.url))); for (const k in CATS) if (CATS[k].includes(e)) return k; return 'other'; };
+const catOf = (i) => { if ((i.type === 'video' || i.type === 'live') && !extOf(i.filename)) return 'video'; const e = extOf(i.filename || (i.url && urlName(i.url))); for (const k in CATS) if (CATS[k].includes(e)) return k; return 'other'; };
 const fmt = (b) => { if (!b) return '0 B'; const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return b.toFixed(i ? 2 : 0) + ' ' + u[i]; };
 const hms = (s) => { s = Math.round(s); const p = (n) => String(n).padStart(2, '0'); return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -55,12 +55,13 @@ function row(i) {
   const name = i.filename || (i.type !== 'video' && urlName(i.url)) || '(নাম নির্ধারণ হচ্ছে…)';
   const live = ['downloading', 'queued'].includes(i.status);
   let st = ST[i.status], sub = '';
-  if (i.status === 'downloading') sub = i.conns > 1 ? `${i.conns} কানেকশন` : (i.type === 'video' ? 'ভিডিও' : '');
+  if (i.status === 'downloading') sub = i.type === 'live' ? `রেকর্ড হচ্ছে ${hms(i.secs)}` : i.type === 'torrent' ? `টরেন্ট • ${i.conns} কানেকশন` : i.conns > 1 ? `${i.conns} কানেকশন` : (i.type === 'video' ? 'ভিডিও' : '');
   if (i.status === 'scheduled') { st = i.inQueue ? 'কিউতে' : 'শিডিউল'; sub = i.scheduledAt ? new Date(i.scheduledAt).toLocaleString(curLang === 'en' ? 'en-US' : 'bn-BD-u-nu-latn') : ''; }
   if (i.status === 'error' || i.status === 'waiting') sub = i.error || ''; // নেটের বা ডেটা সীমার অপেক্ষার কারণ
   const prog = i.status === 'downloading' ? cellsHtml(i) : `<div class="pbar"><i style="width:${i.percent.toFixed(1)}%"></i></div>`;
   const psub = i.status === 'done' ? '100%' : `${i.percent.toFixed(1)}%${i.status === 'downloading' && i.conns > 1 ? ' • ' + i.conns + ' কানেকশন' : ''}${i.status === 'paused' ? ' • বিরতি' : ''}${i.status === 'scheduled' && i.inQueue ? ' • কিউতে' : ''}`;
-  const tag = i.scan && SCAN[i.scan] ? `<span class="tag ${SCAN[i.scan][0]}">${SCAN[i.scan][1]}</span>` : '';
+  const tag = (i.scan && SCAN[i.scan] ? `<span class="tag ${SCAN[i.scan][0]}">${SCAN[i.scan][1]}</span>` : '')
+    + (i.check ? `<span class="tag ${i.check.ok ? 'ok' : 'bad'}">${i.check.ok ? 'হ্যাশ মিলেছে' : 'হ্যাশ মেলেনি'}</span>` : '');
   return `<tr class="row st-${i.status}${selected === i.id ? ' sel' : ''}" data-id="${i.id}"${i.status === 'done' ? ' draggable="true"' : ''}>
   <td><div class="fname">${(window.SDMX && SDMX.icon(i, render)) || `<div class="ft c-${c}">${esc(ext)}</div>`}<span class="nm" title="${esc(i.note ? name + ' — ' + i.note : name)}">${esc(name)}${i.note ? `<small class="note">${esc(i.note)}</small>` : ''}</span>${tag}</div></td>
   <td>${i.size ? fmt(i.size) : '—'}</td>
@@ -100,17 +101,32 @@ $('#list').addEventListener('contextmenu', (e) => {
   const c = e.target.closest('tr.row'); if (!c) return; e.preventDefault(); selected = c.dataset.id; render();
   const i = items.get(selected), done = i.status === 'done', run = ['downloading', 'queued', 'waiting'].includes(i.status);
   const m = (a, t, dis) => `<div data-a="${a}"${dis ? ' class="dis"' : ''}>${t}</div>`;
-  const x = $('#ctx'); x.innerHTML = m('open', 'খুলুন', !done) + m('folder', 'ফোল্ডার খুলুন') + m('detail', 'বিস্তারিত দেখুন', done) + '<hr>' + m('resume', 'চালু করুন', run || done) + m('pause', 'বিরতি', !run) + '<hr>' + m('redo', 'আবার ডাউনলোড') + m('url', 'লিংক বদলান (মেয়াদ শেষ হলে)', done || i.type === 'video') + m('queue', i.inQueue ? 'কিউ থেকে সরান' : 'কিউতে যোগ করুন', done) + m('copy', 'লিংক কপি') + '<hr>' + m('del', 'মুছুন') + m('prop', 'প্রপার্টিজ');
+  const x = $('#ctx'); x.innerHTML = m('open', 'খুলুন', !done) + m('folder', 'ফোল্ডার খুলুন') + m('detail', 'বিস্তারিত দেখুন', done) + '<hr>' + m('resume', 'চালু করুন', run || done) + m('pause', i.type === 'live' ? 'রেকর্ড থামান' : 'বিরতি', !run) + '<hr>' + m('redo', 'আবার ডাউনলোড') + m('url', 'লিংক বদলান (মেয়াদ শেষ হলে)', done || i.type !== 'file') + m('queue', i.inQueue ? 'কিউ থেকে সরান' : 'কিউতে যোগ করুন', done) + m('copy', 'লিংক কপি') + m('hash', 'হ্যাশ যাচাই', !done) + '<hr>' + m('del', 'মুছুন') + m('prop', 'প্রপার্টিজ');
   x.hidden = false; x.style.left = Math.min(e.clientX, innerWidth - 240) + 'px'; x.style.top = Math.min(e.clientY, innerHeight - 400) + 'px';
 });
 document.addEventListener('click', (e) => {
   const x = $('#ctx'); const d = e.target.closest('#ctx [data-a]'); if (!d) { x.hidden = true; return; } x.hidden = true;
   const id = selected, a = d.dataset.a, i = items.get(id); if (!i) return;
   if (a === 'open') dm.openFile(id); else if (a === 'folder') dm.openFolder(id); else if (a === 'detail') dm.popup(id); else if (a === 'resume') dm.resume(id); else if (a === 'pause') dm.pause(id);
-  else if (a === 'redo') dm.redownload(id); else if (a === 'url') openUrlDlg(id); else if (a === 'queue') dm.setQueue(id, !i.inQueue); else if (a === 'copy') dm.copy(i.url); else if (a === 'del') askDelete(id);
-  else if (a === 'prop') { $('#propTxt').textContent = `${T('নাম')}: ${i.filename}\n${i.note ? T('বিবরণ') + ': ' + i.note + '\n' : ''}${T('লিংক')}: ${i.url}\n${T('ফোল্ডার')}: ${i.dir}\n${T('সাইজ')}: ${fmt(i.size)}\n${T('ধরন')}: ${i.type === 'video' ? T('ভিডিও (yt-dlp)') : T('ফাইল')}\n${T('রিজিউম সুবিধা')}: ${i.resumable ? T('হ্যাঁ') : T('না/জানা নেই')}\n${T('অবস্থা')}: ${T(ST[i.status])}`; $('#dlgProp').showModal(); }
+  else if (a === 'redo') dm.redownload(id); else if (a === 'url') openUrlDlg(id); else if (a === 'queue') dm.setQueue(id, !i.inQueue); else if (a === 'copy') dm.copy(i.url); else if (a === 'del') askDelete(id); else if (a === 'hash') openHash(id);
+  else if (a === 'prop') { $('#propTxt').textContent = `${T('নাম')}: ${i.filename}\n${i.note ? T('বিবরণ') + ': ' + i.note + '\n' : ''}${T('লিংক')}: ${i.url}\n${T('ফোল্ডার')}: ${i.dir}\n${T('সাইজ')}: ${fmt(i.size)}\n${T('ধরন')}: ${T({ video: 'ভিডিও (yt-dlp)', torrent: 'টরেন্ট', zip: 'ZIP-এর ভেতরের ফাইল', live: 'লাইভ রেকর্ড' }[i.type] || 'ফাইল')}\n${T('রিজিউম সুবিধা')}: ${i.resumable ? T('হ্যাঁ') : T('না/জানা নেই')}\n${T('অবস্থা')}: ${T(ST[i.status])}`; $('#dlgProp').showModal(); }
 });
 $('#closeProp').onclick = () => $('#dlgProp').close();
+
+// ===== হ্যাশ যাচাই =====
+let hashId = null;
+async function openHash(id) {
+  hashId = id; $('#hsWant').value = ''; $('#hsGot').value = ''; $('#hsMsg').textContent = 'হিসাব করা হচ্ছে…'; $('#dlgHash').showModal();
+  const r = await dm.hashOf(id); if (hashId !== id) return;
+  $('#hsMsg').textContent = r.ok ? '' : r.error; if (r.ok) $('#hsGot').value = r.v;
+}
+$('#hsCheck').onclick = async () => {
+  $('#hsMsg').textContent = 'হিসাব করা হচ্ছে…';
+  const r = await dm.verify(hashId, $('#hsWant').value);
+  $('#hsMsg').textContent = !r.ok ? r.error : r.v.ok ? '✅ মিলেছে: ফাইলটা ঠিকমতো নেমেছে।' : '❌ মেলেনি: ফাইলটা নষ্ট বা আলাদা হতে পারে।';
+};
+$('#hsCopy').onclick = () => $('#hsGot').value && dm.copy($('#hsGot').value);
+$('#hsClose').onclick = () => { hashId = null; $('#dlgHash').close(); };
 
 // ===== মোট স্পিড, চার্ট, ডিস্ক, স্ট্যাটাস বার =====
 const hist = new Array(60).fill(0); let peak = 0, diskFree = 0, diskTotalGuess = 0;
@@ -154,7 +170,7 @@ dm.list().then((l) => { l.forEach((v) => items.set(v.id, v)); render(); });
 let fmtSel = null, probeTimer = null, probeSeq = 0;
 function setAddIcon(name, video) { const c = catOf({ filename: name, type: video ? 'video' : 'file' }); const e = (extOf(name) || (video ? 'vid' : '?')).toUpperCase(); $('#addIco').className = 'ico big c-' + c; $('#addIco').innerHTML = `${ICON[c]}<span>${esc(e)}</span>`; }
 let fromBrowser = null; // ব্রাউজার থেকে এলে referrer/cookie মনে রাখা
-async function resetAdd() { fromBrowser = null; ['#url', '#fname', '#when', '#aUser', '#aPass'].forEach((k) => ($(k).value = '')); $('#useAuth').checked = false; $('#authRow').hidden = true; $('#dupWarn').hidden = true; $('#toQueue').checked = true; $('#fsize').textContent = ''; $('#isVideo').checked = false; $('#vbox').hidden = true; $('#schedRow').hidden = true; $('#addErr').textContent = ''; fmtSel = null; setAddIcon('', false); if (window.SDMX) SDMX.reset(); await AddForm.reset(); }
+async function resetAdd() { fromBrowser = null; ['#url', '#fname', '#when', '#aUser', '#aPass'].forEach((k) => ($(k).value = '')); $('#useAuth').checked = false; $('#authRow').hidden = true; $('#dupWarn').hidden = true; $('#toQueue').checked = true; $('#fsize').textContent = ''; $('#isVideo').checked = false; $('#vbox').hidden = true; $('#schedRow').hidden = true; $('#addErr').textContent = ''; fmtSel = null; setAddIcon('', false); if (window.SDMX) SDMX.reset(); ADDX.reset(); await AddForm.reset(); }
 $('#btnAdd').onclick = async () => { await resetAdd(); $('#dlgAdd').showModal(); $('#url').focus(); };
 $('#cancelAdd').onclick = () => $('#dlgAdd').close();
 $('#dlgAdd').addEventListener('close', () => AddForm.stop());
@@ -163,11 +179,16 @@ $('#btnLater').onclick = () => { $('#schedRow').hidden = !$('#schedRow').hidden;
 $('#url').oninput = () => { clearTimeout(probeTimer); probeTimer = setTimeout(inspect, 600); };
 $('#isVideo').onchange = inspect;
 async function inspect() {
-  const url = $('#url').value.trim(); if (!/^https?:\/\//i.test(url)) return; const seq = ++probeSeq; $('#addErr').textContent = ''; AddForm.checking();
+  const url = $('#url').value.trim(); if (!/^https?:\/\//i.test(url) && !ADDX.isTorrent(url)) return; const seq = ++probeSeq; $('#addErr').textContent = ''; AddForm.checking(); ADDX.checking();
   $('#dupWarn').hidden = !(await dm.findUrl(url)); if (seq !== probeSeq) return;
   const sx = { dir: () => AddForm.dir(), close: () => $('#dlgAdd').close() }; // প্লেলিস্ট (extras.js)
   if (window.SDMX && await SDMX.isPlaylistOnly(url)) { if (seq !== probeSeq) return; $('#isVideo').checked = true; AddForm.category('video'); setAddIcon('x.mp4', true); SDMX.playlist(url, { ...sx, onlyPlaylist: true }); return; }
-  const video = $('#isVideo').checked || VIDEO_SITES.test(url);
+  if (ADDX.isTorrent(url)) {
+    $('#isVideo').checked = false; $('#vbox').hidden = true; ADDX.torrent(); $('#fsize').textContent = '';
+    const dn = /[?&]dn=([^&]+)/.exec(url); let name = ''; try { name = dn ? decodeURIComponent(dn[1].replace(/\+/g, ' ')) : /^magnet:/i.test(url) ? '' : urlName(url) || url.split(/[\\/]/).pop(); } catch (e) { /* নাম পরে আসবে */ }
+    $('#fname').value = name.replace(/\.torrent$/i, ''); setAddIcon('', false); AddForm.category('other'); return;
+  }
+  const video = $('#isVideo').checked || VIDEO_SITES.test(url) || ADDX.isM3u8(url);
   if (video) {
     $('#isVideo').checked = true; $('#fsize').textContent = 'যাচাই হচ্ছে…';
     const r = await dm.videoInfo(url); if (seq !== probeSeq) return; $('#fsize').textContent = '';
@@ -177,11 +198,12 @@ async function inspect() {
     $('#vchips').innerHTML = v.options.map((o, k) => `<div class="chip${k === (v.options.length > 2 ? 1 : 0) ? ' on' : ''}" data-k="${k}"><b>${esc(o.ext)}</b>${esc(o.label)}</div>`).join('');
     const pre = v.options.length > 2 ? 1 : 0; fmtSel = v.options[pre].format; $('#vchips').onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; document.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c)); fmtSel = v.options[+c.dataset.k].format; };
     if (window.SDMX) SDMX.videoExtras(v, url, sx);
+    ADDX.live(v.live);
   } else {
     $('#vbox').hidden = true; $('#fsize').textContent = 'যাচাই হচ্ছে…';
     const r = await dm.probe(url, fromBrowser); if (seq !== probeSeq) return;
     if (!r.ok) { $('#fsize').textContent = ''; $('#addErr').textContent = r.error; return; }
-    $('#fsize').textContent = r.v.size ? fmt(r.v.size) : 'সাইজ অজানা'; if (!$('#fname').value) $('#fname').value = r.v.name; setAddIcon($('#fname').value, false); AddForm.auto($('#fname').value, catOf({ filename: $('#fname').value, type: 'file' })); AddForm.probed(url, fromBrowser, r.v);
+    $('#fsize').textContent = r.v.size ? fmt(r.v.size) : 'সাইজ অজানা'; if (!$('#fname').value) $('#fname').value = r.v.name; setAddIcon($('#fname').value, false); AddForm.auto($('#fname').value, catOf({ filename: $('#fname').value, type: 'file' })); AddForm.probed(url, fromBrowser, r.v); ADDX.zip(url, $('#fname').value, fromBrowser, r.v, sx);
   }
 }
 $('#btnCopyUrl').onclick = () => { const u = $('#url').value.trim(); if (u) dm.copy(u); };
@@ -194,7 +216,7 @@ $('#doAdd').onclick = async () => {
   const video = $('#isVideo').checked, auth = $('#useAuth').checked;
   await AddForm.remember();
   const extra = AddForm.payload(later);
-  const r = await dm.add({ ...extra, url, filename: video ? '' : $('#fname').value.trim(), dir: AddForm.dir(), video, scheduledAt: at, format: video ? fmtSel : null,
+  const r = await dm.add({ ...extra, ...ADDX.payload(video), url, filename: video ? '' : $('#fname').value.trim(), dir: AddForm.dir(), video, scheduledAt: at, format: video ? fmtSel : null,
     queue: later && !at && $('#toQueue').checked, user: auth ? $('#aUser').value : '', pass: auth ? $('#aPass').value : '', subs: video && window.SDMX ? SDMX.opts().subs : false,
     referrer: fromBrowser && fromBrowser.referrer, cookie: fromBrowser && fromBrowser.cookie });
   if (!r.ok) { $('#addErr').textContent = r.error; return; }

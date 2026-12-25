@@ -81,7 +81,7 @@ app.whenReady().then(async () => {
   try { cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8')); } catch (e) { /* defaults */ }
   const defaultDir = cfg.defaultDir || path.join(app.getPath('downloads'), 'SmartDM');
   manager = new DownloadManager({ dataDir, defaultDir, maxActive: cfg.maxActive || 3, maxSegments: cfg.maxSegments || 8, speedLimit: cfg.speedLimit || 0, scheduler: cfg.scheduler,
-    ytdlpPath: process.env.SMARTDM_YTDLP || binPath('yt-dlp.exe') || binPath('yt-dlp') || 'yt-dlp', ffmpegPath: binPath('ffmpeg.exe') ? path.dirname(binPath('ffmpeg.exe')) : null, jsRuntime: process.execPath });
+    ytdlpPath: process.env.SMARTDM_YTDLP || binPath('yt-dlp.exe') || binPath('yt-dlp') || 'yt-dlp', ffmpegPath: binPath('ffmpeg.exe') ? path.dirname(binPath('ffmpeg.exe')) : null, aria2Path: binPath('aria2c.exe') || binPath('aria2c') || 'aria2c', jsRuntime: process.execPath });
   for (const i of manager.items.values()) if (i.type === 'video' && i.status === 'done') manager.resolveFile(i); // পুরনো সম্পন্ন ভিডিওর নাম/সাইজ ঠিক করা
   let extSeenAt = cfg.extSeenAt || 0;
   // অতিরিক্ত সেটিংস: প্রক্সি, ক্লিপবোর্ড, অ্যান্টিভাইরাস, থিম, সম্পন্ন হলে নোটিফিকেশন
@@ -106,6 +106,13 @@ app.whenReady().then(async () => {
   ipcMain.handle('dm:resizeSelf', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const { screen } = require('electron'); const wa = screen.getDisplayMatching(w.getBounds()).workArea; const b = w.getContentBounds(); // ভেতরের অংশের মাপ, যাতে Windows-এর ফ্রেমে হিসাব না ভোলে
     const nh = Math.max(180, Math.min(Math.round(+h || b.height), wa.height - 40)); w.setContentBounds({ x: b.x, y: Math.max(wa.y, Math.min(b.y + Math.round((b.height - nh) / 2), wa.y + wa.height - nh)), width: b.width, height: nh }); });
   ipcMain.handle('dm:fitAdd', (e, h) => { const w = BrowserWindow.fromWebContents(e.sender); if (!w || w === win) return; const { screen } = require('electron'); const wa = screen.getDisplayMatching(w.getBounds()).workArea; if (w.isMaximized()) return; const nh = Math.max(240, Math.min(Math.round(+h || SIZES.add.height), wa.height - 40)); const b = w.getContentBounds(); if (Math.abs(b.height - nh) > 1) w.setContentBounds({ x: b.x, y: Math.max(wa.y + 10, Math.round(wa.y + (wa.height - nh) / 2)), width: b.width, height: nh }); });
+  const fromHeaders = (h) => (h && typeof h === 'object' ? { ...(h.cookie ? { Cookie: String(h.cookie) } : {}), ...(h.referrer ? { Referer: String(h.referrer) } : {}) } : {});
+  const reply = (p) => p.then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message }));
+  ipcMain.handle('dm:zipList', (e, url, h) => reply(manager.listZip(String(url), fromHeaders(h))));
+  ipcMain.handle('dm:zipAdd', (e, url, list, c) => manager.addZipEntries(String(url), list, c && typeof c === 'object' ? { dir: c.dir || undefined, referrer: c.referrer || '', cookie: c.cookie || '' } : {}));
+  ipcMain.handle('dm:pickTorrent', async (e) => { const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { properties: ['openFile'], filters: [{ name: 'Torrent', extensions: ['torrent'] }] }); return r.canceled ? null : r.filePaths[0]; });
+  ipcMain.handle('dm:hashOf', (e, id) => reply(manager.hashOf(id)));
+  ipcMain.handle('dm:verify', (e, id, h) => reply(manager.verify(id, h)));
   ipcMain.handle('dm:probe', (e, url, h) => manager.probeUrl(url, h && typeof h === 'object' ? { ...(h.cookie ? { Cookie: String(h.cookie) } : {}), ...(h.referrer ? { Referer: String(h.referrer) } : {}) } : {}).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
   // নতুন ডাউনলোড জানালার স্পিড মিটার: প্রতি জানালায় একবারে একটাই মাপ
   const speedTests = new Map();
@@ -255,7 +262,9 @@ app.whenReady().then(async () => {
   setInterval(() => {
     let t = ''; try { t = clipboard.readText().trim(); } catch (e) { return; }
     if (t === lastClip) return; lastClip = t;
-    if (!opt.clipboard || t.length > 2000 || /\s/.test(t) || !/^https?:\/\//i.test(t) || manager.findByUrl(t)) return;
+    if (!opt.clipboard) return;
+    if (/^magnet:\?xt=/i.test(t) && t.length < 8000 && !/\s/.test(t)) { if (!manager.findByUrl(t)) openAddWindow({ url: t }); return; }
+    if (t.length > 2000 || /\s/.test(t) || !/^https?:\/\//i.test(t) || manager.findByUrl(t)) return;
     let pathname = ''; try { pathname = new URL(t).pathname; } catch (e) { return; }
     if (CLIP_EXT.test(pathname)) openAddWindow({ url: t });
   }, 1000).unref();

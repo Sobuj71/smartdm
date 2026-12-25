@@ -24,7 +24,7 @@ function render(v) {
   $('ttl').textContent = `${pct.toFixed(1)}% — SmartDM — ${name}`;
   $('url').textContent = v.url || ''; $('url').title = v.url || '';
   $('ext').textContent = (v.type === 'video' && !/\.\w+$/.test(name) ? 'VID' : ((name.split('.').pop() || 'FILE').slice(0, 4))).toUpperCase();
-  const st = done ? T('সম্পন্ন') : v.status === 'error' ? T('ত্রুটি') : v.status === 'paused' ? T('বিরতি দেওয়া আছে') : v.status === 'queued' ? T('অপেক্ষায়…') : v.status === 'scheduled' ? T('শিডিউল') : v.status === 'waiting' ? T('অপেক্ষা') : (v.type === 'video' ? T('ভিডিও নামছে…') : T('ডেটা আসছে…'));
+  const st = done ? T('সম্পন্ন') : v.status === 'error' ? T('ত্রুটি') : v.status === 'paused' ? T('বিরতি দেওয়া আছে') : v.status === 'queued' ? T('অপেক্ষায়…') : v.status === 'scheduled' ? T('শিডিউল') : v.status === 'waiting' ? T('অপেক্ষা') : (v.type === 'video' ? T('ভিডিও নামছে…') : v.type === 'live' ? `${T('রেকর্ড হচ্ছে')} ${hms(v.secs || 0)}` : T('ডেটা আসছে…'));
   $('stTxt').textContent = st; $('dot').style.background = done ? 'var(--ok)' : v.status === 'error' ? 'var(--danger)' : active ? 'var(--accent)' : 'var(--muted)';
   const conns = v.conns || (active ? 1 : 0);
   $('connPill').textContent = `${conns} ${T('কানেকশন চালু')}`; $('connPill2').textContent = `${v.segs ? v.segs.length : conns} ${T('কানেকশন')}`;
@@ -32,13 +32,14 @@ function render(v) {
   $('cDone').textContent = fmt(v.downloaded); $('cPct').textContent = `(${pct.toFixed(2)}%)`;
   $('cRate').textContent = active ? fmt(v.speed) + '/s' : '—';
   $('cEta').textContent = done ? '0' : active && v.eta ? hms(v.eta) : '—';
-  $('cRes').textContent = v.type === 'video' ? T('হ্যাঁ') : v.resumable ? T('হ্যাঁ') : v.size ? T('না') : '—';
+  $('cRes').textContent = v.type === 'video' || v.type === 'torrent' ? T('হ্যাঁ') : v.type === 'live' ? T('না') : v.resumable ? T('হ্যাঁ') : v.size ? T('না') : '—';
   showOrb(v, name);
   const msg = $('msg'); msg.className = 'msg'; msg.textContent = '';
-  if (done) { msg.textContent = T('সম্পন্ন') + ' — ' + (v.dir || ''); msg.classList.add('ok'); }
+  if (done && v.check && !v.check.ok) { msg.textContent = T('হ্যাশ মেলেনি'); msg.classList.add('err'); }
+  else if (done) { msg.textContent = T('সম্পন্ন') + ' — ' + (v.dir || '') + (v.check ? ' • ' + T('হ্যাশ মিলেছে') : ''); msg.classList.add('ok'); }
   else if (v.status === 'error') { msg.textContent = v.error || T('ত্রুটি হয়েছে'); msg.classList.add('err'); }
   else if (v.status === 'waiting') msg.textContent = v.error || '';
-  $('bPause').hidden = done; $('pauseTxt').textContent = active || v.status === 'queued' || v.status === 'waiting' ? T('বিরতি') : T('আবার চালু');
+  $('bPause').hidden = done; $('pauseTxt').textContent = active || v.status === 'queued' || v.status === 'waiting' ? (v.type === 'live' ? T('রেকর্ড থামান') : T('বিরতি')) : T('আবার চালু');
   $('bOpen').hidden = !done; $('bCancel').hidden = done; $('bLimit').hidden = done;
   segMap($('segmap'), v); segMap($('segmap2'), v);
   const segs = v.segInfo || [];

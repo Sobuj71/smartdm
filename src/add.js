@@ -6,7 +6,7 @@ const ICON = { video: '▶', program: '▣', music: '♪', compressed: '▤', do
 const VIDEO_SITES = /(youtube\.com|youtu\.be|facebook\.com|fb\.watch|vimeo\.com|dailymotion\.com|tiktok\.com|instagram\.com|twitter\.com|x\.com)\//i;
 const urlName = (u) => { try { return decodeURIComponent(new URL(u).pathname.split('/').pop()); } catch (e) { return ''; } };
 const extOf = (n) => (/\.([a-z0-9]{1,5})$/i.exec(n || '') || [, ''])[1].toLowerCase();
-const catOf = (i) => { if (i.type === 'video' && !extOf(i.filename)) return 'video'; const e = extOf(i.filename || (i.url && urlName(i.url))); for (const k in CATS) if (CATS[k].includes(e)) return k; return 'other'; };
+const catOf = (i) => { if ((i.type === 'video' || i.type === 'live') && !extOf(i.filename)) return 'video'; const e = extOf(i.filename || (i.url && urlName(i.url))); for (const k in CATS) if (CATS[k].includes(e)) return k; return 'other'; };
 const fmt = (b) => { if (!b) return '0 B'; const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return b.toFixed(i ? 2 : 0) + ' ' + u[i]; };
 const hms = (s) => { s = Math.round(s); const p = (n) => String(n).padStart(2, '0'); return `${p(Math.floor(s / 3600))}:${p(Math.floor((s % 3600) / 60))}:${p(s % 60)}`; };
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -15,18 +15,23 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
 let fmtSel = null, probeTimer = null, probeSeq = 0;
 function setAddIcon(name, video) { const c = catOf({ filename: name, type: video ? 'video' : 'file' }); const e = (extOf(name) || (video ? 'vid' : '?')).toUpperCase(); $('#addIco').className = 'ico big c-' + c; $('#addIco').innerHTML = `${ICON[c]}<span>${esc(e)}</span>`; }
 let fromBrowser = null; // ব্রাউজার থেকে এলে referrer/cookie মনে রাখা
-async function resetAdd() { fromBrowser = null; ['#url', '#fname', '#when', '#aUser', '#aPass'].forEach((k) => ($(k).value = '')); $('#useAuth').checked = false; $('#authRow').hidden = true; $('#dupWarn').hidden = true; $('#toQueue').checked = true; $('#fsize').textContent = ''; $('#isVideo').checked = false; $('#vbox').hidden = true; $('#schedRow').hidden = true; $('#addErr').textContent = ''; fmtSel = null; setAddIcon('', false); if (window.SDMX) SDMX.reset(); await AddForm.reset(); }
+async function resetAdd() { fromBrowser = null; ['#url', '#fname', '#when', '#aUser', '#aPass'].forEach((k) => ($(k).value = '')); $('#useAuth').checked = false; $('#authRow').hidden = true; $('#dupWarn').hidden = true; $('#toQueue').checked = true; $('#fsize').textContent = ''; $('#isVideo').checked = false; $('#vbox').hidden = true; $('#schedRow').hidden = true; $('#addErr').textContent = ''; fmtSel = null; setAddIcon('', false); if (window.SDMX) SDMX.reset(); ADDX.reset(); await AddForm.reset(); }
 $('#cancelAdd').onclick = () => window.close();
 $('#pick').onclick = async () => { const d = await dm.chooseDir(); if (d) AddForm.setDir(d); };
 $('#btnLater').onclick = () => { $('#schedRow').hidden = !$('#schedRow').hidden; AddForm.sync(); };
 $('#url').oninput = () => { clearTimeout(probeTimer); probeTimer = setTimeout(inspect, 600); };
 $('#isVideo').onchange = inspect;
 async function inspect() {
-  const url = $('#url').value.trim(); if (!/^https?:\/\//i.test(url)) return; const seq = ++probeSeq; $('#addErr').textContent = ''; AddForm.checking();
+  const url = $('#url').value.trim(); if (!/^https?:\/\//i.test(url) && !ADDX.isTorrent(url)) return; const seq = ++probeSeq; $('#addErr').textContent = ''; AddForm.checking(); ADDX.checking();
   $('#dupWarn').hidden = !(await dm.findUrl(url)); if (seq !== probeSeq) return;
   const sx = { dir: () => AddForm.dir(), close: () => window.close() }; // প্লেলিস্ট (extras.js)
   if (window.SDMX && await SDMX.isPlaylistOnly(url)) { if (seq !== probeSeq) return; $('#isVideo').checked = true; AddForm.category('video'); setAddIcon('x.mp4', true); SDMX.playlist(url, { ...sx, onlyPlaylist: true }); return; }
-  const video = $('#isVideo').checked || VIDEO_SITES.test(url);
+  if (ADDX.isTorrent(url)) {
+    $('#isVideo').checked = false; $('#vbox').hidden = true; ADDX.torrent(); $('#fsize').textContent = '';
+    const dn = /[?&]dn=([^&]+)/.exec(url); let name = ''; try { name = dn ? decodeURIComponent(dn[1].replace(/\+/g, ' ')) : /^magnet:/i.test(url) ? '' : urlName(url) || url.split(/[\\/]/).pop(); } catch (e) { /* নাম পরে আসবে */ }
+    $('#fname').value = name.replace(/\.torrent$/i, ''); setAddIcon('', false); AddForm.category('other'); return;
+  }
+  const video = $('#isVideo').checked || VIDEO_SITES.test(url) || ADDX.isM3u8(url);
   if (video) {
     $('#isVideo').checked = true; $('#fsize').textContent = 'যাচাই হচ্ছে…';
     const r = await dm.videoInfo(url); if (seq !== probeSeq) return; $('#fsize').textContent = '';
@@ -36,11 +41,12 @@ async function inspect() {
     $('#vchips').innerHTML = v.options.map((o, k) => `<div class="chip${k === (v.options.length > 2 ? 1 : 0) ? ' on' : ''}" data-k="${k}"><b>${esc(o.ext)}</b>${esc(o.label)}</div>`).join('');
     const pre = v.options.length > 2 ? 1 : 0; fmtSel = v.options[pre].format; $('#vchips').onclick = (e) => { const c = e.target.closest('.chip'); if (!c) return; document.querySelectorAll('.chip').forEach((x) => x.classList.toggle('on', x === c)); fmtSel = v.options[+c.dataset.k].format; };
     if (window.SDMX) SDMX.videoExtras(v, url, sx);
+    ADDX.live(v.live);
   } else {
     $('#vbox').hidden = true; $('#fsize').textContent = 'যাচাই হচ্ছে…';
     const r = await dm.probe(url, fromBrowser); if (seq !== probeSeq) return;
     if (!r.ok) { $('#fsize').textContent = ''; $('#addErr').textContent = r.error; return; }
-    $('#fsize').textContent = r.v.size ? fmt(r.v.size) : 'সাইজ অজানা'; if (!$('#fname').value) $('#fname').value = r.v.name; setAddIcon($('#fname').value, false); AddForm.auto($('#fname').value, catOf({ filename: $('#fname').value, type: 'file' })); AddForm.probed(url, fromBrowser, r.v);
+    $('#fsize').textContent = r.v.size ? fmt(r.v.size) : 'সাইজ অজানা'; if (!$('#fname').value) $('#fname').value = r.v.name; setAddIcon($('#fname').value, false); AddForm.auto($('#fname').value, catOf({ filename: $('#fname').value, type: 'file' })); AddForm.probed(url, fromBrowser, r.v); ADDX.zip(url, $('#fname').value, fromBrowser, r.v, sx);
   }
 }
 $('#btnCopyUrl').onclick = () => { const u = $('#url').value.trim(); if (u) dm.copy(u); };
@@ -53,7 +59,7 @@ $('#doAdd').onclick = async () => {
   const video = $('#isVideo').checked, auth = $('#useAuth').checked;
   await AddForm.remember();
   const extra = AddForm.payload(later);
-  const r = await dm.add({ ...extra, url, filename: video ? '' : $('#fname').value.trim(), dir: AddForm.dir(), video, scheduledAt: at, format: video ? fmtSel : null,
+  const r = await dm.add({ ...extra, ...ADDX.payload(video), url, filename: video ? '' : $('#fname').value.trim(), dir: AddForm.dir(), video, scheduledAt: at, format: video ? fmtSel : null,
     queue: later && !at && $('#toQueue').checked, user: auth ? $('#aUser').value : '', pass: auth ? $('#aPass').value : '', subs: video && window.SDMX ? SDMX.opts().subs : false,
     referrer: fromBrowser && fromBrowser.referrer, cookie: fromBrowser && fromBrowser.cookie });
   if (!r.ok) { $('#addErr').textContent = r.error; return; }

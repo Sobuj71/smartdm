@@ -440,3 +440,10 @@ body.t-mac dialog.glass .dhead{background:#faf9fb}
 /* ইংরেজি শব্দ লম্বা, তাই একটু বেশি জায়গা */
 html[lang=en] .toolbar .selwrap select{max-width:150px}
 html[lang=en] .c-name{width:19%}html[lang=en] .c-cat{width:12%}html[lang=en] .c-q{width:8%}
+
+/* ZIP-এর ভেতরের ফাইলের তালিকা */
+.ziplist { max-height: 220px; overflow: auto; display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.ziplist .chk { display: flex; gap: 8px; align-items: center; }
+.ziplist .chk span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.ziplist .chk[hidden] { display: none; }
+#zipBox { margin: 4px 0 8px; }

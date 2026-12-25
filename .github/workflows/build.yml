@@ -32,6 +32,15 @@ jobs:
           Expand-Archive ffmpeg.zip -DestinationPath ff
           Copy-Item (Get-ChildItem ff -Recurse -Filter ffmpeg.exe | Select-Object -First 1).FullName bin/ffmpeg.exe
           Get-ChildItem bin
+      - name: aria2 ডাউনলোড (টরেন্ট ও ম্যাগনেটের জন্য, GPL-2.0)
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip -OutFile aria2.zip
+          if ((Get-FileHash aria2.zip -Algorithm SHA256).Hash -ne '67D015301EEF0B612191212D564C5BB0A14B5B9C4796B76454276A4D28D9B288') { throw 'aria2 zip-এর হ্যাশ মেলেনি' }
+          Expand-Archive aria2.zip -DestinationPath aria2
+          Copy-Item aria2/*/aria2c.exe bin/aria2c.exe
+          Copy-Item aria2/*/COPYING bin/aria2-COPYING.txt
+          & bin/aria2c.exe --version | Select-Object -First 1
       - name: ভার্সন ঠিক করা (main-এ প্রতিবার নিজে বাড়ে)
         shell: bash
         run: |

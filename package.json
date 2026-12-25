@@ -6,7 +6,7 @@
   "author": "Sobuj",
   "scripts": {
     "start": "electron .",
-    "test": "node test/i18n.test.js && node test/engine.test.js && node test/update-check.test.js && node test/self-update.test.js && node test/features.test.js && node test/ask-guard.test.js && node test/login-download.test.js && node test/win-size.test.js && node test/webstore.test.js",
+    "test": "node test/i18n.test.js && node test/engine.test.js && node test/update-check.test.js && node test/self-update.test.js && node test/features.test.js && node test/ask-guard.test.js && node test/login-download.test.js && node test/win-size.test.js && node test/webstore.test.js && node test/stage1.test.js",
     "dist": "electron-builder --win nsis",
     "dist:dir": "electron-builder --win dir",
     "webstore": "node build/webstore-pack.js"
