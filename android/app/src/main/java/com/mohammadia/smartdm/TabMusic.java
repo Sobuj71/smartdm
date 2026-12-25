@@ -327,6 +327,7 @@ public class TabMusic {
             ArrayList<Music.Track> l = popular;
             body.addView(head(T.s("mu_popular"), T.s("mu_play_all"), v -> Music.play(a, l, 0)));
             rows(l, l, 10);
+            Music.warm(l, 1);
         } else if (loadingHome) body.addView(loading(T.s("mu_searching")));
     }
 
@@ -470,6 +471,7 @@ public class TabMusic {
         if (filter == 0) { body.addView(topResult(l)); from = 1; }
         body.addView(head(lastLabel != null ? lastLabel : T.f("mu_results_for", lastQuery), T.s("mu_play_all"), v -> Music.play(a, l, 0)));
         rows(l.subList(from, l.size()), l, 60);
+        Music.warm(l, 2);   // ওপরের দুটো গান চাপলেই যেন দ্রুত বাজে
     }
 
     View topResult(ArrayList<Music.Track> l) {

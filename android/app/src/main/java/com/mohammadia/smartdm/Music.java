@@ -265,11 +265,31 @@ final class Music {
         }
     }
 
+    static final HashMap<String, Object> locks = new HashMap<>();
+
+    /** তালিকা দেখানোর সময় ওপরের কয়েকটা গানের ঠিকানা পেছনে খুঁজে রাখা, যাতে চাপলেই দ্রুত বাজে */
+    static final java.util.concurrent.ExecutorService warmer = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    static void warm(List<Track> l, int n) {
+        if (l == null) return;
+        final ArrayList<Track> pick = new ArrayList<>();
+        for (Track t : l) { if (pick.size() >= n) break; if (t != null && !t.isLocal() && !cached(t, false)) pick.add(t); }
+        for (Track t : pick) warmer.execute(() -> {
+            if (cached(t, false)) return;
+            long t0 = System.currentTimeMillis();
+            try { resolve(t, false, false); android.util.Log.i(TAG, "MUSIC warmed in " + (System.currentTimeMillis() - t0) + "ms id=" + t.id); }
+            catch (Throwable e) { android.util.Log.w(TAG, "MUSIC warm failed: " + e.getMessage()); }
+        });
+    }
+
     static Stream resolve(Track t, boolean video, boolean alt) throws Exception {
         if (!Hub.waitYt(120_000)) throw new Exception(T.s("err_yt_init"));
-        // একই গানের ঠিকানা একসাথে দুবার না খোঁজা: আগে থেকে খোঁজা চললে সেটার শেষ পর্যন্ত অপেক্ষা
-        synchronized (t) {
-            String qkey = streamKey(t, video, alt);
+        // একই গানের একই ধরনের ঠিকানা একসাথে দুবার না খোঁজা: আগে থেকে খোঁজা চললে সেটার শেষ পর্যন্ত অপেক্ষা।
+        // ধরন অনুযায়ী আলাদা তালা, যাতে আটকে যাওয়া একটা খোঁজার পেছনে দ্বিতীয় চেষ্টা (অন্য ধরন) আটকে না থাকে।
+        String qkey = streamKey(t, video, alt);
+        Object lock;
+        synchronized (locks) { lock = locks.get(qkey); if (lock == null) { lock = new Object(); locks.put(qkey, lock); } }
+        synchronized (lock) {
             synchronized (streams) {
                 Stream s = streams.get(qkey);
                 if (s != null && System.currentTimeMillis() - s.at < 4 * 3600_000L) return s;
@@ -288,6 +308,10 @@ final class Music {
         YoutubeDLRequest r = new YoutubeDLRequest(t.url);
         r.addOption("-j");
         r.addOption("--no-playlist");
+        // নেট আটকে গেলে অনন্তকাল অপেক্ষা নয়: প্রতিটা সংযোগে সর্বোচ্চ ১২ সেকেন্ড, কম বারবার চেষ্টা
+        r.addOption("--socket-timeout", "12");
+        r.addOption("--retries", "2");
+        r.addOption("--extractor-retries", "1");
         r.addOption("-f", alt ? ALT_FMT : video ? VIDEO_FMT : (PrefsX.dataSaver() ? SAVER_FMT : AUDIO_FMT));
         // দ্বিতীয়বার: YouTube-এর অন্য কয়েক ধরনের প্লেয়ার থেকে ঠিকানা চাওয়া (ফোনে JavaScript ছাড়া যেগুলো চলে)
         if (alt && ytId(t.url) != null) r.addOption("--extractor-args", "youtube:player_client=default,android_vr,ios");

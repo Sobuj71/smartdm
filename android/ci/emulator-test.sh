@@ -61,10 +61,12 @@ music_tests() {
   start_main --es test_music_queue "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3,https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3"
   if wait_log "MUSIC prefetched next" 150; then
     log "PREFETCH OK: $(adb logcat -d -s SmartDM:* | grep 'MUSIC prefetched next' | tail -1)"
+    if wait_log "MUSIC next buffered" 60; then log "NEXT BUFFERED: $(adb logcat -d -s SmartDM:* | grep 'MUSIC next buffered' | tail -1)"; else log "next song not buffered"; FAIL=1; fi
     P0=$(adb logcat -d -s SmartDM:* | grep -c "PLAYER playing")
     adb shell input keyevent 87
     for i in $(seq 1 30); do [ "$(adb logcat -d -s SmartDM:* | grep -c 'PLAYER playing')" -gt "$P0" ] && break; sleep 1; done
     log "next song start: $(adb logcat -d -s SmartDM:* | grep 'PLAYER playing' | tail -1)"
+    if adb logcat -d -s SmartDM:* | grep 'PLAYER playing' | tail -1 | grep -q "ready=1"; then log "NEXT FROM READY PLAYER OK"; else log "next song did not use the ready player"; FAIL=1; fi
   else log "PREFETCH NOT SEEN: $(adb logcat -d -s SmartDM:* | grep -E 'MUSIC prefetch|PLAYER (playing|failed)' | tail -2 | cut -c1-200)"; FAIL=1; fi
   shot 23c-nowplaying-blur-queue 3
   # ছবির ওপর বাঁয়ে টানলে পরের গান
@@ -74,6 +76,14 @@ music_tests() {
   if [ "$(adb logcat -d -s SmartDM:* | grep -c 'PLAYER playing')" -gt "$P1" ]; then log "SWIPE NEXT OK"; else log "swipe next not seen"; fi
   start_main --ei tab 4
   shot 23d-mini-player-after-queue 3
+  # নেট আটকে গেলে "লোড হচ্ছে"-তে চিরকাল না থেকে বার্তা দেখায় কিনা (উত্তর না দেওয়া ঠিকানা)
+  F0=$(adb logcat -d -s SmartDM:* | grep -cE "PLAYER failed")
+  start_main --es test_music_queue "https://10.255.255.1/stuck-song.mp3"
+  for i in $(seq 1 150); do [ "$(adb logcat -d -s SmartDM:* | grep -cE 'PLAYER failed')" -gt "$F0" ] && break; sleep 1; done
+  if [ "$(adb logcat -d -s SmartDM:* | grep -cE 'PLAYER failed')" -gt "$F0" ]; then log "STUCK SONG HANDLED after ${i}s: $(adb logcat -d -s SmartDM:* | grep -E 'PLAYER (failed|resolve slow|prepare slow)' | tail -2 | cut -c1-160 | tr '\n' ' ')"
+  else log "STUCK SONG STILL LOADING after 150s"; FAIL=1; fi
+  shot 23e-stuck-song-message 2
+  log "warm: $(adb logcat -d -s SmartDM:* | grep -E "MUSIC warm" | tail -2 | cut -c1-160 | tr "\\n" " ")"
   start_main --es test_spotify "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"
   if wait_log "MUSIC spotify" 60; then log "spotify: $(adb logcat -d -s SmartDM:* | grep 'MUSIC spotify' | tail -1)"; else log "SPOTIFY IMPORT NO ANSWER"; fi
   shot 24-spotify-import-dark 4

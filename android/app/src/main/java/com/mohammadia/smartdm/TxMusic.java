@@ -6,6 +6,7 @@ final class TxMusic {
         T.p("tab_music", "মিউজিক", "Music");
         T.p("delete", "মুছুন", "Delete");
         T.p("cant_play", "চালানো গেল না", "Couldn't play this");
+        T.p("mu_too_slow", "নেট ধীর, গানটা আনা গেল না। আবার চাপুন", "The connection is slow and the song didn't load. Tap play to try again");
 
         // মিউজিক ট্যাব
         T.p("mu_tagline", "বিজ্ঞাপন ছাড়া গান, স্ক্রিন বন্ধ করলেও চলে", "Ad-free music that keeps playing with the screen off");
