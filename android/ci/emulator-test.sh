@@ -188,7 +188,10 @@ fi
 
 # থাম্বনেইল, ডাউনলোডের অবস্থা আর সেভ ফোল্ডার
 if [ "$SUITE" = "files" ]; then
+  # ইমুলেটরের নিজের "Pixel Launcher isn't responding" জানালা যেন কিছু না আটকায়
   adb shell settings put global hide_error_dialogs 1
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
+  adb shell am force-stop com.google.android.apps.nexuslauncher; sleep 15
   # পর্দায় লেখা খুঁজে চাপা (uiautomator)
   tap_text() {
     for i in $(seq 1 "${2:-15}"); do
@@ -215,6 +218,7 @@ PY
   wait_done() { for i in $(seq 1 "$2"); do [ "$(done_count)" -ge "$1" ] && return 0; sleep 1; done; log "ONLY $(done_count) DONE, wanted $1"; FAIL=1; return 1; }
   start_main --es test_theme dark --es test_lang bn --ei tab 0
   sleep 8
+  wait_log "YT update" 120   # ভিডিও ইঞ্জিন আপডেট হওয়ার মাঝখানে লিংক দিলে ব্যর্থ হয়
   # চলার সময়: ভিডিও ফাইল (ধীরে) আর একটা ভিডিও সাইট
   share "https://archive.org/download/Popeye_forPresident/Popeye_forPresident_512kb.mp4" --ez test_autostart true --ei test_limit_kb 700
   sleep 3; adb shell input keyevent 4

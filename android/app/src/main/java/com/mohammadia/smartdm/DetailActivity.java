@@ -142,10 +142,12 @@ public class DetailActivity extends Activity {
         btnRow.addView(Ui.button(this, Icon.GAUGE, T.s("speed_limit"), 2, v -> showPane(1)), Ui.margins(Ui.lpw(1.25f), 8, 0, 0, 0));
         card.addView(btnRow);
 
-        doneRow = Ui.row(this);
-        doneRow.addView(Ui.button(this, Icon.OPEN, T.s("open_file"), 0, v -> { Item x = Hub.get(id); if (x != null) ItemRow.open(this, x); }), Ui.lpw(1));
-        doneRow.addView(Ui.button(this, Icon.FWD, T.s("x_share"), 2, v -> { Item x = Hub.get(id); if (x != null) ItemRow.share(this, x); }), Ui.margins(Ui.lpw(0.8f), 8, 0, 0, 0));
-        doneRow.addView(Ui.button(this, Icon.FOLDER, T.s("open_folder"), 2, v -> openFolder()), Ui.margins(Ui.lpw(1.1f), 8, 0, 0, 0));
+        doneRow = Ui.col(this);
+        LinearLayout doneMore = Ui.row(this);
+        doneRow.addView(Ui.button(this, Icon.OPEN, T.s("open_file"), 0, v -> { Item x = Hub.get(id); if (x != null) ItemRow.open(this, x); }), Ui.lp(Ui.MATCH, Ui.WRAP));
+        doneMore.addView(Ui.button(this, Icon.FWD, T.s("x_share"), 2, v -> { Item x = Hub.get(id); if (x != null) ItemRow.share(this, x); }), Ui.lpw(1));
+        doneMore.addView(Ui.button(this, Icon.FOLDER, T.s("open_folder"), 2, v -> openFolder()), Ui.margins(Ui.lpw(1.2f), 8, 0, 0, 0));
+        doneRow.addView(doneMore, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 8, 0, 0));
         card.addView(doneRow);
 
         resumeBox = Ui.row(this);

@@ -37,6 +37,7 @@ final class Thumbs {
         @Override protected int sizeOf(Long k, Bitmap v) { return v.getByteCount(); }
     };
     private static final HashSet<Long> busy = new HashSet<>();
+    private static final HashSet<Long> partial = new HashSet<>();   // অর্ধেক ফাইল থেকে বানানো ছবি, শেষ হলে আবার বানানো হবে
     private static final HashMap<Long, long[]> tried = new HashMap<>();   // {কখন, অবস্থা}
     private static final ExecutorService pool = Executors.newSingleThreadExecutor();
     private static final Pattern YT = Pattern.compile("(?:youtube\\.com/(?:watch\\?(?:[^#]*&)?v=|shorts/|live/)|youtu\\.be/)([A-Za-z0-9_-]{11})");
@@ -53,9 +54,10 @@ final class Thumbs {
             if (busy.contains(it.id)) return b;
             long[] t = tried.get(it.id);
             // পাওয়া গেছে: আর কিছু নয়। না পাওয়া গেলে অবস্থা বদলালে, আর নামার সময় ১০ সেকেন্ড পরপর আবার চেষ্টা
-            if (b != null) return b;
+            boolean stale = done && partial.contains(it.id);
+            if (b != null && !stale) return b;
             long now = System.currentTimeMillis();
-            if (t != null && t[1] == it.status && (done || now - t[0] < 10_000)) return null;
+            if (t != null && t[1] == it.status && (done || now - t[0] < 10_000)) return b;
             tried.put(it.id, new long[]{now, it.status});
             busy.add(it.id);
         }
@@ -63,14 +65,18 @@ final class Thumbs {
             try { load(c, it); } catch (Throwable ignored) { }
             synchronized (busy) { busy.remove(it.id); }
         });
-        return null;
+        return b;
     }
 
     /** পেছনের থ্রেডে ছবি বানানো (নোটিফিকেশনের জন্যও) */
     static Bitmap load(Context c, Item it) {
         if (Vault.has(it)) return null;
-        Bitmap b = mem.get(it.id);
-        if (b != null) return b;
+        Bitmap old = mem.get(it.id);
+        boolean redo;
+        synchronized (busy) { redo = it.status == Item.DONE && partial.contains(it.id); }
+        if (old != null && !redo) return old;
+        Bitmap b = null;
+        boolean half = false;
         File f = file(c, it.id);
         if (f.isFile()) b = BitmapFactory.decodeFile(f.getAbsolutePath());
         boolean keep = false;
@@ -82,14 +88,17 @@ final class Thumbs {
             if (b == null) b = fromWeb(it);
             if (b == null && done && type != 2) b = fromFile(c, it, type);
             keep = b != null;
-            if (b == null && !done) b = fromPartial(it, type);   // অর্ধেক নামা ভিডিও থেকে; শুধু মেমরিতে
+            if (b == null && !done) { b = fromPartial(it, type); half = b != null; }   // অর্ধেক নামা ভিডিও থেকে; শুধু মেমরিতে
         }
-        if (b == null) return null;
+        if (b == null) return old;
         b = shrink(b);
         if (keep) {
             try (FileOutputStream o = new FileOutputStream(f)) { b.compress(Bitmap.CompressFormat.JPEG, 82, o); } catch (Exception ignored) { }
         }
-        synchronized (busy) { if (!Vault.has(it)) mem.put(it.id, b); }
+        synchronized (busy) {
+            if (half) partial.add(it.id); else partial.remove(it.id);
+            if (!Vault.has(it)) mem.put(it.id, b);
+        }
         android.util.Log.i("SmartDM", "THUMB id=" + it.id + " " + b.getWidth() + "x" + b.getHeight() + " status=" + it.status + " name=" + it.name);
         return b;
     }
@@ -97,7 +106,7 @@ final class Thumbs {
     /** ফাইল মুছলে, আবার নামালে বা গোপন করলে ছবিও সরে যায় */
     static void drop(long id) {
         Context c = Hub.app;
-        synchronized (busy) { mem.remove(id); tried.remove(id); }
+        synchronized (busy) { mem.remove(id); tried.remove(id); partial.remove(id); }
         if (c != null) file(c, id).delete();
     }
 
