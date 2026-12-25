@@ -11,15 +11,20 @@ import java.util.List;
 
 /** ডাউনলোডের তালিকা ফোনে জমা রাখে, যাতে অ্যাপ বন্ধ হলেও Resume করা যায়। */
 public class Db extends SQLiteOpenHelper {
-    public Db(Context c) { super(c, "smartdm.db", null, 1); }
+    public Db(Context c) { super(c, "smartdm.db", null, 2); }
 
     @Override public void onCreate(SQLiteDatabase db) {
         db.execSQL("CREATE TABLE items (id INTEGER PRIMARY KEY AUTOINCREMENT, url TEXT, name TEXT, mime TEXT, referer TEXT, cookies TEXT, ua TEXT," +
                 " temp TEXT, final_uri TEXT, error TEXT, format TEXT, site TEXT, total INTEGER, done INTEGER, created INTEGER, finished INTEGER," +
-                " lim INTEGER, status INTEGER, conns INTEGER, kind INTEGER, resumable INTEGER, open_done INTEGER, notify_done INTEGER, segs TEXT)");
+                " lim INTEGER, status INTEGER, conns INTEGER, kind INTEGER, resumable INTEGER, open_done INTEGER, notify_done INTEGER, segs TEXT, thumb_url TEXT, save_dir TEXT)");
     }
 
-    @Override public void onUpgrade(SQLiteDatabase db, int o, int n) { }
+    @Override public void onUpgrade(SQLiteDatabase db, int o, int n) {
+        if (o < 2) {   // আগের ডাউনলোডের তালিকা অক্ষত রেখে দুটো নতুন ঘর
+            db.execSQL("ALTER TABLE items ADD COLUMN thumb_url TEXT");
+            db.execSQL("ALTER TABLE items ADD COLUMN save_dir TEXT");
+        }
+    }
 
     private ContentValues cv(Item it) {
         ContentValues v = new ContentValues();
@@ -29,7 +34,7 @@ public class Db extends SQLiteOpenHelper {
         v.put("done", it.done); v.put("created", it.created); v.put("finished", it.finished); v.put("lim", it.limit);
         v.put("status", it.status); v.put("conns", it.conns); v.put("kind", it.kind); v.put("resumable", it.resumable ? 1 : 0);
         v.put("open_done", it.openWhenDone ? 1 : 0); v.put("notify_done", it.notifyWhenDone ? 1 : 0);
-        v.put("segs", it.segsToString());
+        v.put("segs", it.segsToString()); v.put("thumb_url", it.thumbUrl); v.put("save_dir", it.saveDir);
         return v;
     }
 
@@ -59,6 +64,7 @@ public class Db extends SQLiteOpenHelper {
                 it.limit = l(c, "lim"); it.status = (int) l(c, "status"); it.conns = (int) l(c, "conns"); it.kind = (int) l(c, "kind");
                 it.resumable = l(c, "resumable") == 1; it.openWhenDone = l(c, "open_done") == 1; it.notifyWhenDone = l(c, "notify_done") == 1;
                 it.segsFromString(s(c, "segs"));
+                it.thumbUrl = s(c, "thumb_url"); it.saveDir = s(c, "save_dir");
                 if (it.name == null) it.name = "";
                 if (it.url == null) it.url = "";
                 out.add(it);

@@ -146,6 +146,7 @@ final class Restore {
                 it.created = it.finished;
                 it.finalUri = doc.toString();
                 it.url = "";
+                it.saveDir = tree.toString();
                 it.notifyWhenDone = false;
                 found.add(it);
             }

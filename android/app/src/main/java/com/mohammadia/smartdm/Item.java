@@ -10,6 +10,8 @@ public class Item {
 
     public long id;
     public String url = "", name = "", mime = "", referer, cookies, ua, tempPath, finalUri, error, format, site;
+    /** সাইটের থাম্বনেইলের ঠিকানা; আর কোন ফোল্ডারে সেভ হবে (null = যোগ করার সময় সেটিংস থেকে, "" = Download/SmartDM) */
+    public String thumbUrl, saveDir;
     public long total = -1, done, created, finished, limit;
     public int status = QUEUED, conns = 8, kind = KIND_FILE;
     public boolean resumable;

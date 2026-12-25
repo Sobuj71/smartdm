@@ -53,6 +53,9 @@ public class AddActivity extends Activity {
     VideoInfo info;
     String quality = "best";
     boolean subs;   // সাবটাইটেলও নামানো
+    String saveDir = Prefs.saveDir();   // এই ডাউনলোডটা কোথায় যাবে
+    LinearLayout folderRow;
+    TextView folderText;
     LinearLayout pcRow;   // যুক্ত পিসিতে পাঠানোর বোতাম
     final ArrayList<TextView> qChips = new ArrayList<>();
     final ArrayList<String> qKeys = new ArrayList<>();
@@ -179,6 +182,19 @@ public class AddActivity extends Activity {
 
         qualityBox = Ui.col(this);
 
+        folderRow = Ui.row(this);
+        folderRow.setPadding(Ui.dp(12), Ui.dp(10), Ui.dp(12), Ui.dp(10));
+        folderRow.setBackground(Ui.round(Pal.card2, 12, Pal.stroke, 1));
+        folderRow.addView(Ui.icon(this, Icon.FOLDER, Pal.accent, 20));
+        folderText = Ui.one(this, "", 13, Pal.text, false);
+        folderRow.addView(folderText, Ui.margins(Ui.lpw(1), 8, 0, 8, 0));
+        folderRow.addView(Ui.one(this, T.s("sv_change"), 13, Pal.accent, true));
+        Ui.press(folderRow, 12);
+        folderRow.setOnClickListener(v -> SaveDir.choose(this, saveDir, this::setSaveDir));
+        folderRow.setVisibility(View.GONE);
+        sheet.addView(folderRow, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 14, 0, 0));
+        setSaveDir(saveDir);
+
         actions = Ui.row(this);
         actions.addView(Ui.button(this, Icon.DOWNLOAD, T.s("start_download"), 0, v -> start(true)), Ui.lpw(1.4f));
         actions.addView(Ui.button(this, Icon.QUEUE, T.s("later"), 2, v -> start(false)), Ui.margins(Ui.lpw(1), 10, 0, 0, 0));
@@ -195,7 +211,21 @@ public class AddActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == SaveDir.REQ && res == RESULT_OK) {
+            String t = SaveDir.accept(this, data);
+            if (t != null) setSaveDir(t);
+        }
         if (req == LinkList.PICK && res == RESULT_OK && data != null && data.getData() != null) LinkList.onPicked(this, data.getData());
+    }
+
+    void setSaveDir(String tree) {
+        saveDir = tree;
+        folderText.setText(T.f("sv_to", SaveDir.label(tree)));
+    }
+
+    void showActions() {
+        actions.setVisibility(View.VISIBLE);
+        folderRow.setVisibility(View.VISIBLE);
     }
 
     void msg(String s, int color) {
@@ -216,6 +246,7 @@ public class AddActivity extends Activity {
         final int my = ++job;
         result.removeAllViews();
         actions.setVisibility(View.GONE);
+        folderRow.setVisibility(View.GONE);
         info = null; probe = null; cutUi = null;
         busy(true);
         boolean video = !forceFile && Sites.isVideoSite(url);
@@ -309,7 +340,7 @@ public class AddActivity extends Activity {
         result.addView(Ui.one(this, T.f("will_use_conns", p.resumable ? Prefs.conns() : 1), 12.5f, Pal.sub, false), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 2, 8, 0, 0));
         String u = urlBox.getText().toString().trim();
         msg(Hub.duplicate(u) ? T.s("duplicate") : bigOnMobile(p.total), Pal.amber);
-        actions.setVisibility(View.VISIBLE);
+        showActions();
         pcRow.setVisibility(PcLink.addr().isEmpty() ? View.GONE : View.VISIBLE);
         if (autostart) start(true);
     }
@@ -416,7 +447,7 @@ public class AddActivity extends Activity {
         }
         String big = bigOnMobile(best);
         msg(Hub.duplicate(u) ? T.s("duplicate") : !big.isEmpty() ? big : T.s("public_only"), Hub.duplicate(u) || !big.isEmpty() ? Pal.amber : Pal.sub);
-        actions.setVisibility(View.VISIBLE);
+        showActions();
         pcRow.setVisibility(PcLink.addr().isEmpty() ? View.GONE : View.VISIBLE);
         if (autostart) start(true);
     }
@@ -461,6 +492,7 @@ public class AddActivity extends Activity {
         it.referer = referer;
         it.cookies = cookies;
         it.conns = Prefs.conns();
+        it.saveDir = saveDir;
         if (isVideo && info != null) {
             it.kind = Item.KIND_VIDEO;
             boolean audioOnly = "audio".equals(quality) || "mp3".equals(quality);
@@ -471,6 +503,7 @@ public class AddActivity extends Activity {
             String tc = autostart ? getIntent().getStringExtra("test_cut") : null;
             if (tc != null && tc.matches("\\d+-\\d+")) it.format += "|cut=" + tc;
             it.site = Sites.siteName(url);
+            it.thumbUrl = info.getThumbnail();
             String title = info.getTitle() == null ? "video" : info.getTitle();
             it.name = Store.clean(title) + ("mp3".equals(quality) ? ".mp3" : "audio".equals(quality) ? ".m4a" : ".mp4");
         } else if (probe != null) {

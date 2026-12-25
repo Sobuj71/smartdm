@@ -30,6 +30,7 @@ public class MainActivity extends Activity {
     TabSettings tSet;
     TabMusic tMu;
     MiniPlayer mini;
+    DoneBanner banner;
     View navBar, navLine;
     long selfStart;   // নিজের পাতা খোলার সময় (তখন ভাসমান ভিডিও নয়)
     static final int[] ORDER = {0, 1, 4, 2, 3};   // নিচের সারিতে ট্যাবের ক্রম
@@ -59,6 +60,11 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (req == GoogleAccount.REQ) { if (res == RESULT_OK && data != null) GoogleAccount.onResult(this, res, data); return; }
+        if (req == SaveDir.REQ && res == RESULT_OK) {
+            String t = SaveDir.accept(this, data);
+            if (t != null) { Prefs.saveDir(t); if (tSet != null) tSet.build(); }
+            return;
+        }
         if (req == Restore.REQ && res == RESULT_OK) Restore.onResult(this, data, () -> { if (tDl != null) tDl.rebuild(); });
     }
 
@@ -108,6 +114,7 @@ public class MainActivity extends Activity {
         if (i.getBooleanExtra("test_full", false)) h.postDelayed(() -> { if (tBr != null) tBr.full(true); }, 6000);
         if ("history".equals(i.getStringExtra("test_open"))) h.postDelayed(() -> startActivity(new Intent(this, HistoryActivity.class).putExtra("kind", i.getIntExtra("test_kind", 0))), 500);
         if ("nowplaying".equals(i.getStringExtra("test_open"))) h.postDelayed(() -> NowPlayingActivity.open(this), 500);
+        if (i.hasExtra("test_pick_savedir")) { SaveDir.testStart = i.getStringExtra("test_pick_savedir"); h.postDelayed(() -> SaveDir.pick(this), 800); }
         if (i.getBooleanExtra("test_restore_pick", false)) h.postDelayed(() -> Restore.pick(this), 800);
         if (i.getBooleanExtra("test_read_done", false)) new Thread(() -> {   // সম্পন্ন ফাইলগুলো সত্যিই পড়া যায় কিনা
             for (Item it : Hub.snapshot()) {
@@ -147,6 +154,9 @@ public class MainActivity extends Activity {
         root.setBackgroundColor(Pal.bg);
         content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(Ui.MATCH, 0, 1));
+        if (banner == null) banner = new DoneBanner(this);
+        else banner.detach();
+        root.addView(banner.view);
         mini = new MiniPlayer(this);
         root.addView(mini.view);
         navLine = Ui.hline(this);
@@ -260,6 +270,7 @@ public class MainActivity extends Activity {
     void restartUi(int toTab) {
         Pal.apply(this);
         Pal.window(this);
+        banner = null;
         tDl = null; tBr = null; tQ = null; tSet = null; tMu = null;
         build();
         select(toTab);
@@ -272,6 +283,7 @@ public class MainActivity extends Activity {
                 if (tab == 0 && tDl != null) tDl.refresh();
                 if (tab == 2 && tQ != null) tQ.refresh();
                 if (mini != null) mini.refresh();
+                if (banner != null) banner.refresh();
             } catch (Exception ignored) { }
             h.postDelayed(this, 500);
         }

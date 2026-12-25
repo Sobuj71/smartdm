@@ -105,6 +105,7 @@ final class Vault {
                 Hub.save(it);
                 Set<String> s = ids(); s.add(String.valueOf(it.id));
                 PrefsX.sp().edit().putStringSet("vault_ids", s).apply();
+                Thumbs.drop(it.id);
             } catch (Exception e) { err = e.getMessage(); }
             final String e2 = err;
             a.runOnUiThread(() -> { Ui.toast(a, e2 == null ? T.s("vault_moved_in") : T.s("vault_fail") + ": " + e2); if (done != null) done.run(); });
@@ -124,7 +125,7 @@ final class Vault {
                     int n;
                     while ((n = in.read(b)) > 0) o.write(b, 0, n);
                 }
-                it.finalUri = Store.publish(a, tmp, it.name, it.mime);
+                it.finalUri = Store.publish(a, tmp, it);
                 f.delete();
                 Hub.save(it);
                 Set<String> s = ids(); s.remove(String.valueOf(it.id));

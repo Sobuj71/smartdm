@@ -59,6 +59,20 @@ public final class Store {
         return n;
     }
 
+    /** ডাউনলোডের জন্য বাছা ফোল্ডারে রাখে; সেখানে লেখা না গেলে Download/SmartDM-এ (ফাইল হারায় না) */
+    static String publish(Context c, File src, Item it) throws IOException {
+        if (it.saveDir != null && !it.saveDir.isEmpty()) {
+            try {
+                return SaveDir.write(c, it.saveDir, src, clean(it.name), mimeOf(it.name, it.mime));
+            } catch (Exception e) {
+                if (!src.exists()) throw new IOException(e.getMessage());
+                android.util.Log.w("SmartDM", "SAVEDIR failed, using default: " + e);
+                it.saveDir = "";
+            }
+        }
+        return publish(c, src, it.name, it.mime);
+    }
+
     /** temp ফাইলটা Download/SmartDM-এ সরায়, আর খোলার জন্য content:// ঠিকানা ফেরত দেয়। */
     public static String publish(Context c, File src, String name, String mime) throws IOException {
         name = clean(name);
@@ -128,6 +142,29 @@ public final class Store {
         i.setDataAndType(u, mimeOf(it.name, it.mime));
         i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
         return Intent.createChooser(i, it.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+    }
+
+    /** অন্য অ্যাপে পাঠানো; পাঠানো না গেলে (পুরনো file:// ঠিকানা) null */
+    static Intent shareIntent(Item it) {
+        if (it.finalUri == null || !it.finalUri.startsWith("content:")) return null;
+        Uri u = Uri.parse(it.finalUri);
+        Intent i = new Intent(Intent.ACTION_SEND);
+        i.setType(mimeOf(it.name, it.mime));
+        i.putExtra(Intent.EXTRA_STREAM, u);
+        i.setClipData(android.content.ClipData.newRawUri(it.name, u));
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+        return Intent.createChooser(i, it.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
+    }
+
+    /** বাছা ফোল্ডারে রাখা ফাইলের জন্য সেই ফোল্ডার, নাহলে ফোনের Downloads */
+    static Intent folderIntent(Item it) {
+        if (it == null || it.saveDir == null || it.saveDir.isEmpty()) return folderIntent();
+        Uri t = Uri.parse(it.saveDir);
+        Uri dir = android.provider.DocumentsContract.buildDocumentUriUsingTree(t, android.provider.DocumentsContract.getTreeDocumentId(t));
+        Intent i = new Intent(Intent.ACTION_VIEW);
+        i.setDataAndType(dir, android.provider.DocumentsContract.Document.MIME_TYPE_DIR);
+        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
+        return i;
     }
 
     public static Intent folderIntent() {

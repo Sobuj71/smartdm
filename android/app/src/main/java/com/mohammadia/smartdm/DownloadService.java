@@ -17,7 +17,7 @@ import android.os.PowerManager;
 
 /** ডাউনলোড চলার সময় নোটিফিকেশন দেখায়, অ্যাপ বন্ধ করলেও কাজ চালু রাখে। */
 public class DownloadService extends Service {
-    static final String CH_PROGRESS = "progress", CH_DONE = "done";
+    static final String CH_PROGRESS = "progress", CH_DONE = "done_v2";
     static final int ID = 1001;
     static final String ACT_PAUSE_ALL = "com.mohammadia.smartdm.PAUSE_ALL";
 
@@ -32,7 +32,9 @@ public class DownloadService extends Service {
         NotificationChannel p = new NotificationChannel(CH_PROGRESS, T.s("ch_progress"), NotificationManager.IMPORTANCE_LOW);
         p.setShowBadge(false);
         nm.createNotificationChannel(p);
-        nm.createNotificationChannel(new NotificationChannel(CH_DONE, T.s("ch_done"), NotificationManager.IMPORTANCE_DEFAULT));
+        // শেষ হলে ওপরে ভেসে ওঠে; আগের চ্যানেলের গুরুত্ব বদলানো যায় না, তাই নতুন চ্যানেল
+        nm.createNotificationChannel(new NotificationChannel(CH_DONE, T.s("ch_done"), NotificationManager.IMPORTANCE_HIGH));
+        nm.deleteNotificationChannel("done");
     }
 
     static Notification.Builder builder(Context c, String ch) {
@@ -73,7 +75,20 @@ public class DownloadService extends Service {
             String txt = Fmt.speed(Hub.totalSpeed);
             if (first != null && first.total > 0) txt = Fmt.pct0(first.frac()) + " • " + txt + (first.eta() >= 0 ? " • " + Fmt.time(first.eta()) : "");
             if (queued > 0) txt += " • " + T.f("n_waiting", queued);
-            b.setContentTitle(title).setContentText(txt);
+            b.setContentTitle(title).setContentText(T.s("x_running") + " • " + txt);
+            if (first != null) {
+                android.graphics.Bitmap t = Thumbs.of(first);
+                if (t != null) b.setLargeIcon(t);
+            }
+            if (active > 1) {   // কয়েকটা একসাথে: প্রতিটার নাম আর কত শতাংশ
+                Notification.InboxStyle box = new Notification.InboxStyle();
+                int lines = 0;
+                for (Item it : Hub.snapshot()) {
+                    if (!it.isActive() || lines++ >= 5) continue;
+                    box.addLine((it.total > 0 ? Fmt.pct0(it.frac()) : Fmt.size(it.done)) + " • " + it.name);
+                }
+                b.setStyle(box);
+            }
             if (first != null && first.total > 0) b.setProgress(1000, (int) (first.frac() * 1000), false);
             else b.setProgress(0, 0, true);
             b.addAction(new Notification.Action.Builder(null, T.s("pause_all"), ppi).build());
@@ -133,19 +148,35 @@ public class DownloadService extends Service {
 
     static void notifyDone(Context c, Item it) {
         if (!it.notifyWhenDone) return;
+        postDone(c, it, null);   // আগে খবর, তারপর ছবি তৈরি হলে সেটাসহ
+        new Thread(() -> {
+            try {
+                android.graphics.Bitmap t = Thumbs.load(c, it);
+                if (t != null) postDone(c, it, t);
+            } catch (Throwable ignored) { }
+        }, "done-thumb").start();
+    }
+
+    private static void postDone(Context c, Item it, android.graphics.Bitmap thumb) {
         try {
             Intent open = Store.openIntent(it);
             if (open == null) open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             PendingIntent pi = PendingIntent.getActivity(c, (int) (3000 + it.id), open, piFlags());
-            Notification n = builder(c, CH_DONE)
+            Notification.Builder b = builder(c, CH_DONE)
                     .setSmallIcon(R.drawable.ic_stat_smartdm)
-                    .setLargeIcon(logo(c))
-                    .setContentTitle(T.s("n_done"))
+                    .setLargeIcon(thumb != null ? thumb : logo(c))
+                    .setContentTitle(T.s("x_done"))
                     .setContentText(it.name + " • " + Fmt.size(it.total))
                     .setContentIntent(pi)
+                    .setSubText(SaveDir.label(it.saveDir))
+                    .setOnlyAlertOnce(true)
                     .setAutoCancel(true)
-                    .build();
-            c.getSystemService(NotificationManager.class).notify((int) (5000 + it.id), n);
+                    .addAction(new Notification.Action.Builder(null, T.s("x_open"), pi).build());
+            Intent share = Store.shareIntent(it);
+            if (share != null) b.addAction(new Notification.Action.Builder(null, T.s("x_share"), PendingIntent.getActivity(c, (int) (6000 + it.id), share, piFlags())).build());
+            int type = ListFilter.typeOf(it);
+            if (thumb != null && (type == 1 || type == 5)) b.setStyle(new Notification.BigPictureStyle().bigPicture(thumb).bigLargeIcon((android.graphics.Bitmap) null));
+            c.getSystemService(NotificationManager.class).notify((int) (5000 + it.id), b.build());
         } catch (Exception ignored) { }
     }
 
