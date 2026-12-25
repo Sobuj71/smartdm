@@ -49,6 +49,11 @@ final class Img {
     static Bitmap fetch(String url) {
         Bitmap c = cache.get(url);
         if (c != null) return c;
+        if (url.startsWith(LocalMeta.EMBED)) {   // ফোনের গানের ফাইলের ভেতরের কভার
+            Bitmap b = LocalMeta.picture(url.substring(LocalMeta.EMBED.length()));
+            if (b != null) cache.put(url, b);
+            return b;
+        }
         HttpURLConnection con = null;
         try {
             con = (HttpURLConnection) new URL(url).openConnection();

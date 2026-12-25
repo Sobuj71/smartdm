@@ -87,6 +87,7 @@ public class PlayerService extends Service {
             if (queue.isEmpty() || self == null) { queue.clear(); queue.add(t); index = 0; send(c, ACT_LOAD, true); return; }
             queue.add(index + 1, t);
         }
+        if (self != null) { self.h.removeCallbacks(self.prefetchR); self.h.postDelayed(self.prefetchR, 800); }
     }
 
     static void addToQueue(Context c, Music.Track t) {
@@ -218,6 +219,7 @@ public class PlayerService extends Service {
         if (t == null) { stopAll(); return; }
         release();
         final int token = ++loadToken;
+        loadStart = System.currentTimeMillis();
         final int seek = pendingSeek;
         final boolean video = videoMode && !t.isLocal();
         pendingSeek = 0;
@@ -276,12 +278,14 @@ public class PlayerService extends Service {
                 notifyNow();
                 updateSession();
                 if (!t.isLocal()) History.add(History.PLAY, t.title, t.url, t.artist, t.thumb);
-                android.util.Log.i(Music.TAG, "PLAYER playing id=" + t.id + " video=" + video);
+                android.util.Log.i(Music.TAG, "PLAYER playing id=" + t.id + " video=" + video + " waited=" + (System.currentTimeMillis() - loadStart) + "ms");
+                h.removeCallbacks(prefetchR);
+                h.postDelayed(prefetchR, 2500);   // এই গান চালু হলো, এবার পরের গানের ঠিকানা আগে থেকে
             });
             mp.setOnCompletionListener(m -> onDone());
             mp.setOnErrorListener((m, what, extra) -> {
                 android.util.Log.w(Music.TAG, "PLAYER error what=" + what + " extra=" + extra + " alt=" + altTried);
-                synchronized (Music.streams) { Music.streams.clear(); }   // পুরনো ঠিকানা বাদ
+                synchronized (Music.streams) { Music.streams.keySet().removeIf(k -> k.endsWith("|" + t.key()) || k.endsWith("|" + t.url)); }   // শুধু এই গানের পুরনো ঠিকানা বাদ
                 if (token != loadToken) return true;
                 if (!t.isLocal() && !altTried) {   // এই ধরনের ফাইল ফোন চালাতে পারেনি: সাধারণ MP4 দিয়ে আরেকবার
                     altTried = true;
@@ -313,6 +317,58 @@ public class PlayerService extends Service {
         if (sleepEndOfTrack) { sleepEndOfTrack = false; pause(); seekTo(0); return; }
         if (PrefsX.repeat() == 2 && mp != null) { mp.seekTo(0); mp.start(); return; }
         goNext(false);
+    }
+
+    // ---------------- পরের গান আগে থেকে তৈরি রাখা ----------------
+
+    long loadStart;
+
+    /** পরের গানটা কোনটা হবে (না থাকলে null) */
+    static Music.Track upcoming() {
+        synchronized (queue) {
+            if (queue.isEmpty() || index < 0) return null;
+            if (PrefsX.repeat() == 2) return null;
+            if (index + 1 < queue.size()) return queue.get(index + 1);
+            return PrefsX.repeat() == 1 && queue.size() > 1 ? queue.get(0) : null;
+        }
+    }
+
+    /** এখনকার গান চলার সময় পরের গানের ঠিকানা খুঁজে রাখা, যাতে পরেরটা প্রায় সাথে সাথে শুরু হয় */
+    final Runnable prefetchR = () -> {
+        final Music.Track n = upcoming();
+        final boolean video = videoMode;
+        if (n == null || n.isLocal() || Music.cached(n, video)) return;
+        new Thread(() -> {
+            long t0 = System.currentTimeMillis();
+            try {
+                Music.resolve(n, video, false);
+                android.util.Log.i(Music.TAG, "MUSIC prefetched next in " + (System.currentTimeMillis() - t0) + "ms id=" + n.id);
+                if (n.thumb != null && !n.thumb.isEmpty()) Img.fetch(n.thumb);
+            } catch (Throwable e) { android.util.Log.w(Music.TAG, "MUSIC prefetch failed: " + e.getMessage()); }
+        }, "player-prefetch").start();
+    };
+
+    /** তালিকা থেকে একটা গান সরানো (এখনকারটা নয়) */
+    static void remove(int at) {
+        synchronized (queue) {
+            if (at < 0 || at >= queue.size() || at == index) return;
+            queue.remove(at);
+            if (at < index) index--;
+        }
+        if (self != null) { self.h.removeCallbacks(self.prefetchR); self.h.postDelayed(self.prefetchR, 800); }
+    }
+
+    /** তালিকায় একটা গান অন্য জায়গায় নেওয়া */
+    static void move(int from, int to) {
+        synchronized (queue) {
+            if (from < 0 || from >= queue.size() || to < 0 || to >= queue.size() || from == to) return;
+            Music.Track t = queue.remove(from);
+            queue.add(to, t);
+            if (index == from) index = to;
+            else if (from < index && to >= index) index--;
+            else if (from > index && to <= index) index++;
+        }
+        if (self != null) { self.h.removeCallbacks(self.prefetchR); self.h.postDelayed(self.prefetchR, 800); }
     }
 
     void goNext(boolean user) {

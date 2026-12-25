@@ -50,6 +50,7 @@ final class MiniPlayer {
         card.addView(bar, Ui.margins(Ui.lp(Ui.MATCH, Ui.dp(3)), 12, 0, 12, 4));
         Ui.press(card, 16);
         card.setOnClickListener(v -> NowPlayingActivity.open(a));
+        Swipe.attach(card, () -> PlayerService.next(a), () -> PlayerService.prev(a), () -> NowPlayingActivity.open(a));
         view.addView(card);
         view.setVisibility(View.GONE);
     }

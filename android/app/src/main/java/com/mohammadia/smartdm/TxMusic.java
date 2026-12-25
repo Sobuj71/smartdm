@@ -34,6 +34,18 @@ final class TxMusic {
         T.p("mu_lib_empty", "এখনো কোনো গান নামানো হয়নি। কোনো গানের মেনু থেকে \"নামান\" চাপলে MP3 হিসেবে রাখা যায়।",
                 "No songs saved yet. Pick \"Download\" from a song's menu to keep it as MP3.");
         T.p("mu_favs", "পছন্দের গান", "Liked songs");
+        T.p("mu_v_songs", "গান", "Songs");
+        T.p("mu_v_artists", "শিল্পী", "Artists");
+        T.p("mu_v_albums", "অ্যালবাম", "Albums");
+        T.p("mu_sort_new", "সাজানো: নতুন আগে", "Sort: newest");
+        T.p("mu_sort_name", "সাজানো: নাম", "Sort: name");
+        T.p("mu_lib_filter", "নামানো গানের মধ্যে খুঁজুন", "Search your saved songs");
+        T.p("mu_unknown_artist", "অজানা শিল্পী", "Unknown artist");
+        T.p("mu_unknown_album", "অজানা অ্যালবাম", "Unknown album");
+        T.p("mu_q_next", "এর পরেই চালান", "Play next");
+        T.p("mu_q_up", "ওপরে সরান", "Move up");
+        T.p("mu_q_down", "নিচে সরান", "Move down");
+        T.p("mu_q_remove", "তালিকা থেকে সরান", "Remove from queue");
         T.p("mu_favs_empty", "এখনো কিছু নেই। প্লেয়ারে ♥ চাপলে গান এখানে জমা হয়।", "Nothing yet. Tap ♥ in the player to keep a song here.");
         T.p("mu_n_songs", "%d টা গান", "%d songs");
         T.p("mu_lists_hint", "Spotify থেকে আনা প্লেলিস্ট এখানে থাকে, পরে আবার চালানো যায়।", "Playlists you bring over from Spotify stay here.");
@@ -70,7 +82,7 @@ final class TxMusic {
         T.p("mu_prev", "আগের", "Previous");
         T.p("mu_next", "পরের", "Next");
         T.p("mu_up_next", "পরের গান", "Up next");
-        T.p("mu_queue_hint", "গানের মেনু থেকে \"তালিকার শেষে যোগ\" চাপলে এখানে আসে।", "Use \"Add to queue\" from a song's menu to line up more.");
+        T.p("mu_queue_hint", "গানের মেনু থেকে \"তালিকার শেষে যোগ\" চাপলে এখানে আসে। ছবির ওপর বাঁয়ে টানলে পরের গান, ডানে টানলে আগের গান।", "Use \"Add to queue\" from a song's menu to line up more. Swipe the picture left for the next song, right for the previous one.");
         T.p("mu_mode_audio", "শুধু গান", "Audio");
         T.p("mu_mode_video", "ভিডিও", "Video");
         T.p("mu_video_na", "নামানো ফাইলে এটা নেই", "Not for saved files");

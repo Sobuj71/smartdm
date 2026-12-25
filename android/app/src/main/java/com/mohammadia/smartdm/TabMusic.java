@@ -136,7 +136,7 @@ public class TabMusic {
     void draw() {
         body.removeAllViews();
         switch (seg) {
-            case LIBRARY: drawLibrary(); break;
+            case LIBRARY: if (openList != null) drawPlaylist(openList); else drawLibrary(); break;
             case LISTS: if (openList != null) drawPlaylist(openList); else drawLists(); break;
             case HIST: drawHistory(); break;
             default: drawHome(); break;
@@ -356,18 +356,87 @@ public class TabMusic {
 
     // ---------------- লাইব্রেরি (নামানো গান) ----------------
 
+    // ---------------- ফোনে নামানো গান: গান / শিল্পী / অ্যালবাম, খোঁজা আর সাজানো ----------------
+
+    int libView;           // 0 গান, 1 শিল্পী, 2 অ্যালবাম
+    boolean libByName;     // নাম অনুযায়ী সাজানো (নইলে নতুন আগে)
+    String libFilter = "";
+    boolean libScanning;
+
     void drawLibrary() {
-        ArrayList<Music.Track> l = new ArrayList<>();
+        ArrayList<Music.Track> all = new ArrayList<>();
         for (Item it : Hub.snapshot()) {
             if (it.status != Item.DONE || it.finalUri == null || !PlayerActivity.isAudio(it) || Vault.has(it)) continue;
-            l.add(Music.Track.local(Uri.parse(it.finalUri), it.name));
+            all.add(Music.Track.local(Uri.parse(it.finalUri), it.name));
         }
-        body.addView(head(T.f("mu_lib_count", l.size()), l.isEmpty() ? null : T.s("mu_play_all"), v -> Music.play(a, l, 0)));
-        if (l.isEmpty()) { body.addView(empty(Icon.FOLDER, T.s("mu_lib_empty"))); return; }
-        for (int i = 0; i < l.size(); i++) {
+        if (!libScanning) {   // ফাইলের ভেতরের নাম, শিল্পী, কভার পড়া (একবারই)
+            libScanning = true;
+            LocalMeta.scan(all, () -> { libScanning = false; if (seg == LIBRARY && openList == null) draw(); });
+        }
+        body.addView(head(T.f("mu_lib_count", all.size()), all.isEmpty() ? null : T.s("mu_play_all"), v -> Music.play(a, all, 0)));
+        if (all.isEmpty()) { body.addView(empty(Icon.FOLDER, T.s("mu_lib_empty"))); return; }
+
+        // গান / শিল্পী / অ্যালবাম আর সাজানো
+        LinearLayout chips = Ui.row(a);
+        String[] vn = {T.s("mu_v_songs"), T.s("mu_v_artists"), T.s("mu_v_albums")};
+        for (int i = 0; i < 3; i++) {
             final int k = i;
-            body.addView(trackRow(a, l.get(i), false, v -> Music.play(a, l, k), null), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 8));
+            chips.addView(Ui.chip(a, vn[i], libView == i, v -> { libView = k; draw(); }), Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 0, 8, 0));
         }
+        chips.addView(Ui.chip(a, T.s(libByName ? "mu_sort_name" : "mu_sort_new"), false, v -> { libByName = !libByName; draw(); }), Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 0, 8, 0));
+        HorizontalScrollView hs = new HorizontalScrollView(a);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.addView(chips);
+        body.addView(hs, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 10));
+
+        // এই তালিকার ভেতরে খোঁজা
+        EditText f = new EditText(a);
+        f.setSingleLine(true);
+        f.setHint(T.s("mu_lib_filter"));
+        f.setText(libFilter);
+        f.setTextSize(14);
+        f.setTextColor(Pal.text);
+        f.setHintTextColor(Pal.muted);
+        f.setBackground(Ui.round(Pal.card, 14, Pal.stroke, 1));
+        f.setPadding(Ui.dp(14), Ui.dp(10), Ui.dp(14), Ui.dp(10));
+        f.setImeOptions(EditorInfo.IME_ACTION_SEARCH);
+        f.setOnEditorActionListener((tv, id, ev) -> { libFilter = tv.getText().toString().trim(); draw(); hideKeys(tv); return true; });
+        body.addView(f, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 12));
+
+        ArrayList<Music.Track> l = new ArrayList<>();
+        String q = Music.lower(libFilter);
+        for (Music.Track t : all) {
+            if (q.isEmpty() || Music.lower(t.title).contains(q) || Music.lower(t.artist).contains(q) || Music.lower(t.album).contains(q)) l.add(t);
+        }
+        if (libByName) java.util.Collections.sort(l, (x, y) -> Music.lower(x.title).compareTo(Music.lower(y.title)));
+        if (l.isEmpty()) { body.addView(Ui.text(a, T.s("sr_none"), 13, Pal.sub, false)); return; }
+
+        if (libView == 0) {
+            for (int i = 0; i < l.size(); i++) {
+                final int k = i;
+                body.addView(trackRow(a, l.get(i), false, v -> Music.play(a, l, k), null), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 8));
+            }
+            return;
+        }
+        // শিল্পী বা অ্যালবাম অনুযায়ী ভাগ
+        java.util.LinkedHashMap<String, Music.Playlist> groups = new java.util.LinkedHashMap<>();
+        for (Music.Track t : l) {
+            String g = libView == 1 ? t.artist : t.album;
+            if (g == null || g.trim().isEmpty()) g = T.s(libView == 1 ? "mu_unknown_artist" : "mu_unknown_album");
+            Music.Playlist p = groups.get(g);
+            if (p == null) { p = new Music.Playlist(); p.name = g; groups.put(g, p); }
+            p.tracks.add(t);
+        }
+        ArrayList<Music.Playlist> gl = new ArrayList<>(groups.values());
+        java.util.Collections.sort(gl, (x, y) -> Music.lower(x.name).compareTo(Music.lower(y.name)));
+        for (Music.Playlist p : gl) {
+            body.addView(listCard(p.name, T.f("mu_n_songs", p.tracks.size()), libView == 1 ? 0xFF8B5CF6 : 0xFF0EA5E9, libView == 1 ? Icon.HEADPHONES : Icon.MUSIC,
+                    v -> { openList = p; draw(); }, null, p.tracks), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 10));
+        }
+    }
+
+    void hideKeys(View v) {
+        try { ((InputMethodManager) a.getSystemService(android.content.Context.INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(v.getWindowToken(), 0); } catch (Exception ignored) { }
     }
 
     // ---------------- পছন্দ আর প্লেলিস্ট ----------------
@@ -380,25 +449,43 @@ public class TabMusic {
             p.tracks.addAll(Music.favorites());
             openList = p;
             draw();
-        }, null), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 10));
+        }, null, f), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 10));
         for (Music.Playlist p : Music.playlists()) {
             body.addView(listCard(p.name, T.f("mu_n_songs", p.tracks.size()) + (p.source.contains("spotify") ? " • Spotify" : ""), 0xFF1DB954, Icon.MUSIC,
                     v -> { openList = p; draw(); },
                     v -> new AlertDialog.Builder(a).setMessage(T.f("mu_del_list", p.name)).setPositiveButton(T.s("delete"), (d, w) -> { Music.removePlaylist(p); draw(); })
-                            .setNegativeButton(T.s("cancel"), null).show()), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 10));
+                            .setNegativeButton(T.s("cancel"), null).show(), p.tracks), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 10));
         }
         body.addView(Ui.text(a, T.s("mu_lists_hint"), 12.5f, Pal.sub, false), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 2, 6, 2, 0));
     }
 
     View listCard(String name, String sub, int color, int icon, View.OnClickListener open, View.OnClickListener del) {
+        return listCard(name, sub, color, icon, open, del, null);
+    }
+
+    /** প্লেলিস্টের সারি: ভেতরের গানের ছবি থাকলে কভার (৪টা হলে চার ভাগের কোলাজ), নইলে রঙিন চিহ্ন */
+    View listCard(String name, String sub, int color, int icon, View.OnClickListener open, View.OnClickListener del, List<Music.Track> tracks) {
         LinearLayout r = Ui.row(a);
         r.setBackground(Ui.round(Pal.card, 18, Pal.stroke, 1));
         r.setPadding(Ui.dp(12), Ui.dp(12), Ui.dp(8), Ui.dp(12));
         FrameLayout ic = new FrameLayout(a);
         ic.setBackground(Ui.grad(color, NowPlayingActivity.blend(color, 0xFF000000, 0.6f), 14));
-        ImageView iv = new ImageView(a);
-        iv.setImageDrawable(new Icon(icon, 0xFFFFFFFF, icon == Icon.HEART));
-        ic.addView(iv, new FrameLayout.LayoutParams(Ui.dp(26), Ui.dp(26), Gravity.CENTER));
+        ArrayList<String> th = new ArrayList<>();
+        if (tracks != null) for (Music.Track t : tracks) { if (t.thumb != null && !t.thumb.isEmpty() && !th.contains(t.thumb)) th.add(t.thumb); if (th.size() == 4) break; }
+        if (th.size() >= 4) ic.addView(collage(th), new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
+        else if (!th.isEmpty()) { ImageView cv = Img.round(a, 14); Img.load(cv, th.get(0)); ic.addView(cv, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH)); }
+        else {
+            ImageView iv = new ImageView(a);
+            iv.setImageDrawable(new Icon(icon, 0xFFFFFFFF, icon == Icon.HEART));
+            ic.addView(iv, new FrameLayout.LayoutParams(Ui.dp(26), Ui.dp(26), Gravity.CENTER));
+        }
+        if (!th.isEmpty() && icon == Icon.HEART) {   // পছন্দের তালিকায় ছোট হার্ট
+            ImageView hv = new ImageView(a);
+            hv.setImageDrawable(new Icon(Icon.HEART, 0xFFF43F5E, true));
+            hv.setBackground(Ui.round(0xFFFFFFFF, 10));
+            hv.setPadding(Ui.dp(3), Ui.dp(3), Ui.dp(3), Ui.dp(3));
+            ic.addView(hv, new FrameLayout.LayoutParams(Ui.dp(20), Ui.dp(20), Gravity.END | Gravity.BOTTOM));
+        }
         r.addView(ic, Ui.lp(Ui.dp(52), Ui.dp(52)));
         LinearLayout c = Ui.col(a);
         c.addView(Ui.one(a, name, 15, Pal.text, true));
@@ -408,6 +495,23 @@ public class TabMusic {
         Ui.press(r, 18);
         r.setOnClickListener(open);
         return r;
+    }
+
+    View collage(List<String> th) {
+        LinearLayout g = Ui.col(a);
+        g.setClipToOutline(true);
+        g.setBackground(Ui.round(Pal.card2, 14));
+        for (int rr = 0; rr < 2; rr++) {
+            LinearLayout row = Ui.row(a);
+            for (int cc = 0; cc < 2; cc++) {
+                ImageView iv = new ImageView(a);
+                iv.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                Img.load(iv, th.get(rr * 2 + cc));
+                row.addView(iv, Ui.lpw(1));
+            }
+            g.addView(row, new LinearLayout.LayoutParams(Ui.MATCH, 0, 1));
+        }
+        return g;
     }
 
     void drawPlaylist(Music.Playlist p) {

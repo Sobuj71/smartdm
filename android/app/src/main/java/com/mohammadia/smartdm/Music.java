@@ -37,6 +37,7 @@ final class Music {
     /** একটা গান বা ভিডিও */
     static final class Track {
         String id = "", url = "", title = "", artist = "", thumb = "", query = "";
+        String album = "";   // ফোনের গানের অ্যালবাম (ফাইলে থাকলে)
         int dur;           // সেকেন্ড
         String local;      // ফোনে নামানো ফাইল (content://)
 
@@ -45,6 +46,7 @@ final class Music {
             t.local = u.toString();
             t.title = name == null ? "" : name;
             t.url = u.toString();
+            try { LocalMeta.apply(t); } catch (Exception ignored) { }   // ফাইলের ভেতরের নাম, শিল্পী, কভার (আগে পড়া থাকলে)
             return t;
         }
 
@@ -286,13 +288,38 @@ final class Music {
     /** yt-dlp দিয়ে সরাসরি শোনার/দেখার ঠিকানা (৪ ঘণ্টা মনে রাখে) */
     static Stream resolve(Track t, boolean video) throws Exception { return resolve(t, video, false); }
 
+    static String streamKey(Track t, boolean video, boolean alt) {
+        return (alt ? "x|" : video ? "v|" : (PrefsX.dataSaver() ? "s|" : "a|")) + t.key();
+    }
+
+    /** ঠিকানা আগে থেকেই জানা আছে কি না (তাহলে গান সাথে সাথে শুরু হবে) */
+    static boolean cached(Track t, boolean video) {
+        if (t == null || t.isLocal()) return true;
+        synchronized (streams) {
+            Stream s = streams.get(streamKey(t, video, false));
+            return s != null && System.currentTimeMillis() - s.at < 4 * 3600_000L;
+        }
+    }
+
     static Stream resolve(Track t, boolean video, boolean alt) throws Exception {
         if (!Hub.waitYt(120_000)) throw new Exception(T.s("err_yt_init"));
+        // একই গানের ঠিকানা একসাথে দুবার না খোঁজা: আগে থেকে খোঁজা চললে সেটার শেষ পর্যন্ত অপেক্ষা
+        synchronized (t) {
+            String qkey = streamKey(t, video, alt);
+            synchronized (streams) {
+                Stream s = streams.get(qkey);
+                if (s != null && System.currentTimeMillis() - s.at < 4 * 3600_000L) return s;
+            }
+            return resolveNow(t, video, alt, qkey);
+        }
+    }
+
+    static Stream resolveNow(Track t, boolean video, boolean alt, String qkey) throws Exception {
         lookup(t);
         String key = (alt ? "x|" : video ? "v|" : (PrefsX.dataSaver() ? "s|" : "a|")) + t.url;
         synchronized (streams) {
             Stream s = streams.get(key);
-            if (s != null && System.currentTimeMillis() - s.at < 4 * 3600_000L) return s;
+            if (s != null && System.currentTimeMillis() - s.at < 4 * 3600_000L) { if (!qkey.equals(key)) streams.put(qkey, s); return s; }
         }
         YoutubeDLRequest r = new YoutubeDLRequest(t.url);
         r.addOption("-j");
@@ -318,7 +345,7 @@ final class Music {
         if (t.artist.isEmpty()) t.artist = info.artist;
         if (t.dur == 0) t.dur = info.dur;
         if (t.thumb.isEmpty()) t.thumb = j.optString("thumbnail", info.thumb);
-        synchronized (streams) { streams.put(key, s); }
+        synchronized (streams) { streams.put(key, s); if (!qkey.equals(key)) streams.put(qkey, s); }
         android.util.Log.i(TAG, "MUSIC resolved video=" + video + " alt=" + alt + " id=" + t.id + " ext=" + j.optString("ext") + " host=" + Sites.host(s.url));
         return s;
     }
@@ -499,15 +526,20 @@ final class Music {
 
     /** YouTube-এর পাতা থেকে "পেছনে চালান": ভিডিওর লিংক দিয়ে প্লেয়ার চালু */
     static void playLink(Activity a, String url, String title) {
+        ArrayList<Track> l = new ArrayList<>();
+        l.add(linkTrack(url, title));
+        play(a, l, 0);
+    }
+
+    /** একটা লিংক থেকে গান (YouTube হলে নাম ছাড়াও ছবি বসে) */
+    static Track linkTrack(String url, String title) {
         Track t = new Track();
         String id = ytId(url);
         t.id = id == null ? "" : id;
         t.url = id != null ? "https://www.youtube.com/watch?v=" + id : url;
         t.title = title == null ? "" : title.replaceAll(" - YouTube( Music)?$", "");
         t.thumb = id != null ? "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg" : "";
-        ArrayList<Track> l = new ArrayList<>();
-        l.add(t);
-        play(a, l, 0);
+        return t;
     }
 
     static final Pattern YT_ID = Pattern.compile("(?:v=|youtu\\.be/|/shorts/|/live/|/embed/)([A-Za-z0-9_-]{11})");
