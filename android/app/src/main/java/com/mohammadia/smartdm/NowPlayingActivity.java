@@ -278,7 +278,15 @@ public class NowPlayingActivity extends Activity {
         }
         if (!t.thumb.equals(artKey)) {
             artKey = t.thumb;
-            Img.load(art, t.thumb);
+            if (t.thumb.isEmpty()) {   // ছবি নেই: খালি ঘরের বদলে গানের চিহ্ন
+                art.setScaleType(ImageView.ScaleType.CENTER_INSIDE);
+                art.setPadding(Ui.dp(70), Ui.dp(70), Ui.dp(70), Ui.dp(70));
+                art.setImageDrawable(new Icon(Icon.MUSIC, Pal.accent));
+            } else {
+                art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+                art.setPadding(0, 0, 0, 0);
+                Img.load(art, t.thumb);
+            }
             Img.get(t.thumb, bm -> {
                 paintBg(Img.average(bm, baseColor));
                 if (Build.VERSION.SDK_INT >= 31) { bgArt.setImageBitmap(bm); bgArt.setVisibility(View.VISIBLE); }
