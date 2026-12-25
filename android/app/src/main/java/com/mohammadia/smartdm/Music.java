@@ -270,10 +270,23 @@ final class Music {
     /** তালিকা দেখানোর সময় ওপরের কয়েকটা গানের ঠিকানা পেছনে খুঁজে রাখা, যাতে চাপলেই দ্রুত বাজে */
     static final java.util.concurrent.ExecutorService warmer = java.util.concurrent.Executors.newSingleThreadExecutor();
 
+    /** কোন গান কখন আগে থেকে খোঁজা হয়েছে: একই গান ১০ মিনিটে একবারের বেশি নয় (ব্যর্থ হলেও বারবার নয়) */
+    static final HashMap<String, Long> warmed = new HashMap<>();
+
     static void warm(List<Track> l, int n) {
         if (l == null) return;
         final ArrayList<Track> pick = new ArrayList<>();
-        for (Track t : l) { if (pick.size() >= n) break; if (t != null && !t.isLocal() && !cached(t, false)) pick.add(t); }
+        long now = System.currentTimeMillis();
+        synchronized (warmed) {
+            for (Track t : l) {
+                if (pick.size() >= n) break;
+                if (t == null || t.isLocal() || cached(t, false)) continue;
+                Long at = warmed.get(t.key());
+                if (at != null && now - at < 10 * 60_000L) continue;
+                warmed.put(t.key(), now);
+                pick.add(t);
+            }
+        }
         for (Track t : pick) warmer.execute(() -> {
             if (cached(t, false)) return;
             long t0 = System.currentTimeMillis();
