@@ -87,6 +87,20 @@ music_tests() {
   start_main --es test_open history --ei test_kind 1 --ei tab 4
   shot 27-history-played-dark 4
   adb shell input keyevent 4
+  # এক জায়গার নতুন Music: হোম, খোঁজ (উৎসের নামসহ), পরামর্শ, লাইব্রেরি, প্লেলিস্ট, অ্যাকাউন্ট
+  start_main --es test_theme dark --es test_music_view home --ei tab 4
+  shot 40-music-home 8
+  start_main --es test_music_query "tum hi ho" --ei tab 4
+  shot 41-music-search 10
+  start_main --es test_music_view typing --ei tab 4
+  shot 42-music-suggest 5
+  start_main --es test_music_view library --ei tab 4
+  shot 43-music-library 3
+  start_main --es test_music_view playlist --ei tab 4
+  shot 44-music-playlist 5
+  start_main --es test_music_view accounts --ei tab 4
+  shot 45-music-accounts 3
+  adb shell input keyevent 4
   start_main --es test_theme light --ei tab 4
   shot 28-music-light 8
   start_main --es test_open nowplaying --ei tab 4

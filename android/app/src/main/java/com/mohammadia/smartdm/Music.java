@@ -39,6 +39,7 @@ final class Music {
         String id = "", url = "", title = "", artist = "", thumb = "", query = "";
         String album = "";   // ফোনের গানের অ্যালবাম (ফাইলে থাকলে)
         int dur;           // সেকেন্ড
+        boolean video;     // YouTube-এর ভিডিও খোঁজ থেকে (গানের তালিকার নয়)
         String local;      // ফোনে নামানো ফাইল (content://)
 
         static Track local(Uri u, String name) {
@@ -118,44 +119,7 @@ final class Music {
     static final String YTM_VER = "1.20260707.12.00", SONGS = "EgWKAQIIAWoKEAoQAxAEEAkQBQ==";
 
     /** YouTube Music-এর নিজের খোঁজ (ওয়েবসাইট যেভাবে খোঁজে), শুধু গান */
-    static ArrayList<Track> ytMusic(String q) throws Exception {
-        JSONObject body = new JSONObject();
-        body.put("context", new JSONObject().put("client", new JSONObject().put("clientName", "WEB_REMIX").put("clientVersion", YTM_VER)
-                .put("hl", "en").put("gl", "BD")));
-        body.put("query", q);
-        body.put("params", SONGS);
-        HttpURLConnection c = (HttpURLConnection) new URL("https://music.youtube.com/youtubei/v1/search?prettyPrint=false").openConnection();
-        c.setConnectTimeout(15000);
-        c.setReadTimeout(20000);
-        c.setRequestMethod("POST");
-        c.setDoOutput(true);
-        c.setRequestProperty("Content-Type", "application/json");
-        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36");
-        c.setRequestProperty("Origin", "https://music.youtube.com");
-        c.setRequestProperty("Referer", "https://music.youtube.com/");
-        c.setRequestProperty("X-YouTube-Client-Name", "67");
-        c.setRequestProperty("X-YouTube-Client-Version", YTM_VER);
-        String res;
-        try {
-            try (java.io.OutputStream o = c.getOutputStream()) { o.write(body.toString().getBytes("UTF-8")); }
-            if (c.getResponseCode() != 200) throw new Exception("HTTP " + c.getResponseCode());
-            try (InputStream in = c.getInputStream()) {
-                ByteArrayOutputStream o = new ByteArrayOutputStream();
-                byte[] b = new byte[16384];
-                int n;
-                while ((n = in.read(b)) > 0) o.write(b, 0, n);
-                res = o.toString("UTF-8");
-            }
-        } finally { c.disconnect(); }
-        ArrayList<JSONObject> items = new ArrayList<>();
-        collect(new JSONObject(res), "musicResponsiveListItemRenderer", items, 0);
-        ArrayList<Track> out = new ArrayList<>();
-        for (JSONObject r : items) {
-            Track t = fromRenderer(r);
-            if (t != null && out.size() < 30) out.add(t);
-        }
-        return out;
-    }
+    static ArrayList<Track> ytMusic(String q) throws Exception { return MusicWeb.search(q, SONGS); }
 
     static void collect(Object o, String key, ArrayList<JSONObject> out, int depth) {
         if (depth > 40) return;
@@ -468,6 +432,7 @@ final class Music {
             o.put("lists", l);
         } catch (Exception ignored) { }
         History.write(libFile(), o.toString());
+        MusicIndex.invalidate();
     }
 
     static synchronized List<Track> favorites() { loadLib(); return new ArrayList<>(favs); }

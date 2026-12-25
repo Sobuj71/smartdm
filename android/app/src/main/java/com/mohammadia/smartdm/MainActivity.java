@@ -58,6 +58,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == GoogleAccount.REQ) { if (res == RESULT_OK && data != null) GoogleAccount.onResult(this, res, data); return; }
         if (req == Restore.REQ && res == RESULT_OK) Restore.onResult(this, data, () -> { if (tDl != null) tDl.rebuild(); });
     }
 
@@ -93,6 +94,10 @@ public class MainActivity extends Activity {
         if (i.hasExtra("test_music_query")) {
             String q = i.getStringExtra("test_music_query");
             h.postDelayed(() -> { select(4); if (tMu != null) tMu.run(q, null); }, 600);
+        }
+        if (i.hasExtra("test_music_view")) {
+            String mv = i.getStringExtra("test_music_view");
+            h.postDelayed(() -> { select(4); if (tMu != null) tMu.testView(mv); }, 600);
         }
         if (i.getBooleanExtra("test_music_video", false)) {   // এখন-চলছে পাতায় ভিডিও, তারপর হোম চাপলে ভাসমান জানালা
             String u = i.getStringExtra("test_video_url");
@@ -310,6 +315,7 @@ public class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (tab == 1 && tBr != null && tBr.back()) return;
+        if (tab == 4 && tMu != null && tMu.back()) return;
         if (tab != 0) { select(0); return; }
         super.onBackPressed();
     }

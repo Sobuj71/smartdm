@@ -272,7 +272,9 @@ public class NowPlayingActivity extends Activity {
         if (!t.key().equals(shownKey) || !title.getText().toString().equals(t.title)) {
             shownKey = t.key();
             title.setText(t.title.isEmpty() ? (PlayerService.loading ? T.s("mu_loading") : Sites.siteName(t.url)) : t.title);
-            artist.setText(t.artist);
+            java.util.List<String> src = MusicIndex.labels(MusicIndex.sources(t));
+            String from = android.text.TextUtils.join(", ", src);
+            artist.setText(t.artist + (from.isEmpty() ? "" : (t.artist.isEmpty() ? "" : "  •  ") + from));
             refreshHeart();
             shownQueue = -1;   // নাম পরে এলে পরের গানের তালিকাতেও বসানো
         }

@@ -75,7 +75,7 @@ jobs:
           cp android/app/build/outputs/apk/debug/app-x86_64-debug.apk out/test-x86_64-debug.apk
           BT=$(ls -d $ANDROID_HOME/build-tools/* | sort -V | tail -1)
           for f in out/SmartDM-Android.apk out/SmartDM-Android-32bit.apk; do
-            $BT/apksigner verify --print-certs "$f" | grep -E "SHA-256|DN" || exit 1
+            $BT/apksigner verify --print-certs "$f" | grep -E "SHA-256|SHA-1|DN" || exit 1
             $BT/aapt2 dump badging "$f" | grep -E "^package|native-code|sdkVersion|targetSdk"
           done
           ls -la out
