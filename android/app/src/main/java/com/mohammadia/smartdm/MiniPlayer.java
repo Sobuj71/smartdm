@@ -16,7 +16,7 @@ final class MiniPlayer {
     final ImageView art, playIc;
     final TextView title, sub;
     final ProgressBar bar;
-    String shownThumb = "";
+    String shownThumb;   // null: প্রথমবার ছবি না থাকলেও গানের চিহ্ন বসে
     boolean suppressed;   // ব্রাউজারে পুরো পর্দার সময় লুকানো
 
     MiniPlayer(Activity a) {

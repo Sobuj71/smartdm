@@ -67,4 +67,6 @@ dependencies {
     implementation 'io.github.junkfood02.youtubedl-android:ffmpeg:0.18.1'
     // পিসি যুক্ত করার QR স্ক্যান (Google-এর নিজের স্ক্যানার, অ্যাপে ক্যামেরার অনুমতি লাগে না)
     implementation 'com.google.android.gms:play-services-code-scanner:16.1.0'
+    // Google অ্যাকাউন্ট বেছে YouTube প্লেলিস্ট পড়ার অনুমতি
+    implementation 'com.google.android.gms:play-services-auth:21.3.0'
 }

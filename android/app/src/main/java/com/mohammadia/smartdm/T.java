@@ -19,6 +19,45 @@ public final class T {
     static void p(String k, String b, String e) { M.put(k, new String[]{b, e}); }
 
     static {
+        p("mu_hi_morning", "সুপ্রভাত", "Good morning");
+        p("mu_hi_day", "শুভ দিন", "Good afternoon");
+        p("mu_hi_evening", "শুভ সন্ধ্যা", "Good evening");
+        p("mu_hi_night", "শুভ রাত্রি", "Good night");
+        p("mu_one_search", "গান, শিল্পী, বা Spotify/YouTube লিংক", "Song, artist, or Spotify/YouTube link");
+        p("mu_for_you", "আপনার জন্য", "For you");
+        p("mu_your_lists", "আপনার প্লেলিস্ট", "Your playlists");
+        p("mu_popular", "এখন জনপ্রিয়", "Popular now");
+        p("mu_moods", "মুড অনুযায়ী", "By mood");
+        p("mu_add_list", "তালিকা যোগ", "Add a list");
+        p("mu_top_result", "সেরা ফল", "Top result");
+        p("mu_recent_q", "আগে যা খুঁজেছেন", "Recent searches");
+        p("mu_clear", "মুছুন", "Clear");
+        p("mu_f_all", "সব", "All");
+        p("mu_f_mine", "আমার কাছে", "Mine");
+        p("mu_f_online", "অনলাইন", "Online");
+        p("mu_f_video", "ভিডিও", "Videos");
+        p("mu_f_lists", "প্লেলিস্ট", "Playlists");
+        p("mu_f_phone", "ফোনে", "On phone");
+        p("mu_f_favs", "পছন্দ", "Liked");
+        p("src_phone", "ফোনে", "Phone");
+        p("src_myyt", "আমার YouTube", "My YouTube");
+        p("src_video", "YouTube ভিডিও", "YouTube video");
+        p("acc_title", "অ্যাকাউন্ট ও উৎস", "Accounts and sources");
+        p("g_title", "Google অ্যাকাউন্ট যুক্ত করুন", "Connect Google account");
+        p("g_sub", "আপনার YouTube প্লেলিস্ট আর পছন্দের গান এখানে আসবে। শুধু পড়া হয়, কিছু বদলানো হয় না।", "Your YouTube playlists and liked songs appear here. Read only.");
+        p("g_in", "Google যুক্ত আছে", "Google connected");
+        p("g_n_lists", "%d টি তালিকা", "%d playlists");
+        p("g_syncing", "তালিকা আনা হচ্ছে…", "Getting your playlists…");
+        p("g_done", "%d টি তালিকা এসেছে", "Got %d playlists");
+        p("g_liked", "YouTube-এ পছন্দের গান", "Liked on YouTube");
+        p("g_failed", "Google থেকে আনা গেল না", "Couldn't get it from Google");
+        p("g_not_ready", "এই অ্যাপে Google লগইন এখনো চালু করা হয়নি", "Google sign-in isn't set up for this app yet");
+        p("g_refresh", "আবার আনুন", "Refresh");
+        p("g_remove", "বিচ্ছিন্ন করুন (ফোন থেকে তালিকা মুছবে)", "Disconnect (removes the lists from this phone)");
+        p("g_perms", "Google-এ অনুমতি দেখুন", "Manage access at Google");
+        p("acc_sp_sub", "প্লেলিস্টের লিংক দিন; গানের নাম আসবে, বাজবে YouTube Music থেকে। Spotify-তে লগইন করা যায় না।", "Paste a playlist link; song names come in and play from YouTube Music. Spotify login isn't possible.");
+        p("acc_auto", "তালিকা শেষ হলে একই রকম গান চলুক", "Keep playing similar songs");
+        p("mu_n_src", "%d টি গান • %s", "%d songs • %s");
         p("tab_downloads", "ডাউনলোড", "Downloads");
         p("tab_browser", "ব্রাউজার", "Browser");
         p("tab_queue", "কিউ", "Queue");

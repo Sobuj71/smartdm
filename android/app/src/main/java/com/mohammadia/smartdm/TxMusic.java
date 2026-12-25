@@ -11,7 +11,7 @@ final class TxMusic {
         T.p("mu_tagline", "বিজ্ঞাপন ছাড়া গান, স্ক্রিন বন্ধ করলেও চলে", "Ad-free music that keeps playing with the screen off");
         T.p("mu_search_hint", "গান, শিল্পী বা Spotify লিংক", "Song, artist or Spotify link");
         T.p("mu_home", "হোম", "Home");
-        T.p("mu_library", "নামানো", "Saved");
+        T.p("mu_library", "লাইব্রেরি", "Library");
         T.p("mu_lists", "প্লেলিস্ট", "Playlists");
         T.p("mu_hist", "হিস্টরি", "History");
         T.p("mu_m_top", "টপ হিট", "Top hits");

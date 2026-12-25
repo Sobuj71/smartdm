@@ -337,7 +337,8 @@ public class PlayerService extends Service {
     final Runnable prefetchR = () -> {
         final Music.Track n = upcoming();
         final boolean video = videoMode;
-        if (n == null || n.isLocal() || Music.cached(n, video)) return;
+        if (n == null) { similar(); return; }
+        if (n.isLocal() || Music.cached(n, video)) return;
         new Thread(() -> {
             long t0 = System.currentTimeMillis();
             try {
@@ -347,6 +348,31 @@ public class PlayerService extends Service {
             } catch (Throwable e) { android.util.Log.w(Music.TAG, "MUSIC prefetch failed: " + e.getMessage()); }
         }, "player-prefetch").start();
     };
+
+    static boolean autoplay() { return Hub.app.getSharedPreferences("music", 0).getBoolean("autoplay", true); }
+    static void autoplay(boolean on) { Hub.app.getSharedPreferences("music", 0).edit().putBoolean("autoplay", on).apply(); }
+
+    /** তালিকার শেষ গানে পৌঁছালে YouTube Music-এর মতো একই রকম গান যোগ হয় (সেটিংয়ে বন্ধ করা যায়) */
+    void similar() {
+        final Music.Track last = current();
+        if (last == null || !autoplay() || videoMode || PrefsX.repeat() != 0 || last.isLocal() || last.id.length() != 11) return;
+        final int token = loadToken;
+        new Thread(() -> {
+            try {
+                ArrayList<Music.Track> more = MusicWeb.radio(last.id);
+                h.post(() -> {
+                    if (token != loadToken || self == null) return;
+                    synchronized (queue) {
+                        if (index + 1 < queue.size()) return;
+                        java.util.HashSet<String> have = new java.util.HashSet<>();
+                        for (Music.Track t : queue) have.add(MusicIndex.norm(t.title));
+                        for (Music.Track t : more) if (have.add(MusicIndex.norm(t.title))) queue.add(t);
+                    }
+                    h.postDelayed(prefetchR, 800);
+                });
+            } catch (Throwable e) { android.util.Log.w(Music.TAG, "MUSIC radio failed: " + e.getMessage()); }
+        }, "player-radio").start();
+    }
 
     /** তালিকা থেকে একটা গান সরানো (এখনকারটা নয়) */
     static void remove(int at) {

@@ -13,7 +13,7 @@ public class Icon extends Drawable {
     public static final int DOWNLOAD = 1, GLOBE = 2, QUEUE = 3, GEAR = 4, PAUSE = 5, PLAY = 6, CLOSE = 7, GAUGE = 8, FOLDER = 9,
             COPY = 10, BACK = 11, MORE = 12, PLUS = 13, CHECK = 14, REFRESH = 15, LINK = 16, TRASH = 17, OPEN = 18, FWD = 19,
             HOME = 20, VIDEO = 21, CLOSE_CIRCLE = 22, PAUSE_CIRCLE = 23, SUN = 24, MOON = 25,
-            MUSIC = 26, NEXT = 27, PREV = 28, HISTORY = 29, HEART = 30, TIMER = 31, SEARCH = 32, HEADPHONES = 33, LIST = 34, SHUFFLE = 35, REPEAT = 36;
+            MUSIC = 26, NEXT = 27, PREV = 28, HISTORY = 29, HEART = 30, TIMER = 31, SEARCH = 32, HEADPHONES = 33, LIST = 34, SHUFFLE = 35, REPEAT = 36, USER = 37;
 
     final int type;
     final Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -41,6 +41,10 @@ public class Icon extends Drawable {
         p.setStyle(Paint.Style.STROKE);
         path.reset();
         switch (type) {
+            case USER:
+                c.drawCircle(12, 8, 4, p);
+                path.moveTo(4, 20.5f); path.cubicTo(5, 13.5f, 19, 13.5f, 20, 20.5f);
+                c.drawPath(path, p); break;
             case DOWNLOAD:
                 if (fill) {
                     p.setStyle(Paint.Style.FILL);
