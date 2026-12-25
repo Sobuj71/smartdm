@@ -223,7 +223,7 @@ PY
   share "https://archive.org/download/Popeye_forPresident/Popeye_forPresident_512kb.mp4" --ez test_autostart true --ei test_limit_kb 700
   sleep 3; adb shell input keyevent 4
   share "https://archive.org/details/Popeye_forPresident" --ez test_autostart true --es test_quality 360 --ei test_limit_kb 200
-  sleep 3; adb shell input keyevent 4
+  wait_log "INFO (ok|failed) url=https://archive.org/details/Popeye_forPresident" 120; sleep 3; adb shell input keyevent 4
   start_main --ei tab 0
   shot 50-list-downloading 14
   adb shell cmd statusbar expand-notifications
@@ -237,7 +237,7 @@ PY
   wait_done 2 400
   # ছবি, PDF, গান
   share "https://www.gstatic.com/webp/gallery/1.jpg" --ez test_autostart true; sleep 3; adb shell input keyevent 4
-  share "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf" --ez test_autostart true; sleep 3; adb shell input keyevent 4
+  share "https://raw.githubusercontent.com/mozilla/pdf.js/master/web/compressed.tracemonkey-pldi-09.pdf" --ez test_autostart true; sleep 3; adb shell input keyevent 4
   share "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3" --ez test_autostart true; sleep 3; adb shell input keyevent 4
   wait_done 5 300
   start_main --ei tab 0
