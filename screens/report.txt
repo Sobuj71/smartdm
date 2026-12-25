@@ -1,0 +1,8 @@
+shot 30-orb-eating
+shot 31-orb-riding
+shot 32-orb-paused
+shot 33-orb-resumed
+orb download done
+shot 34-orb-done
+recording saved
+crashes: 0
