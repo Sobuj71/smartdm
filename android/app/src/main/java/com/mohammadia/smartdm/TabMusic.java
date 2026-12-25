@@ -117,6 +117,8 @@ public class TabMusic {
     void go(int m) {
         mode = m;
         if (m != SEARCH) { box.clearFocus(); hideKeys(box); }
+        if (m == HOME || m == LIBRARY) setBox("");
+        if (m == HOME) loadHome();
         draw();
         view.scrollTo(0, 0);
     }
@@ -168,10 +170,12 @@ public class TabMusic {
     // ---------------- হোম ----------------
 
     void loadHome() {
-        if (loadingHome || (forYou != null && popular != null)) return;
-        loadingHome = true;
+        if (loadingHome) return;
         String seed = null;
         for (History.Entry e : History.of(History.PLAY, null)) { seed = Music.ytId(e.url); if (seed != null) break; }
+        // আগে শোনা কিছু না থাকলে "আপনার জন্য" খালি থাকে; পরে কিছু শুনলে তখন আনা হয়
+        if (forYou != null && popular != null && (!forYou.isEmpty() || seed == null)) return;
+        loadingHome = true;
         final String id = seed;
         new Thread(() -> {
             ArrayList<Music.Track> f = null, p = null;
