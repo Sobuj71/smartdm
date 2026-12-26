@@ -14,14 +14,10 @@ for h, port in peers[:40]:
         ok += s.recv(20)[1:] == b"BitTorrent protocol"; s.close()
     except Exception: pass
 print("HANDSHAKE ok=%d of %d" % (ok, min(40, len(peers))))
-for ep in ["router.bittorrent.com:6881", "dht.transmissionbt.com:6881", "router.utorrent.com:6881", "dht.libtorrent.org:25401", "dht.aelitis.com:6881"]:
+for ep in ["dht.transmissionbt.com:6881"]:
     name = ep.split(":")[0]; log = name + ".log"
     subprocess.run("timeout 40 aria2c --dir=o_%s --seed-time=0 --quiet=true --enable-dht=true --dht-file-path=%s --dht-listen-port=6881-6999 --dht-entry-point=%s --log=%s --log-level=info %s" % (name, os.path.abspath(name + ".dat"), ep, log, sys.argv[1]), shell=True)
     L = open(log, errors="ignore").read().split("\n")
     sent = sum("Message sent: dht" in l for l in L); got = sum("Message received: dht response" in l for l in L); other = sum("Message received: dht" in l for l in L)
     print("ARIA2 entry %s sent=%d responses=%d received=%d datfile=%d" % (ep, sent, got, other, os.path.getsize(name + ".dat") if os.path.exists(name + ".dat") else -1))
-    seen = set()
-    for l in L:
-        if "DHT" in l and ("Exception" in l or "Message" in l or "entry" in l.lower() or "Resolv" in l):
-            k = l[28:75]
-            if k not in seen and len(seen) < 12: seen.add(k); print("ARIA2 log", l[28:260])
+    for l in [l for l in L if "DHT" in l and ("Message" in l or "Exception" in l or "Task" in l or "Bucket" in l or "node" in l.lower())][:45]: print("ARIA2 log", l[28:330])
