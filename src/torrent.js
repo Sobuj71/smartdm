@@ -26,10 +26,11 @@ function parseStatus(line) {
 // ফোল্ডারের ভেতরেই আছে কিনা (বাইরের কোনো ফাইল যেন না ছোঁয়া হয়)
 const inside = (dir, f) => { const r = path.relative(dir, f); return !!r && !r.startsWith('..') && !path.isAbsolute(r); };
 
+// কানেকশন আর আপলোডের সীমা: না দিলে টরেন্ট পুরো লাইন দখল করে, বাকি সব ধীর হয়
 function args({ url, dir, dataDir, headers = {}, limit = 0, proxy = null, entry = null }) {
   const a = ['--dir=' + dir, '--seed-time=0', '--summary-interval=1', '--console-log-level=warn', '--enable-color=false',
     '--file-allocation=none', '--auto-save-interval=10', '--continue=true', '--follow-torrent=mem', '--bt-save-metadata=false',
-    '--enable-dht=true', '--dht-file-path=' + path.join(dataDir, 'dht.dat'), '--bt-max-peers=128', '--bt-request-peer-speed-limit=10M', '--max-connection-per-server=8', '--download-result=hide'];
+    '--enable-dht=true', '--dht-file-path=' + path.join(dataDir, 'dht.dat'), '--bt-max-peers=55', '--bt-request-peer-speed-limit=500K', '--max-overall-upload-limit=100K', '--max-connection-per-server=8', '--download-result=hide'];
   if (limit) a.push('--max-overall-download-limit=' + Math.round(limit));
   if (proxy) a.push('--all-proxy=http://' + proxy.host + ':' + proxy.port, ...(proxy.user ? ['--all-proxy-user=' + proxy.user, '--all-proxy-passwd=' + proxy.pass] : []));
   for (const [k, v] of Object.entries(headers)) if (v && !/[\r\n]/.test(k + v)) a.push(`--header=${k}: ${v}`);
