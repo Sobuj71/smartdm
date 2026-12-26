@@ -42,7 +42,7 @@ function makeTorrent(name, data, webseed) {
   assert.strictEqual(cleanHash('SHA256: ' + 'A'.repeat(64)), 'a'.repeat(64));
   assert.strictEqual(cleanHash('b'.repeat(32) + '  file.zip'), 'b'.repeat(32));
   assert.strictEqual(cleanHash('xyz'), '');
-  assert.deepStrictEqual(parseStatus('[#2089b0 400.0KiB/33.2MiB(1%) CN:3 SD:1 DL:115.7KiB ETA:4m51s]'), { done: 409600, size: Math.round(33.2 * 1048576), speed: Math.round(115.7 * 1024), conns: 3 });
+  assert.deepStrictEqual(parseStatus('[#2089b0 400.0KiB/33.2MiB(1%) CN:3 SD:1 DL:115.7KiB ETA:4m51s]'), { done: 409600, size: Math.round(33.2 * 1048576), speed: Math.round(115.7 * 1024), conns: 3, seeds: 1 });
   console.log('PASS hash text and aria2 status parsing');
 
   const big = crypto.randomBytes(3 * 1024 * 1024), text = Buffer.from('আমার সোনার বাংলা\n'.repeat(5000));

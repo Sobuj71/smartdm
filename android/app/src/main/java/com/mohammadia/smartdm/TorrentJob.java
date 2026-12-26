@@ -40,6 +40,8 @@ public class TorrentJob implements Hub.Job {
         try { return java.net.URLDecoder.decode(m.group(1), "UTF-8"); } catch (Exception e) { return ""; }
     }
 
+    private static final Pattern SD = Pattern.compile(" SD:(\\d+)");
+
     @Override public void start() {
         stop = false; cancel = false;
         t = new Thread(this::run, "bt-" + it.id);
@@ -84,7 +86,11 @@ public class TorrentJob implements Hub.Job {
             a.add("--follow-torrent=mem");
             a.add("--enable-dht=true");
             a.add("--dht-file-path=" + new File(ctx.getFilesDir(), "dht.dat").getAbsolutePath());
+            a.add("--bt-max-peers=128");
+            a.add("--bt-request-peer-speed-limit=10M");
             a.add("--async-dns=false");
+            String entry = DhtEntry.find(4000);
+            if (entry != null) a.add("--dht-entry-point=" + entry);
             a.add("--max-connection-per-server=8");
             a.add("--download-result=hide");
             if (Native.cert(ctx).exists()) a.add("--ca-certificate=" + Native.cert(ctx).getAbsolutePath());
@@ -110,7 +116,9 @@ public class TorrentJob implements Hub.Job {
                         it.speed = d.find() ? bytes(d.group(1), d.group(2)) : 0;
                         int cn = c.find() ? Integer.parseInt(c.group(1)) : 0;
                         it.active = cn;
-                        it.stateText = total > 0 ? T.f("gd_bt_state", cn) : T.s("gd_peers");
+                        Matcher sd = SD.matcher(line);
+                        int seeds = sd.find() ? Integer.parseInt(sd.group(1)) : 0;
+                        it.stateText = total > 0 && it.speed > 0 ? T.f("gd_bt_state", cn, seeds) : T.s("gd_peers");
                         if (total > 0) { it.total = total; it.done = done; it.resumable = true; }
                         continue;
                     }
