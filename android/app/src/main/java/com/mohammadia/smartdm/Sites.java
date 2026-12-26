@@ -38,7 +38,11 @@ public final class Sites {
                     {"Fedora", "https://fedoraproject.org/torrents/", "#3C6EB4"},
                     {"Arch Linux", "https://archlinux.org/download/", "#1793D1"},
                     {"Blender Films", "https://webtorrent.io/free-torrents", "#F5792A"},
-                    {"Archive.org", "https://archive.org/details/prelinger", "#333333"}}},
+                    {"Archive.org", "https://archive.org/details/prelinger", "#333333"},
+                    {"Archive Movies", "https://archive.org/details/feature_films", "#4A4A4A"},
+                    {"Public Domain", "https://www.publicdomaintorrents.info/", "#2E7D32"},
+                    {"Legit Torrents", "https://www.legittorrents.info/", "#1565C0"},
+                    {"Vodo", "https://vodo.net/", "#6A1B9A"}}},
             {"br_g_music", new String[][]{
                     {"YT Music", "https://music.youtube.com/", "#FF0000"}, {"Spotify", "https://open.spotify.com/", "#1DB954"},
                     {"SoundCloud", "https://soundcloud.com/", "#FF5500"}, {"Audiomack", "https://audiomack.com/", "#FFA200"},
