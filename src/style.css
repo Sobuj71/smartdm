@@ -447,3 +447,6 @@ html[lang=en] .c-name{width:19%}html[lang=en] .c-cat{width:12%}html[lang=en] .c-
 .ziplist .chk span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
 .ziplist .chk[hidden] { display: none; }
 #zipBox { margin: 4px 0 8px; }
+
+/* ভিডিওর সাবটাইটেল বাছাই */
+.sdmx-subs { display: flex; flex-wrap: wrap; gap: 6px 14px; max-height: 96px; overflow: auto; margin-top: 4px; }

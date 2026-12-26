@@ -5,7 +5,9 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (b) => { if (!b) return '0 B'; const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return b.toFixed(i ? (b < 10 ? 2 : 1) : 0) + ' ' + u[i]; };
   const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
-  const S = { subs: false, playlist: null };
+  const S = { subs: false, playlist: null, langs: new Set(), audio: '', cut: null };
+  const secs = (s) => { s = String(s || '').trim(); return /^\d+$|^\d{1,2}(:\d{1,2}){1,2}$/.test(s) ? s.split(':').reduce((t, p) => t * 60 + +p, 0) : -1; };
+  const langName = (code) => { const c = code.replace(/-orig$/, ''); try { return new Intl.DisplayNames([window.I18N && I18N.lang === 'en' ? 'en' : 'bn'], { type: 'language' }).of(c) || code; } catch (e) { return code; } };
   const X = {};
 
   // ===== নতুন ডাউনলোড: সাবটাইটেল আর প্লেলিস্ট =====
@@ -14,16 +16,28 @@
     if (!b && vbox) { b = el('<div id="sdmxBox" class="sdmx"></div>'); vbox.appendChild(b); }
     return b;
   }
-  X.reset = () => { S.subs = false; S.playlist = null; const b = q('#sdmxBox'); if (b) b.remove(); const d = q('#doAdd'); if (d) d.hidden = false; const t = q('#vthumb'); if (t) t.hidden = false; const lb = q('#vbox > .muted'); if (lb) lb.hidden = false; };
-  X.opts = () => ({ subs: S.subs });
+  X.reset = () => { S.subs = false; S.playlist = null; S.langs.clear(); S.audio = ''; S.cut = null; const b = q('#sdmxBox'); if (b) b.remove(); const d = q('#doAdd'); if (d) d.hidden = false; const t = q('#vthumb'); if (t) t.hidden = false; const lb = q('#vbox > .muted'); if (lb) lb.hidden = false; };
+  X.opts = () => ({ subs: S.langs.size > 0, subLangs: [...S.langs], audioLang: S.audio,
+    cut: S.cut ? { from: secs(S.cut.from.value), to: secs(S.cut.to.value) } : null });
 
   // একটা ভিডিওর তথ্য আসার পর: সাবটাইটেলের বাছাই, আর লিংকে প্লেলিস্ট থাকলে "পুরো প্লেলিস্ট" বোতাম
   X.videoExtras = async (v, url, ctx) => {
     const b = box(); if (!b) return; b.innerHTML = '';
-    if (v.subs && v.subs.length) {
-      const names = v.subs.map((l) => (l === 'bn' ? 'বাংলা' : 'ইংরেজি')).join(' ও ');
-      const row = el(`<label class="chk sdmx-row"><input type="checkbox" id="sdmxSubs"> সাবটাইটেলও নামান (${names}, আলাদা .srt ফাইল)</label>`);
-      row.querySelector('input').onchange = (e) => { S.subs = e.target.checked; };
+    S.langs.clear(); S.audio = ''; S.cut = null;
+    if (v.audioTracks && v.audioTracks.length) {
+      const row = el(`<div class="frow sdmx-row"><span class="lbl">অডিওর ভাষা</span><select id="sdmxAudio" class="in mini"><option value="">মূল অডিও</option>${v.audioTracks.map((t) => `<option value="${esc(t.lang)}">${esc(langName(t.lang))} (${esc(t.lang)})</option>`).join('')}</select></div>`);
+      row.querySelector('select').onchange = (e) => { S.audio = e.target.value; };
+      b.appendChild(row);
+    }
+    if (v.subTracks && v.subTracks.length) {
+      const row = el(`<div class="sdmx-row"><div class="muted">সাবটাইটেল (আলাদা .srt ফাইল)</div><div class="sdmx-subs">${v.subTracks.map((t) => `<label class="chk"><input type="checkbox" value="${esc(t.lang)}"> <span>${esc(langName(t.lang))}</span>${t.auto ? ' <small class="muted">স্বয়ংক্রিয়</small>' : ''}</label>`).join('')}</div></div>`);
+      row.onchange = (e) => { if (e.target.checked) S.langs.add(e.target.value); else S.langs.delete(e.target.value); };
+      b.appendChild(row);
+    }
+    if (!v.live && v.duration) {
+      const hms = (s) => (s >= 3600 ? Math.floor(s / 3600) + ':' + String(Math.floor(s / 60) % 60).padStart(2, '0') : String(Math.floor(s / 60))) + ':' + String(Math.floor(s % 60)).padStart(2, '0');
+      const row = el(`<div class="sdmx-row"><label class="chk"><input type="checkbox" id="sdmxCut"> শুধু একটা অংশ নামান</label><div class="frow" id="sdmxCutRow" hidden><span class="lbl">শুরু</span><input id="sdmxFrom" class="in w80" value="0:00"><span class="lbl">শেষ</span><input id="sdmxTo" class="in w80" value="${hms(Math.floor(v.duration))}"></div></div>`);
+      row.querySelector('#sdmxCut').onchange = (e) => { const on = e.target.checked; row.querySelector('#sdmxCutRow').hidden = !on; S.cut = on ? { from: row.querySelector('#sdmxFrom'), to: row.querySelector('#sdmxTo') } : null; };
       b.appendChild(row);
     }
     const pl = await dm.isPlaylist(url);
