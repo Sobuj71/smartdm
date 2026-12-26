@@ -31,7 +31,7 @@ public final class Sites {
 
     /** শুরুর পাতার ভাগ: নাম (লেখার চাবি), আর প্রতিটা সাইটের নাম, ঠিকানা, রং (লোগো না এলে রং দেখায়) */
     static final Object[][] GROUPS = {
-            // টরেন্ট উৎস ও ইনডেক্স সাইটসমূহ
+            // টরেন্ট উৎস ও ফ্রি মুভি সাইটসমূহ
             {"br_g_torrent", new String[][]{
                     {"Ubuntu", "https://ubuntu.com/download/alternative-downloads", "#E95420"},
                     {"Debian", "https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/", "#A81D33"},
@@ -43,6 +43,9 @@ public final class Sites {
                     {"Public Domain", "https://www.publicdomaintorrents.info/", "#2E7D32"},
                     {"Legit Torrents", "https://www.legittorrents.info/", "#1565C0"},
                     {"Vodo", "https://vodo.net/", "#6A1B9A"},
+                    {"Tubi TV", "https://tubitv.com/", "#FA382F"},
+                    {"Pluto TV", "https://pluto.tv/", "#000000"},
+                    {"Plex Movies", "https://watch.plex.tv/", "#E5A00D"},
                     {"1337x", "https://1337x.to/", "#D63600"},
                     {"The Pirate Bay", "https://thepiratebay.org/", "#4C3626"},
                     {"TorLock", "https://www.torlock.com/", "#1E88E5"},
