@@ -86,8 +86,9 @@ public class TorrentJob implements Hub.Job {
             a.add("--follow-torrent=mem");
             a.add("--enable-dht=true");
             a.add("--dht-file-path=" + new File(ctx.getFilesDir(), "dht.dat").getAbsolutePath());
-            a.add("--bt-max-peers=128");
-            a.add("--bt-request-peer-speed-limit=10M");
+            a.add("--bt-max-peers=55");                  // বেশি কানেকশন হলে বাকি ডাউনলোড আর ব্রাউজিং ধীর হয়
+            a.add("--bt-request-peer-speed-limit=500K");
+            a.add("--max-overall-upload-limit=100K");     // সীমা ছাড়া আপলোড চললে পুরো লাইন আটকে যায়
             a.add("--async-dns=false");
             String entry = DhtEntry.find(4000);
             if (entry != null) a.add("--dht-entry-point=" + entry);
