@@ -260,8 +260,10 @@ public class AddActivity extends Activity {
         java.util.ArrayList<String> many = raw.startsWith("magnet:?") ? new java.util.ArrayList<>() : LinkList.all(raw);   // একসাথে অনেক লিংক (LinkList.java)
         if (many.size() > 1) { LinkList.show(this, many); return; }
         boolean local = raw.startsWith("/") && TorrentJob.isTorrent(raw);
-        String url = raw.startsWith("magnet:?") || local ? raw : Sites.extract(raw);
-        if (url == null) { msg(T.s("bad_link"), Pal.red); return; }
+        String found = raw.startsWith("magnet:?") || local ? raw : Sites.extract(raw);
+        if (found == null) { msg(T.s("bad_link"), Pal.red); return; }
+        final String paper = forceFile ? null : Links.arxivId(found);   // arXiv-এর পাতা হলে সরাসরি PDF
+        final String url = paper != null ? Links.arxivPdf(paper) : found;
         if (!url.equals(raw)) urlBox.setText(url);
         final int my = ++job;
         result.removeAllViews();
@@ -272,7 +274,7 @@ public class AddActivity extends Activity {
         isLive = false; isTorrent = false;
         boolean video = !forceFile && (Sites.isVideoSite(url) || LiveJob.isM3u8(url));
         pcRow.setVisibility(View.GONE);
-        if (!forceFile && TorrentJob.isTorrent(url)) { showTorrent(url); return; }
+        if (Links.isFtp(url) || !forceFile && TorrentJob.isTorrent(url)) { showTorrent(url); return; }
         if (video && Playlist.only(url)) { Playlist.show(this, my, url); return; }   // শুধু প্লেলিস্টের লিংক
         msg(video ? T.f("checking_video", Sites.siteName(url)) : T.s("checking_link"), Pal.sub);
         new Thread(() -> {
@@ -285,6 +287,7 @@ public class AddActivity extends Activity {
                     post(my, () -> msg(T.s("checking_page"), Pal.sub));
                     try { fetchVideo(my, url); return; } catch (Throwable ignored) { }
                 }
+                if (paper != null) p.name = Links.paperName(paper);
                 post(my, () -> showFile(p));
             } catch (Throwable e) {
                 post(my, () -> { busy(false); msg(T.s("check_failed") + ": " + Engine.friendly(e instanceof Exception ? (Exception) e : new Exception(e)), Pal.red); });
@@ -392,9 +395,10 @@ public class AddActivity extends Activity {
         isVideo = false;
         result.removeAllViews();
         String n = url.startsWith("magnet:") ? TorrentJob.magnetName(url) : url.substring(url.lastIndexOf('/') + 1).replaceAll("(?i)\\.torrent.*$", "");
+        boolean ftp = Links.isFtp(url);
         LinearLayout card = Ui.card(this);
-        card.addView(Ui.one(this, n.isEmpty() ? T.s("gd_bt_title") : n, 15, Pal.text, true));
-        card.addView(Ui.text(this, T.s("gd_bt_note"), 12.5f, Pal.sub, false));
+        card.addView(Ui.one(this, n.isEmpty() ? T.s(ftp ? "gd_ftp_title" : "gd_bt_title") : n, 15, Pal.text, true));
+        if (!ftp) card.addView(Ui.text(this, T.s("gd_bt_note"), 12.5f, Pal.sub, false));
         result.addView(card);
         msg(Hub.duplicate(url) ? T.s("duplicate") : "", Pal.amber);
         showActions();

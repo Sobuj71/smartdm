@@ -27,7 +27,7 @@ function parseStatus(line) {
 const inside = (dir, f) => { const r = path.relative(dir, f); return !!r && !r.startsWith('..') && !path.isAbsolute(r); };
 
 // কানেকশন আর আপলোডের সীমা: না দিলে টরেন্ট পুরো লাইন দখল করে, বাকি সব ধীর হয়
-function args({ url, dir, dataDir, headers = {}, limit = 0, proxy = null, entry = null }) {
+function args({ url, dir, dataDir, headers = {}, limit = 0, proxy = null, entry = null, ftp = null }) {
   const a = ['--dir=' + dir, '--seed-time=0', '--summary-interval=1', '--console-log-level=warn', '--enable-color=false',
     '--file-allocation=none', '--auto-save-interval=10', '--continue=true', '--follow-torrent=mem', '--bt-save-metadata=false',
     '--enable-dht=true', '--dht-file-path=' + path.join(dataDir, 'dht.dat'), '--bt-max-peers=55', '--bt-request-peer-speed-limit=500K', '--max-overall-upload-limit=100K', '--max-connection-per-server=8', '--download-result=hide'];
@@ -35,6 +35,11 @@ function args({ url, dir, dataDir, headers = {}, limit = 0, proxy = null, entry 
   if (proxy) a.push('--all-proxy=http://' + proxy.host + ':' + proxy.port, ...(proxy.user ? ['--all-proxy-user=' + proxy.user, '--all-proxy-passwd=' + proxy.pass] : []));
   for (const [k, v] of Object.entries(headers)) if (v && !/[\r\n]/.test(k + v)) a.push(`--header=${k}: ${v}`);
   if (entry) a.push('--dht-entry-point=' + entry);
+  if (ftp) { // FTP/SFTP: এক ফাইল, কয়েক কানেকশনে
+    a.push('--split=8', '--min-split-size=1M');
+    if (ftp.out) a.push('--out=' + ftp.out);
+    if (ftp.user) a.push('--ftp-user=' + ftp.user, '--ftp-passwd=' + (ftp.pass || ''));
+  }
   a.push('--', url);
   return a;
 }
@@ -44,7 +49,7 @@ function run(o) {
   const { aria2, dir, proxy, onStatus, onFile } = o;
   let child = null, killed = false;
   const proc = { kill: (sig) => { killed = true; if (child) child.kill(sig); }, get pid() { return child && child.pid; } };
-  const lookup = proxy ? Promise.resolve(null) : (o.findEntry || dht.findEntryPoint)();
+  const lookup = proxy || o.ftp ? Promise.resolve(null) : (o.findEntry || dht.findEntryPoint)();
   const done = lookup.then((entry) => killed ? undefined : new Promise((resolve, reject) => {
     child = spawn(aria2, args({ ...o, entry }), { windowsHide: true });
     let buf = '', tail = '';
@@ -57,12 +62,12 @@ function run(o) {
     };
     const feed = (d) => { buf += d.toString('utf8'); const ls = buf.split(/\r?\n|\r/); buf = ls.pop(); ls.forEach(onLine); };
     child.stdout.on('data', feed); child.stderr.on('data', feed);
-    child.on('error', () => reject(new Error('aria2c পাওয়া যায়নি, তাই টরেন্ট নামানো গেল না')));
+    child.on('error', () => reject(new Error(o.ftp ? 'aria2c পাওয়া যায়নি, তাই FTP নামানো গেল না' : 'aria2c পাওয়া যায়নি, তাই টরেন্ট নামানো গেল না')));
     child.on('close', (code) => {
       if (buf) onLine(buf);
       if (code === 0) return resolve();
       const why = (tail.split('\n').filter((l) => /Exception:|errorCode=|\[ERROR\]/.test(l)).pop() || '').replace(/^.*?(Exception: (\[[^\]]*\] )?|errorCode=\d+ |\[ERROR\] )/, '').trim();
-      reject(new Error('টরেন্ট ডাউনলোড ব্যর্থ' + (why ? ': ' + why : ` (কোড ${code})`)));
+      reject(new Error((o.ftp ? 'FTP ডাউনলোড ব্যর্থ' : 'টরেন্ট ডাউনলোড ব্যর্থ') + (why ? ': ' + why : ` (কোড ${code})`)));
     });
   }));
   return { proc, done };

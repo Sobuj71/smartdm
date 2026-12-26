@@ -2,7 +2,7 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, clipboard, Notification, net, powerSaveBlocker } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { DownloadManager, startApi, setProxy, expandBatch, setAltOpener } = require('./engine');
+const { DownloadManager, startApi, setProxy, expandBatch, setAltOpener, setMirrors } = require('./engine');
 const { makeChromiumOpener } = require('./chromium-net');
 const { execFile, spawn } = require('child_process');
 const cfgExt = require('./config');
@@ -85,7 +85,8 @@ app.whenReady().then(async () => {
   for (const i of manager.items.values()) if (i.type === 'video' && i.status === 'done') manager.resolveFile(i); // পুরনো সম্পন্ন ভিডিওর নাম/সাইজ ঠিক করা
   let extSeenAt = cfg.extSeenAt || 0;
   // অতিরিক্ত সেটিংস: প্রক্সি, ক্লিপবোর্ড, অ্যান্টিভাইরাস, থিম, সম্পন্ন হলে নোটিফিকেশন
-  const opt = { askFirst: true, clipboard: true, avScan: false, avPath: '', theme: 'dark', lang: 'bn', notify: true, stats: true, proxy: { enabled: false, host: '', port: 8080, user: '', pass: '' }, ...(cfg.opt || {}) };
+  const opt = { askFirst: true, clipboard: true, avScan: false, avPath: '', theme: 'dark', lang: 'bn', notify: true, stats: true, proxy: { enabled: false, host: '', port: 8080, user: '', pass: '' }, mirrors: { github: '', hf: '' }, ...(cfg.opt || {}) };
+  setMirrors(opt.mirrors);
   // সাইট Node-এর সংযোগ আটকালে (লগইন/Cloudflare-সুরক্ষিত ফাইল) অ্যাপের Chromium নেটওয়ার্ক দিয়ে আবার চাওয়া
   try { setAltOpener(makeChromiumOpener(net, { session: require('electron').session.fromPartition('smartdm-net') })); } catch (e) { /* পুরনো Electron */ }
   const applyProxy = () => setProxy(opt.proxy && opt.proxy.enabled ? opt.proxy : null);
@@ -146,6 +147,7 @@ app.whenReady().then(async () => {
     if (Array.isArray(o.categories)) opt.categories = o.categories.slice(0, 20).map((c) => ({ name: String((c && c.name) || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '').replace(/[. ]+$/, '').trim().slice(0, 30), ext: String((c && c.ext) || '').toLowerCase().replace(/[^a-z0-9,]/g, '').slice(0, 120) })).filter((c) => c.name);
     if (o.catDirs && typeof o.catDirs === 'object') opt.catDirs = Object.fromEntries(Object.entries(o.catDirs).slice(0, 40).map(([k, v]) => [String(k).slice(0, 40), String(v)]));
     if (o.scheduler) { const sc = o.scheduler; const hm = (v) => (/^\d{2}:\d{2}$/.test(v || '') ? v : ''); manager.settings.scheduler = { enabled: !!sc.enabled, start: hm(sc.start) || '02:00', stop: hm(sc.stop), days: (sc.days || []).map(Number).filter((d) => d >= 0 && d <= 6), afterDone: ['none', 'exit', 'sleep', 'shutdown'].includes(sc.afterDone) ? sc.afterDone : 'none' }; }
+    if (o.mirrors) { const m = (v) => (/^https:\/\/[^\s]+$/i.test(String(v || '').trim()) ? String(v).trim() : ''); opt.mirrors = { github: m(o.mirrors.github), hf: m(o.mirrors.hf) }; setMirrors(opt.mirrors); }
     applyProxy(); currentTheme = opt.theme; saveCfg();
     BrowserWindow.getAllWindows().forEach((w) => { if (w.isDestroyed()) return; w.webContents.send('dm:theme', opt.theme); w.webContents.send('dm:lang', opt.lang); try { w.setTitleBarOverlay(overlay(w === win ? 48 : 34)); } catch (e) { /* ignore */ } });
     return opt;
@@ -263,6 +265,7 @@ app.whenReady().then(async () => {
     let t = ''; try { t = clipboard.readText().trim(); } catch (e) { return; }
     if (t === lastClip) return; lastClip = t;
     if (!opt.clipboard) return;
+    if (/^s?ftp:\/\/\S+\.\w{1,5}$/i.test(t) && t.length < 2000) { if (!manager.findByUrl(t)) openAddWindow({ url: t }); return; }
     if (/^magnet:\?xt=/i.test(t) && t.length < 8000 && !/\s/.test(t)) { if (!manager.findByUrl(t)) openAddWindow({ url: t }); return; }
     if (t.length > 2000 || /\s/.test(t) || !/^https?:\/\//i.test(t) || manager.findByUrl(t)) return;
     let pathname = ''; try { pathname = new URL(t).pathname; } catch (e) { return; }

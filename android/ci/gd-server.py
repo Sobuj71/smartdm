@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """ইমুলেটর পরীক্ষার ছোট সার্ভার: একটা ZIP, ওয়েব-সিড টরেন্ট আর চলতে থাকা HLS স্ট্রিম (বাইরের কোনো সাইট লাগে না)।"""
-import hashlib, io, os, re, subprocess, sys, tempfile, time, zipfile
+import hashlib, io, os, re, socket, subprocess, sys, tempfile, threading, time, zipfile
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8099
@@ -107,4 +107,43 @@ class H(BaseHTTPRequestHandler):
         self.send_error(404)
 
 
+# ছোট্ট FTP সার্ভার (passive), ইমুলেটর থেকে ftp://10.0.2.2:8021/big.bin
+def ftp_client(c):
+    f = c.makefile("rb")
+    say = lambda t: c.sendall((t + "\r\n").encode())
+    data, rest, pasv = DATA * 4, 0, None
+    say("220 hi")
+    for raw in f:
+        cmd, _, arg = raw.decode().strip().partition(" ")
+        print("FTP", cmd, arg, flush=True)
+        if cmd == "USER": say("331 pass")
+        elif cmd == "PASS": say("230 ok")
+        elif cmd == "TYPE": say("200 ok")
+        elif cmd == "CWD": say("250 ok")
+        elif cmd == "PWD": say('257 "/"')
+        elif cmd == "SIZE": say("213 %d" % len(data))
+        elif cmd == "MDTM": say("213 20260101000000")
+        elif cmd == "REST": rest = int(arg); say("350 ok")
+        elif cmd == "PASV":
+            pasv = socket.socket(); pasv.bind(("0.0.0.0", 0)); pasv.listen(1); port = pasv.getsockname()[1]
+            say("227 ok (10,0,2,2,%d,%d)" % (port >> 8, port & 255))
+        elif cmd == "RETR":
+            say("150 ok")
+            d, _ = pasv.accept()
+            try: d.sendall(data[rest:]); say("226 done")
+            except OSError: pass
+            d.close(); rest = 0
+        elif cmd == "QUIT": say("221 bye"); break
+        else: say("502 no")
+    c.close()
+
+
+def ftp_serve():
+    s = socket.socket(); s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1); s.bind(("0.0.0.0", 8021)); s.listen(20)
+    while True:
+        c, _ = s.accept()
+        threading.Thread(target=ftp_client, args=(c,), daemon=True).start()
+
+
+threading.Thread(target=ftp_serve, daemon=True).start()
 ThreadingHTTPServer(("0.0.0.0", PORT), H).serve_forever()

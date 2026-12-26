@@ -66,8 +66,9 @@ public class Engine implements Hub.Job {
     }
 
     static HttpURLConnection connect(String url, String ua, String referer, String cookies, String range) throws IOException {
-        String cur = url;
+        String cur = Links.mirror(url);
         for (int hop = 0; hop < 10; hop++) {
+            boolean mirrored = Links.isMirror(cur);
             HttpURLConnection c = (HttpURLConnection) new URL(cur).openConnection();
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(15000);
@@ -75,8 +76,8 @@ public class Engine implements Hub.Job {
             c.setRequestProperty("User-Agent", ua != null && !ua.isEmpty() ? ua : UA);
             c.setRequestProperty("Accept", "*/*");
             c.setRequestProperty("Accept-Encoding", "identity");
-            if (referer != null && !referer.isEmpty()) c.setRequestProperty("Referer", referer);
-            if (cookies != null && !cookies.isEmpty()) c.setRequestProperty("Cookie", cookies);
+            if (!mirrored && referer != null && !referer.isEmpty()) c.setRequestProperty("Referer", referer);
+            if (!mirrored && cookies != null && !cookies.isEmpty()) c.setRequestProperty("Cookie", cookies);
             if (range != null) c.setRequestProperty("Range", range);
             int code = c.getResponseCode();
             if (code >= 300 && code < 400 && code != 304) {

@@ -10,7 +10,7 @@ import java.util.regex.Pattern;
 public final class Sites {
     static final String[] VIDEO_HOSTS = {"facebook.com", "fb.watch", "fb.com", "instagram.com", "tiktok.com", "youtube.com", "youtu.be",
             "twitter.com", "x.com", "vimeo.com", "dailymotion.com", "likee.video", "pinterest.com", "pin.it", "reddit.com", "threads.net",
-            "snapchat.com", "soundcloud.com", "twitch.tv", "bilibili.com",
+            "snapchat.com", "soundcloud.com", "twitch.tv", "bilibili.com", "b23.tv",
             // নতুন সাইট (yt-dlp এগুলো চেনে)
             "linkedin.com", "tumblr.com", "t.me", "imgur.com", "9gag.com", "vk.com", "vkvideo.ru", "ok.ru", "rumble.com", "streamable.com",
             "audiomack.com", "bandcamp.com", "mixcloud.com", "kick.com", "bitchute.com", "ted.com"};
@@ -94,7 +94,7 @@ public final class Sites {
         return h;
     }
 
-    static final Pattern URL = Pattern.compile("(https?://[^\\s<>\"']+)", Pattern.CASE_INSENSITIVE);
+    static final Pattern URL = Pattern.compile("((?:https?|s?ftp)://[^\\s<>\"']+)", Pattern.CASE_INSENSITIVE);
 
     /** শেয়ার করা লেখার ভেতর থেকে প্রথম লিংকটা নেয় */
     public static String extract(String text) {

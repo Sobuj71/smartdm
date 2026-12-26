@@ -57,6 +57,11 @@ final class SettingsX {
         b.addView(Ui.gap(a, 10));
         b.addView(s.label(T.s("s_vault"), T.f("s_vault_hint", Vault.ids().size())));
 
+        // মিরর
+        LinearLayout m = s.section(T.s("s_mirror"));
+        m.addView(Ui.text(a, T.s("s_mirror_hint"), 12.5f, Pal.sub, false));
+        m.addView(Ui.button(a, Icon.LINK, PrefsX.githubMirror().isEmpty() && PrefsX.hfMirror().isEmpty() ? T.s("s_mirror_set") : T.s("s_mirror_on"), 2, v -> mirrors(s)), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 8, 0, 0));
+
         // চ্যানেলের নতুন ভিডিও
         LinearLayout w = s.section(T.s("s_watch"));
         java.util.ArrayList<Watch.W> ws = Watch.list();
@@ -101,6 +106,28 @@ final class SettingsX {
             Ui.toast(s.a, T.s("pc_scan_fail"));
             manual(s);
         }
+    }
+
+    static void mirrors(TabSettings s) {
+        MainActivity a = s.a;
+        LinearLayout box = Ui.col(a);
+        box.setPadding(Ui.dp(20), Ui.dp(8), Ui.dp(20), 0);
+        EditText git = field(a, "GitHub: https://…", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        EditText hf = field(a, "HuggingFace: https://…", InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+        git.setText(PrefsX.githubMirror());
+        hf.setText(PrefsX.hfMirror());
+        box.addView(git);
+        box.addView(hf, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 10, 0, 0));
+        new AlertDialog.Builder(a)
+                .setTitle(T.s("s_mirror"))
+                .setView(box)
+                .setPositiveButton(T.s("ok"), (dlg, w) -> {
+                    String g = git.getText().toString().trim(), h = hf.getText().toString().trim();
+                    PrefsX.mirrors(g.startsWith("https://") ? g : "", h.startsWith("https://") ? h : "");   // শুধু https
+                    s.build();
+                })
+                .setNegativeButton(T.s("cancel"), null)
+                .show();
     }
 
     static void manual(TabSettings s) {

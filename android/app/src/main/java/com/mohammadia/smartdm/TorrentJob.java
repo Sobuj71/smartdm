@@ -63,8 +63,9 @@ public class TorrentJob implements Hub.Job {
     }
 
     private void run() {
+        final boolean ftp = Links.isFtp(it.url);
         it.status = Item.CONNECTING;
-        it.stateText = T.s("gd_peers");
+        it.stateText = T.s(ftp ? "st_connecting" : "gd_peers");
         it.error = null;
         try {
             if (!Hub.waitYt(120_000)) throw new Exception(T.s("err_yt_init"));
@@ -90,7 +91,8 @@ public class TorrentJob implements Hub.Job {
             a.add("--bt-request-peer-speed-limit=500K");
             a.add("--max-overall-upload-limit=100K");     // সীমা ছাড়া আপলোড চললে পুরো লাইন আটকে যায়
             a.add("--async-dns=false");
-            String entry = DhtEntry.find(4000);
+            String entry = ftp ? null : DhtEntry.find(4000);
+            if (ftp) { a.add("--split=8"); a.add("--min-split-size=1M"); }
             if (entry != null) a.add("--dht-entry-point=" + entry);
             a.add("--max-connection-per-server=8");
             a.add("--download-result=hide");
@@ -119,7 +121,7 @@ public class TorrentJob implements Hub.Job {
                         it.active = cn;
                         Matcher sd = SD.matcher(line);
                         int seeds = sd.find() ? Integer.parseInt(sd.group(1)) : 0;
-                        it.stateText = total > 0 && it.speed > 0 ? T.f("gd_bt_state", cn, seeds) : T.s("gd_peers");
+                        it.stateText = ftp ? T.f("gd_ftp_state", cn) : total > 0 && it.speed > 0 ? T.f("gd_bt_state", cn, seeds) : T.s("gd_peers");
                         if (total > 0) { it.total = total; it.done = done; it.resumable = true; }
                         continue;
                     }
@@ -139,7 +141,7 @@ public class TorrentJob implements Hub.Job {
             }
             int code = proc.waitFor();
             if (stop) { stopped(); return; }
-            if (code != 0) throw new Exception(T.s("gd_bt_failed") + (err != null ? ": " + err : " (" + code + ")"));
+            if (code != 0) throw new Exception(T.s(ftp ? "gd_ftp_failed" : "gd_bt_failed") + (err != null ? ": " + err : " (" + code + ")"));
             finish(dir);
         } catch (Throwable e) {
             if (stop) { stopped(); return; }

@@ -33,6 +33,10 @@ final class PrefsX {
     static void typeFilter(int v) { sp().edit().putInt("type_filter", v).apply(); }
 
     // যুক্ত পিসি
+    static String githubMirror() { return sp().getString("mirror_github", ""); }
+    static String hfMirror() { return sp().getString("mirror_hf", ""); }
+    static void mirrors(String git, String hf) { sp().edit().putString("mirror_github", git).putString("mirror_hf", hf).apply(); }
+
     static String pcAddr() { return sp().getString("pc_addr", ""); }
     static String pcCode() { return sp().getString("pc_code", ""); }
     static String pcName() { return sp().getString("pc_name", ""); }

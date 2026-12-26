@@ -189,6 +189,12 @@ if [ "$SUITE" = "gd" ]; then
   # লিংক বদলানো: ধীরে নামতে থাকা ফাইল থামিয়ে অন্য ঠিকানা বসানো
   share "http://10.0.2.2:8099/big.bin" --ez test_autostart true --ei test_limit_kb 200 --ei test_stop_ms 5000 --es test_relink "http://10.0.2.2:8099/big2.bin"
   if wait_log "DONE id=[0-9]+ kind=0 size=4194304 " 180 && adb logcat -d -s SmartDM:* | grep -q "RELINK ok"; then log "RELINK OK"; else log "RELINK FAILED: $(adb logcat -d -s SmartDM:* | grep -E 'RELINK|PAUSED' | tail -2 | cut -c1-200)"; FAIL=1; fi
+  adb logcat -c
+  share "ftp://10.0.2.2:8021/ftpfile.bin" --ez test_autostart true
+  if wait_log "DONE id=[0-9]+ kind=2 size=4194304 " 120; then log "FTP OK"; else log "FTP FAILED: $(adb logcat -d -s SmartDM:* | grep -E 'aria2|ERROR' | tail -3 | cut -c1-200)"; FAIL=1; fi
+  adb logcat -c
+  share "https://arxiv.org/abs/1706.03762" --ez test_autostart true
+  if wait_log "DONE id=[0-9]+ kind=0 .*name=Attention Is All You Need\.pdf" 120; then log "ARXIV OK"; else log "ARXIV NOT SEEN: $(adb logcat -d -s SmartDM:* | grep -E 'DONE|ERROR' | tail -2 | cut -c1-200)"; fi
   start_main --ei tab 0
   shot 61-gd-downloads 5
   adb shell ls -l /sdcard/Download/SmartDM/ | tee -a "$REPORT"

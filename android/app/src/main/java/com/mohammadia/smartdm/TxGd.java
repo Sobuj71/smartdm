@@ -18,6 +18,13 @@ final class TxGd {
         T.p("gd_bt_state", "টরেন্ট নামছে • %d কানেকশন • %d সিডার", "Torrent downloading • %d connections • %d seeds");
         T.p("gd_bt_failed", "টরেন্ট ডাউনলোড ব্যর্থ", "Torrent download failed");
         T.p("gd_bt_title", "টরেন্ট", "Torrent");
+        T.p("gd_ftp_title", "FTP ফাইল", "FTP file");
+        T.p("gd_ftp_state", "FTP থেকে নামছে • %d কানেকশন", "Downloading over FTP • %d connections");
+        T.p("gd_ftp_failed", "FTP ডাউনলোড ব্যর্থ", "FTP download failed");
+        T.p("s_mirror", "মিরর (ঐচ্ছিক)", "Mirrors (optional)");
+        T.p("s_mirror_hint", "GitHub আর HuggingFace-এর ফাইল অন্য ঠিকানা দিয়ে নামানো। মিরর অন্য কারও সার্ভার, তাই শুধু ভরসার ঠিকানা দিন।", "Download GitHub and HuggingFace files through another address. A mirror is someone else's server, so only enter one you trust.");
+        T.p("s_mirror_set", "মিররের ঠিকানা দিন", "Set mirror addresses");
+        T.p("s_mirror_on", "মিরর চালু • বদলান", "Mirror on • change");
         T.p("gd_bt_note", "নামার সময় একই ফাইলের অংশ অন্যদের কাছেও যায়; শেষ হলে আর শেয়ার হয় না। বড় ফাইল হলে Wi-Fi ব্যবহার করুন।", "Parts of the file are also uploaded to others while downloading; sharing stops when it finishes. Use Wi-Fi for big files.");
         T.p("gd_bt_file", "টরেন্ট ফাইল বাছুন", "Choose a torrent file");
         T.p("gd_live_note", "🔴 লাইভ চলছে: রেকর্ড শুরু হবে, \"থামান\" চাপলে ফাইল সেভ হবে।", "🔴 Live now: recording will start. Tap \"Stop\" to save the file.");

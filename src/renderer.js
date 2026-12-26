@@ -6,7 +6,7 @@ const CATS = { compressed: ['zip', 'rar', '7z', 'tar', 'gz', 'bz2', 'xz', 'iso']
   program: ['exe', 'msi', 'apk', 'dmg', 'deb', 'bat'], video: ['mp4', 'mkv', 'webm', 'avi', 'mov', 'flv', 'wmv', 'm4v', 'ts'], music: ['mp3', 'm4a', 'wav', 'flac', 'aac', 'ogg', 'opus'], image: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'] };
 const CAT_LABEL = { compressed: ['🗜', 'কমপ্রেসড'], document: ['📄', 'ডকুমেন্ট'], program: ['⚙', 'প্রোগ্রাম'], video: ['🎬', 'ভিডিও'], music: ['🎵', 'মিউজিক'], image: ['🖼', 'ছবি'] };
 const ICON = { video: '▶', program: '▣', music: '♪', compressed: '▤', document: '▤', image: '◧', other: '•' };
-const VIDEO_SITES = /(youtube\.com|youtu\.be|facebook\.com|fb\.watch|vimeo\.com|dailymotion\.com|tiktok\.com|instagram\.com|twitter\.com|x\.com)\//i;
+const VIDEO_SITES = /(youtube\.com|youtu\.be|facebook\.com|fb\.watch|vimeo\.com|dailymotion\.com|tiktok\.com|instagram\.com|twitter\.com|x\.com|bilibili\.com|b23\.tv)\//i;
 
 const urlName = (u) => { try { return decodeURIComponent(new URL(u).pathname.split('/').pop()); } catch (e) { return ''; } };
 const extOf = (n) => (/\.([a-z0-9]{1,5})$/i.exec(n || '') || [, ''])[1].toLowerCase();
@@ -109,7 +109,7 @@ document.addEventListener('click', (e) => {
   const id = selected, a = d.dataset.a, i = items.get(id); if (!i) return;
   if (a === 'open') dm.openFile(id); else if (a === 'folder') dm.openFolder(id); else if (a === 'detail') dm.popup(id); else if (a === 'resume') dm.resume(id); else if (a === 'pause') dm.pause(id);
   else if (a === 'redo') dm.redownload(id); else if (a === 'url') openUrlDlg(id); else if (a === 'queue') dm.setQueue(id, !i.inQueue); else if (a === 'copy') dm.copy(i.url); else if (a === 'del') askDelete(id); else if (a === 'hash') openHash(id);
-  else if (a === 'prop') { $('#propTxt').textContent = `${T('নাম')}: ${i.filename}\n${i.note ? T('বিবরণ') + ': ' + i.note + '\n' : ''}${T('লিংক')}: ${i.url}\n${T('ফোল্ডার')}: ${i.dir}\n${T('সাইজ')}: ${fmt(i.size)}\n${T('ধরন')}: ${T({ video: 'ভিডিও (yt-dlp)', torrent: 'টরেন্ট', zip: 'ZIP-এর ভেতরের ফাইল', live: 'লাইভ রেকর্ড' }[i.type] || 'ফাইল')}\n${T('রিজিউম সুবিধা')}: ${i.resumable ? T('হ্যাঁ') : T('না/জানা নেই')}\n${T('অবস্থা')}: ${T(ST[i.status])}`; $('#dlgProp').showModal(); }
+  else if (a === 'prop') { $('#propTxt').textContent = `${T('নাম')}: ${i.filename}\n${i.note ? T('বিবরণ') + ': ' + i.note + '\n' : ''}${T('লিংক')}: ${i.url}\n${T('ফোল্ডার')}: ${i.dir}\n${T('সাইজ')}: ${fmt(i.size)}\n${T('ধরন')}: ${T({ video: 'ভিডিও (yt-dlp)', torrent: 'টরেন্ট', ftp: 'FTP', zip: 'ZIP-এর ভেতরের ফাইল', live: 'লাইভ রেকর্ড' }[i.type] || 'ফাইল')}\n${T('রিজিউম সুবিধা')}: ${i.resumable ? T('হ্যাঁ') : T('না/জানা নেই')}\n${T('অবস্থা')}: ${T(ST[i.status])}`; $('#dlgProp').showModal(); }
 });
 $('#closeProp').onclick = () => $('#dlgProp').close();
 
@@ -179,10 +179,15 @@ $('#btnLater').onclick = () => { $('#schedRow').hidden = !$('#schedRow').hidden;
 $('#url').oninput = () => { clearTimeout(probeTimer); probeTimer = setTimeout(inspect, 600); };
 $('#isVideo').onchange = inspect;
 async function inspect() {
-  const url = $('#url').value.trim(); if (!/^https?:\/\//i.test(url) && !ADDX.isTorrent(url)) return; const seq = ++probeSeq; $('#addErr').textContent = ''; AddForm.checking(); ADDX.checking();
+  const url = $('#url').value.trim(); if (!/^(https?|s?ftp):\/\//i.test(url) && !ADDX.isTorrent(url)) return; const seq = ++probeSeq; $('#addErr').textContent = ''; AddForm.checking(); ADDX.checking();
   $('#dupWarn').hidden = !(await dm.findUrl(url)); if (seq !== probeSeq) return;
   const sx = { dir: () => AddForm.dir(), close: () => $('#dlgAdd').close() }; // প্লেলিস্ট (extras.js)
   if (window.SDMX && await SDMX.isPlaylistOnly(url)) { if (seq !== probeSeq) return; $('#isVideo').checked = true; AddForm.category('video'); setAddIcon('x.mp4', true); SDMX.playlist(url, { ...sx, onlyPlaylist: true }); return; }
+  if (/^s?ftp:\/\//i.test(url)) {
+    $('#isVideo').checked = false; $('#vbox').hidden = true; $('#fsize').textContent = '';
+    let name = ''; try { name = decodeURIComponent(new URL(url).pathname.split('/').pop()); } catch (e) { /* নাম পরে আসবে */ }
+    $('#fname').value = name; setAddIcon(name, false); AddForm.auto(name, catOf({ filename: name, type: 'file' })); return;
+  }
   if (ADDX.isTorrent(url)) {
     $('#isVideo').checked = false; $('#vbox').hidden = true; ADDX.torrent(); $('#fsize').textContent = '';
     const dn = /[?&]dn=([^&]+)/.exec(url); let name = ''; try { name = dn ? decodeURIComponent(dn[1].replace(/\+/g, ' ')) : /^magnet:/i.test(url) ? '' : urlName(url) || url.split(/[\\/]/).pop(); } catch (e) { /* নাম পরে আসবে */ }
@@ -228,6 +233,7 @@ $('#doAdd').onclick = async () => {
 $('#btnSet').onclick = async () => { const s = await dm.settings(); $('#sDir').value = s.defaultDir; $('#sMax').value = s.maxActive; $('#sSeg').value = s.maxSegments; $('#sLim').value = Math.round((s.speedLimit || 0) / 1024); $('#ytHint').textContent = s.ytdlpFound ? 'ভিডিও ডাউনলোড: yt-dlp পাওয়া গেছে ✔' : 'ভিডিও ডাউনলোডের জন্য bin ফোল্ডারে yt-dlp.exe দিন।'; $('#sAuto').checked = await dm.getAutostart();
   const o = s.opt; $('#sAsk').checked = o.askFirst !== false; $('#sTheme').value = o.theme; $('#sClip').checked = o.clipboard; $('#sNotify').checked = o.notify; if ($('#sDoneDlg')) $('#sDoneDlg').checked = o.doneDialog !== false; $('#sStats').checked = o.stats !== false; $('#sAv').checked = o.avScan; $('#sAvPath').value = o.avPath || '';
   $('#pxOn').checked = o.proxy.enabled; $('#pxHost').value = o.proxy.host; $('#pxPort').value = o.proxy.port; $('#pxUser').value = o.proxy.user; $('#pxPass').value = o.proxy.pass;
+  $('#mirGit').value = (o.mirrors && o.mirrors.github) || ''; $('#mirHf').value = (o.mirrors && o.mirrors.hf) || '';
   $('#dlgSet').showModal(); };
 $('#sAvPick').onclick = async () => { const f = await dm.pickFile(); if (f) $('#sAvPath').value = f; };
 $('#sAvClr').onclick = () => { $('#sAvPath').value = ''; };
@@ -235,7 +241,8 @@ $('#sPick').onclick = async () => { const d = await dm.chooseDir(); if (d) $('#s
 $('#cancelSet').onclick = () => $('#dlgSet').close();
 $('#saveSet').onclick = async () => { await dm.setSettings({ defaultDir: $('#sDir').value, maxActive: $('#sMax').value, maxSegments: $('#sSeg').value, speedLimit: $('#sLim').value }); await dm.setAutostart($('#sAuto').checked);
   const o = await dm.setOpt({ askFirst: $('#sAsk').checked, theme: $('#sTheme').value, clipboard: $('#sClip').checked, notify: $('#sNotify').checked, doneDialog: $('#sDoneDlg') ? $('#sDoneDlg').checked : true, stats: $('#sStats').checked, avScan: $('#sAv').checked, avPath: $('#sAvPath').value,
-    proxy: { enabled: $('#pxOn').checked, host: $('#pxHost').value, port: $('#pxPort').value, user: $('#pxUser').value, pass: $('#pxPass').value } });
+    proxy: { enabled: $('#pxOn').checked, host: $('#pxHost').value, port: $('#pxPort').value, user: $('#pxUser').value, pass: $('#pxPass').value },
+    mirrors: { github: $('#mirGit').value, hf: $('#mirHf').value } });
   applyTheme(o.theme); refreshLimit(); $('#dlgSet').close(); };
 
 // ব্রাউজার ইন্টিগ্রেশন

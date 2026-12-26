@@ -32,7 +32,7 @@ function render(v) {
   $('cDone').textContent = fmt(v.downloaded); $('cPct').textContent = `(${pct.toFixed(2)}%)`;
   $('cRate').textContent = active ? fmt(v.speed) + '/s' : '—';
   $('cEta').textContent = done ? '0' : active && v.eta ? hms(v.eta) : '—';
-  $('cRes').textContent = v.type === 'video' || v.type === 'torrent' ? T('হ্যাঁ') : v.type === 'live' ? T('না') : v.resumable ? T('হ্যাঁ') : v.size ? T('না') : '—';
+  $('cRes').textContent = v.type === 'video' || v.type === 'torrent' || v.type === 'ftp' ? T('হ্যাঁ') : v.type === 'live' ? T('না') : v.resumable ? T('হ্যাঁ') : v.size ? T('না') : '—';
   showOrb(v, name);
   const msg = $('msg'); msg.className = 'msg'; msg.textContent = '';
   if (done && v.check && !v.check.ok) { msg.textContent = T('হ্যাশ মেলেনি'); msg.classList.add('err'); }

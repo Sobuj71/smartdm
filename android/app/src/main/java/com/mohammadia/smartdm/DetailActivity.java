@@ -392,7 +392,7 @@ public class DetailActivity extends Activity {
         }
         statusDot.color(col);
         int active = it.isActive() ? (it.kind == Item.KIND_VIDEO || it.kind == Item.KIND_LIVE || it.kind == Item.KIND_ZIP ? 1 : it.active) : 0;
-        String connTxt = it.kind == Item.KIND_VIDEO ? (it.site != null ? it.site : "yt-dlp") : it.kind == Item.KIND_TORRENT ? T.s("gd_bt_title")
+        String connTxt = it.kind == Item.KIND_VIDEO ? (it.site != null ? it.site : "yt-dlp") : it.kind == Item.KIND_TORRENT ? (Links.isFtp(it.url) ? "FTP" : T.s("gd_bt_title"))
                 : it.kind == Item.KIND_LIVE ? "ffmpeg" : T.f("active_conns", active);
         status.setText(android.text.Html.fromHtml(T.s("status") + ": <font color='" + hex(col) + "'>" + android.text.Html.escapeHtml(st) + "</font>  •  " + connTxt));
         if (it.status == Item.ERROR && it.error != null) {

@@ -12,6 +12,7 @@ const crypto = require('crypto');
 const netMod = require('net');
 const zip = require('./zip');
 const torrent = require('./torrent');
+const links = require('./links');
 const live = require('./live');
 const { cleanHash, algoOf, hashFile } = require('./hash');
 
@@ -69,6 +70,8 @@ const siteOf = (h) => bare(String(h || '')).toLowerCase().split(':')[0].split('.
 const basic = (user, pass) => 'Basic ' + Buffer.from(user + ':' + (pass || '')).toString('base64');
 
 async function open(url, { method = 'GET', headers = {} } = {}, left = 8) {
+  if (left === 8) url = links.mirror(url);
+  if (links.isMirror(url)) { headers = { ...headers }; for (const k of Object.keys(headers)) if (/^(cookie|authorization|referer)$/i.test(k)) delete headers[k]; }
   let u;
   try { u = new URL(url); } catch (e) { throw new Error('অবৈধ লিংক'); }
   if (!/^https?:$/.test(u.protocol)) throw new Error('শুধু http/https লিংক চলবে');
@@ -268,7 +271,11 @@ class DownloadManager extends EventEmitter {
   async add({ url, filename, dir, headers = {}, video = false, scheduledAt = null, referrer, cookie, format, user, pass, queue = false, subs = false, note = '', category = '', maxSegments = 0, limit = 0, paused = false, hash = '', record = false, zipEntry = null, subLangs: wantSubs = null, audioLang = '', cut = null }) {
     url = (url || '').trim();
     if (!url) throw new Error('লিংক দিন');
-    const isTor = !zipEntry && !video && torrent.isTorrent(url);
+    const isFtp = !zipEntry && links.isFtp(url);
+    if (isFtp) video = false;
+    const paper = !zipEntry && !video ? links.arxiv(url) : null;
+    if (paper) { url = paper.url; if (!filename) filename = await this._paperName(paper); }
+    const isTor = !zipEntry && !video && !isFtp && torrent.isTorrent(url);
     if (!(isTor && path.isAbsolute(url) && fs.existsSync(url))) new URL(url); // validate (টরেন্ট ফাইল কম্পিউটার থেকেও দেওয়া যায়)
     const expect = cleanHash(hash);
     if (String(hash || '').trim() && !expect) throw new Error('হ্যাশটা ঠিক নয় (MD5, SHA-1, SHA-256 বা SHA-512 দিন)');
@@ -276,8 +283,8 @@ class DownloadManager extends EventEmitter {
     const h = { ...headers };
     if (referrer) h.Referer = referrer;
     if (cookie) h.Cookie = cookie;
-    if (user) h.Authorization = basic(user, pass);
-    const type = zipEntry ? 'zip' : isTor ? 'torrent' : record ? 'live' : video ? 'video' : 'file';
+    if (user && !isFtp) h.Authorization = basic(user, pass);
+    const type = zipEntry ? 'zip' : isTor ? 'torrent' : isFtp ? 'ftp' : record ? 'live' : video ? 'video' : 'file';
     if (isTor && !filename) filename = torrent.magnetName(url) || (/^magnet:/i.test(url) ? '' : path.basename(url.split(/[?#]/)[0]).replace(/\.torrent$/i, ''));
     if (zipEntry) filename = this._freeName(dir || this.settings.defaultDir, sanitize(filename || String(zipEntry.name).split('/').pop()) || 'file');
     const it = { id, url, type, dir: dir || this.settings.defaultDir, headers: h, status: 'queued', createdAt: Date.now(),
@@ -285,6 +292,12 @@ class DownloadManager extends EventEmitter {
       note: String(note || '').trim().slice(0, 500), category: String(category || '').trim().slice(0, 30), // "নতুন ডাউনলোড" জানালার বিবরণ ও নিজের ক্যাটাগরি
       maxSeg: Math.max(0, Math.min(16, Math.round(+maxSegments || 0))), limit: Math.max(0, Math.round(+limit || 0)) * 1024 };
     if (expect) it.expect = expect;
+    if (isFtp) { // aria2 নিজে নামায়; একই নামের ফাইল থাকলে নতুন নাম, যাতে পুরনোটার ওপর না পড়ে
+      let base = ''; try { base = decodeURIComponent(path.posix.basename(new URL(url).pathname)); } catch (e) { /* নাম নেই */ }
+      it.filename = this._freeName(it.dir, sanitize(it.filename || base) || 'file');
+      it.tfiles = [it.filename];
+      if (user) it.ftp = { user: String(user), pass: String(pass || '') };
+    }
     if (video) { // বাছাই করা সাবটাইটেল, অডিওর ভাষা আর শুধু একটা অংশ
       const langs = (Array.isArray(wantSubs) ? wantSubs : []).filter((l) => LANG_CODE.test(l)).slice(0, 10);
       if (langs.length) { it.subLangs = langs; it.subs = true; }
@@ -304,6 +317,24 @@ class DownloadManager extends EventEmitter {
     this._emit(it);
     this._pump();
     return this._view(it);
+  }
+
+  // arXiv পেপারের নামে ফাইলের নাম; পাতা না পেলে আইডি দিয়ে
+  async _paperName(paper) {
+    let title = '';
+    try {
+      const res = await open(paper.abs, {});
+      if (res.statusCode === 200) {
+        title = await new Promise((resolve) => {
+          let html = '';
+          const t = setTimeout(() => { res.destroy(); resolve(links.arxivTitle(html)); }, 8000);
+          const end = () => { clearTimeout(t); resolve(links.arxivTitle(html)); };
+          res.on('data', (d) => { html += d; if (html.length > 300000 || links.arxivTitle(html)) { res.destroy(); end(); } });
+          res.on('end', end); res.on('error', end);
+        });
+      } else res.resume();
+    } catch (e) { /* নাম ছাড়াই চলবে */ }
+    return (sanitize(title) || 'arXiv ' + paper.id.replace('/', '_')) + '.pdf';
   }
 
   // একই ZIP থেকে একই নামের দুটো ফাইল একসাথে যোগ হলেও যেন একটার ওপর আরেকটা না লেখে
@@ -340,7 +371,9 @@ class DownloadManager extends EventEmitter {
   }
 
   async probeUrl(url, headers = {}) {
-    const p = await this._probe({ url, headers });
+    const paper = links.arxiv(url);
+    const p = await this._probe({ url: paper ? paper.url : url, headers });
+    if (paper) p.name = await this._paperName(paper);
     return { name: p.name, size: p.size, resumable: p.resumable, ct: p.ct };
   }
 
@@ -369,7 +402,7 @@ class DownloadManager extends EventEmitter {
   redownload(id) {
     const it = this.items.get(id); if (!it) return;
     const c = this.ctl.get(id); if (c) this._abort(c);
-    if (it.type === 'torrent') torrent.removeFiles(it.dir, it.tfiles);
+    if (it.type === 'torrent' || it.type === 'ftp') torrent.removeFiles(it.dir, it.tfiles);
     it.check = null; it.secs = 0;
     if (it.filename && (it.type === 'file' || it.type === 'zip')) for (const p of [path.join(it.dir, it.filename), path.join(it.dir, it.filename + '.sdm')]) { try { fs.unlinkSync(p); } catch (e) { /* ignore */ } }
     it.segments = null; it.downloaded = 0; it.percent = 0; it.speed = 0; it.error = null; it.status = 'queued';
@@ -556,7 +589,7 @@ class DownloadManager extends EventEmitter {
     const c = this.ctl.get(id);
     if (c) this._abort(c);
     this.items.delete(id); this.ctl.delete(id);
-    if (deleteFile && it.type === 'torrent') torrent.removeFiles(it.dir, it.tfiles);
+    if (deleteFile && (it.type === 'torrent' || it.type === 'ftp')) torrent.removeFiles(it.dir, it.tfiles);
     else if (deleteFile && it.filename) {
       for (const p of [path.join(it.dir, it.filename), path.join(it.dir, it.filename + '.sdm')]) { try { fs.unlinkSync(p); } catch (e) { /* ignore */ } }
     }
@@ -579,7 +612,7 @@ class DownloadManager extends EventEmitter {
       if (it.type === 'video' && this.settings.ffmpegPath && live.isM3u8(it.url) && await live.isLivePlaylist(open, it.url, it.headers).catch(() => false)) it.type = 'live';
       if (c.aborted) return;
       if (it.type === 'video') await this._runVideo(it, c);
-      else if (it.type === 'torrent') await this._runTorrent(it, c);
+      else if (it.type === 'torrent' || it.type === 'ftp') await this._runTorrent(it, c);
       else if (it.type === 'zip') await this._runZip(it, c);
       else if (it.type === 'live') await this._runLive(it, c);
       else await this._runFile(it, c);
@@ -720,7 +753,8 @@ class DownloadManager extends EventEmitter {
   // ===== টরেন্ট / ম্যাগনেট =====
   async _runTorrent(it, c) {
     const files = new Set(it.tfiles || []);
-    const t = torrent.run({ aria2: this.settings.aria2Path, url: it.url, dir: it.dir, dataDir: this.dataDir, headers: it.headers, proxy: PROXY,
+    const ftp = it.type === 'ftp' ? { out: it.filename, ...(it.ftp || {}) } : null;
+    const t = torrent.run({ aria2: this.settings.aria2Path, url: it.url, dir: it.dir, dataDir: this.dataDir, headers: it.headers, proxy: PROXY, ftp,
       limit: [it.limit, this.settings.speedLimit].filter((n) => n > 0).sort((a, b) => a - b)[0] || 0,
       onStatus: (s) => {
         if (c.aborted) return;
@@ -730,6 +764,7 @@ class DownloadManager extends EventEmitter {
       onFile: (f) => {
         const rel = path.relative(it.dir, f);
         if (/\.torrent$/i.test(rel)) return;
+        if (it.type === 'ftp') return; // নাম আগেই ঠিক করা
         files.add(rel); it.tfiles = [...files];
         const root = rel.split(path.sep)[0]; if (it.filename !== root) { it.filename = root; this._emit(it); }
       } });
@@ -737,7 +772,7 @@ class DownloadManager extends EventEmitter {
     await t.done;
     if (c.aborted) return;
     it.conns = 0;
-    let total = 0; for (const rel of files) { try { total += fs.statSync(path.join(it.dir, rel)).size; } catch (e) { /* ignore */ } }
+    let total = 0; for (const rel of it.tfiles || []) { try { total += fs.statSync(path.join(it.dir, rel)).size; } catch (e) { /* ignore */ } }
     if (total) it.size = it.downloaded = total;
   }
 
@@ -1176,4 +1211,4 @@ function startApi(manager, { port = 6800, onShow, onExtension, onBatch, onAsk } 
   });
 }
 
-module.exports = { DownloadManager, startApi, open, sanitize, setProxy, getProxy, setBrowserUA, getBrowserUA, setAltOpener, expandBatch, isNetErr, isPlaylistUrl, playlistOnly, parsePlaylist, subLangs, audioTracks, subTracks, withAudioLang };
+module.exports = { setMirrors: links.setMirrors, DownloadManager, startApi, open, sanitize, setProxy, getProxy, setBrowserUA, getBrowserUA, setAltOpener, expandBatch, isNetErr, isPlaylistUrl, playlistOnly, parsePlaylist, subLangs, audioTracks, subTracks, withAudioLang };
