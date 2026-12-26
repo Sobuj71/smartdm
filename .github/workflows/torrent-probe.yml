@@ -20,7 +20,9 @@ jobs:
           hash=$(aria2c -S u.torrent | awk '/^Info Hash:/{print $3}' | tr -d '\r'); echo "hash $hash"
           try() { name=$1; shift; rm -rf out; echo "=== $name"; timeout 70 aria2c --dir=out --seed-time=0 --summary-interval=1 --console-log-level=warn --enable-color=false --file-allocation=none --enable-dht=true --dht-file-path="$name.dat" "$@" > $name.log 2>&1 || true; for n in 10 25 40 55 68; do grep -a '^\[#' $name.log | sed -n ${n}p; done; rm -rf out; }
           fix="--dht-entry-point=dht.transmissionbt.com:6881 --bt-max-peers=150 --bt-request-peer-speed-limit=20M"
-          try ubuntu-as-now u.torrent
-          try ubuntu-fixed $fix u.torrent
-          try magnet-as-now "magnet:?xt=urn:btih:$hash"
-          try magnet-fixed $fix "magnet:?xt=urn:btih:$hash"
+          try dbg --log=$PWD/dbg.log --log-level=info --dht-entry-point=dht.transmissionbt.com:6881 u.torrent
+          echo "=== log"; wc -l dbg.log
+          grep -aiE "announce|trackers?|peers?=|interval|DHT|entry|Exception|errorCode|Connecting to|snubbed|handshake|unchoke" dbg.log | sed -E 's/^[0-9-]+ [0-9:.]+ //' | cut -c1-220 | awk '{k=substr($0,1,60); if (c[k]++<4) print}' | head -150
+          if [ "$RUNNER_OS" = Linux ]; then
+            sudo apt-get install -y -qq transmission-cli >/dev/null; echo "=== control: transmission"; timeout 70 transmission-cli -w tr_out u.torrent 2>&1 | tr '\r' '\n' | grep -a Progress | awk 'NR%10==0'; rm -rf tr_out
+          fi
