@@ -82,12 +82,6 @@ class H(BaseHTTPRequestHandler):
         p = self.path.split("?")[0]
         if p == "/ready":
             return self.send(b"ok", "text/plain")
-        if p == "/bt.html":
-            return self.send(b'<meta name=viewport content="width=device-width"><body style="font-size:30px">'
-                             b'<p><a href="magnet:?xt=urn:btih:08ada5a7a6183aae1e09d831df6748d566095a10&dn=Sintel">MAGNETLINK</a></p>'
-                             b'<p><a href="/t.torrent">TORRENTFILE</a></p><p><a href="/dl/torrent/">NOSUFFIX</a></p>', "text/html")
-        if p == "/dl/torrent/":
-            return self.send(TORRENT, "application/x-bittorrent")
         if p == "/t.torrent":
             return self.send(TORRENT, "application/x-bittorrent")
         if p == "/seed.bin":

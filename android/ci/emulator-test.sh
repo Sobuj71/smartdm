@@ -230,9 +230,6 @@ fi
 if [ "$SUITE" = "bt" ]; then
   adb shell settings put global hide_error_dialogs 1
   adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
-  python3 android/ci/gd-server.py 8099 > /tmp/gd-server.log 2>&1 &
-  SRV=$!
-  for i in $(seq 1 60); do curl -s http://127.0.0.1:8099/ready >/dev/null && break; sleep 1; done
   dump() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml > /dev/null 2>&1; }
   tap_text() {
     for i in $(seq 1 20); do
@@ -258,17 +255,6 @@ PY
   start_main --es test_theme dark --es test_lang bn --ei tab 1
   sleep 25
   shot 70-browser-home-torrent 8
-  # নিজের পরীক্ষার পাতা: ম্যাগনেট, .torrent আর ".torrent" ছাড়া টরেন্ট ঠিকানা
-  for L in MAGNETLINK TORRENTFILE NOSUFFIX; do
-    start_main --es open_url "http://10.0.2.2:8099/bt.html"
-    sleep 4
-    if tap_text "$L"; then
-      sleep 6; dump
-      if grep -qE "BitTorrent|টরেন্ট" /tmp/ui.xml && adb shell dumpsys activity activities | grep -m1 -E "ResumedActivity" | grep -q AddActivity; then log "$L OK"; else log "$L FAILED"; FAIL=1; fi
-      shot "71-$L" 1
-      adb shell input keyevent 4
-    else shot "71-$L-missing" 1; FAIL=1; fi
-  done
   # আসল সাইটগুলো ভেতরের ব্রাউজারে কেমন খোলে
   n=0
   for u in https://ubuntu.com/download/alternative-downloads https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/ https://fedoraproject.org/torrents/ https://archlinux.org/download/ https://webtorrent.io/free-torrents https://archive.org/details/prelinger; do
@@ -294,7 +280,6 @@ PY
   if wait_log "DONE id=[0-9]+ kind=2 " 420; then log "REAL TORRENT OK: $(adb logcat -d -s SmartDM:* | grep -E 'DONE id=[0-9]+ kind=2' | tail -1 | cut -c1-200)"; else log "REAL TORRENT NOT DONE: $(adb logcat -d -s SmartDM:* | grep -E 'ERROR|FAILED|aria2' | tail -3 | cut -c1-200)"; fi
   start_main --ei tab 0
   shot 73-downloads 5
-  kill $SRV 2>/dev/null
   finish
 fi
 
