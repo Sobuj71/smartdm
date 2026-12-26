@@ -1,0 +1,31 @@
+TORRENT OK
+ZIP OK
+shot 60-live-recording
+LIVE OK: 12-26 07:10:17.747  3611  5085 I SmartDM : DONE id=4 kind=4 size=556015 name=live [লাইভ 2026-12-26 07-10].mp4 uri=content://media/external/downloads/1000000022
+shot 62-gd-tracks
+TRACKS OK
+RELINK OK
+shot 61-gd-downloads
+total 6144
+-rwxrwx--- 1 u0_a176 media_rw 4194304 2026-12-26 07:11 big.bin
+-rwxrwx--- 1 u0_a176 media_rw  200000 2026-12-26 07:09 data.bin
+-rwxrwx--- 1 u0_a176 media_rw  556015 2026-12-26 07:10 live [লাইভ 2026-12-26 07-10].mp4
+-rwxrwx--- 1 u0_a176 media_rw      39 2026-12-26 07:11 master [master].en.srt
+-rwxrwx--- 1 u0_a176 media_rw  165916 2026-12-26 07:11 master [master].mp4
+-rwxrwx--- 1 u0_a176 media_rw 1048576 2026-12-26 07:09 movie.bin
+-rwxrwx--- 1 u0_a176 media_rw   90000 2026-12-26 07:09 readme.txt
+---- SmartDM log ----
+--------- beginning of main
+12-26 07:10:46.891  6110  6110 I SmartDM : HUB loaded items=4 done=4
+12-26 07:10:46.939  6110  6135 I SmartDM : GATE open
+12-26 07:10:47.126  6110  6137 I SmartDM : YT ready
+12-26 07:10:55.701  6110  6146 I SmartDM : INFO ok url=http://10.0.2.2:8099/master.m3u8 title=master formats=3
+12-26 07:11:22.669  6110  6349 I SmartDM : DONE id=5 kind=1 size=165916 name=master [master].mp4 uri=content://media/external/downloads/1000000023
+12-26 07:11:23.164  6110  6477 I SmartDM : THUMB id=5 320x240 status=3 name=master [master].mp4
+12-26 07:11:23.578  6110  6354 I SmartDM : THUMB id=5 320x240 status=3 name=master [master].mp4
+12-26 07:11:31.230  6110  6534 I SmartDM : PAUSED id=6 done=774087 total=4194304 segs=8
+12-26 07:11:35.464  6110  6535 I SmartDM : RELINK ok
+12-26 07:11:52.731  6110  6639 I SmartDM : DONE id=6 kind=0 size=4194304 name=big.bin uri=content://media/external/downloads/1000000025
+12-26 07:11:53.711  6110  6354 I SmartDM : THUMB id=4 320x240 status=3 name=live [লাইভ 2026-12-26 07-10].mp4
+---- SmartDM log (music) ----
+result FAIL=0
