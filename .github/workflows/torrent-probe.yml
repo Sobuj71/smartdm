@@ -12,7 +12,7 @@ jobs:
           if [ "$RUNNER_OS" = Windows ]; then
             curl -fsSL -o a.zip https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip
             echo "67d015301eef0b612191212d564c5bb0a14b5b9c4796b76454276a4d28d9b288  a.zip" | sha256sum -c
-            unzip -q a.zip && echo "$PWD/aria2-1.37.0-win-64bit-build1" >> "$GITHUB_PATH"
+            7z x -y a.zip >/dev/null && echo "$PWD/aria2-1.37.0-win-64bit-build1" >> "$GITHUB_PATH"
           else sudo apt-get update -qq && sudo apt-get install -y -qq aria2; fi
       - name: অফিসিয়াল Linux ISO টরেন্টে গতি ও কানেকশন মাপা
         run: |
