@@ -1,0 +1,19 @@
+name: Torrent probe (temporary)
+on: { push: { branches: [test/torrent-dht] } }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq aria2 && aria2c --version | head -1
+      - name: Debian-এর অফিসিয়াল ISO টরেন্ট দিয়ে পিয়ার পাওয়া যায় কিনা
+        run: |
+          base=https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/
+          f=$(curl -fsSL $base | grep -oE 'debian-[0-9.]+-amd64-netinst\.iso\.torrent' | head -1)
+          curl -fsSL -o d.torrent $base$f
+          hash=$(aria2c -S d.torrent | awk '/^Info Hash:/{print $3}'); echo "$f $hash"
+          try() { name=$1; shift; rm -rf out; echo "=== $name"; timeout 75 aria2c --dir=out --seed-time=0 --summary-interval=1 --console-log-level=warn --enable-color=false --file-allocation=none --enable-dht=true --dht-file-path=$PWD/dht-$name.dat "$@" > $name.log 2>&1; grep -aE '^\[#' $name.log | tail -2; }
+          try torrent-as-now d.torrent
+          try notracker-as-now "magnet:?xt=urn:btih:$hash"
+          try notracker-transmission --dht-entry-point=dht.transmissionbt.com:6881 "magnet:?xt=urn:btih:$hash"
+          try notracker-bittorrent --dht-entry-point=router.bittorrent.com:6881 "magnet:?xt=urn:btih:$hash"
