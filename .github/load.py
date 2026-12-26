@@ -8,6 +8,7 @@ def run(name, extra, dht_dir=None):
     proc = subprocess.Popen(["aria2c"] + base + extra + ["--dht-entry-point=" + entry, "--enable-rpc", "--rpc-listen-port=6999", "--quiet=true", "u.torrent"])
     def rpc(m, *a):
         return json.load(urllib.request.urlopen("http://127.0.0.1:6999/jsonrpc", json.dumps({"id": 1, "method": "aria2." + m, "params": list(a)}).encode(), timeout=20))["result"]
+    print("LOAD", name, "entry", entry)
     for i in range(9):
         time.sleep(10)
         try:
@@ -18,6 +19,8 @@ def run(name, extra, dht_dir=None):
             print("LOAD %s %ds conns=%s tcp=%s seeds=%s down=%dKB/s up=%dKB/s done=%dMB uploaded=%dMB" % (name, (i+1)*10, d["connections"], tcp, d.get("numSeeders"), int(d["downloadSpeed"])//1024, int(d["uploadSpeed"])//1024, int(d["completedLength"])//1048576, int(d["uploadLength"])//1048576))
         except Exception as e: print("LOAD err", e)
     proc.terminate(); proc.wait()
-new = ["--bt-max-peers=55", "--bt-request-peer-speed-limit=500K", "--max-overall-upload-limit=100K"]
-run("first", new, "d_x")
-run("second", new, "d_x")
+V = {"released": ["--bt-max-peers=128", "--bt-request-peer-speed-limit=10M"],
+     "upcap": ["--bt-max-peers=128", "--bt-request-peer-speed-limit=10M", "--max-overall-upload-limit=100K"],
+     "peers55": ["--bt-max-peers=55", "--bt-request-peer-speed-limit=10M", "--max-overall-upload-limit=100K"],
+     "low": ["--bt-max-peers=55", "--bt-request-peer-speed-limit=500K", "--max-overall-upload-limit=100K"]}
+run(sys.argv[1], V[sys.argv[1]])

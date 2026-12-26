@@ -2,6 +2,7 @@ name: Torrent probe (temporary)
 on: { push: { branches: [test/torrent-dht] } }
 jobs:
   load:
+    strategy: { fail-fast: false, matrix: { v: [released, upcap, peers55, low], n: [1, 2] } }
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -9,4 +10,4 @@ jobs:
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq aria2 >/dev/null
           curl -fsSL -o u.torrent https://releases.ubuntu.com/26.04/ubuntu-26.04.1-desktop-amd64.iso.torrent
-          python3 -u .github/load.py
+          python3 -u .github/load.py ${{ matrix.v }}
