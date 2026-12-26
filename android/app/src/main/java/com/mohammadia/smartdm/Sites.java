@@ -45,7 +45,7 @@ public final class Sites {
                     {"Vodo", "https://vodo.net/", "#6A1B9A"},
                     {"Tubi TV", "https://tubitv.com/", "#FA382F"},
                     {"Pluto TV", "https://pluto.tv/", "#000000"},
-                    {"Plex Movies", "https://watch.plex.tv/", "#E5A00D"}}}},
+                    {"Plex Movies", "https://watch.plex.tv/", "#E5A00D"}}},
             {"br_g_music", new String[][]{
                     {"YT Music", "https://music.youtube.com/", "#FF0000"}, {"Spotify", "https://open.spotify.com/", "#1DB954"},
                     {"SoundCloud", "https://soundcloud.com/", "#FF5500"}, {"Audiomack", "https://audiomack.com/", "#FFA200"},
