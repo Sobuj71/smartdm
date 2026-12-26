@@ -12,6 +12,7 @@ const crypto = require('crypto');
 const netMod = require('net');
 const zip = require('./zip');
 const torrent = require('./torrent');
+const rpc = require('./rpc');
 const links = require('./links');
 const netopts = require('./netopts');
 const live = require('./live');
@@ -1170,8 +1171,23 @@ function expandBatch(text, max = 5000) {
 }
 
 // ব্রাউজার এক্সটেনশনের জন্য লোকাল API (শুধু chrome-extension:// অরিজিন)
-function startApi(manager, { port = 6800, onShow, onExtension, onBatch, onAsk } = {}) {
+function startApi(manager, { port = 6800, onShow, onExtension, onBatch, onAsk, rpcSecret } = {}) {
   const server = http.createServer((req, res) => {
+    if (/^\/jsonrpc(\?|$)/.test(req.url)) { // aria2-এর মতো API (rpc.js): চালু থাকলেই, আর গোপন কোড ছাড়া কিছু হয় না
+      const secret = rpcSecret ? rpcSecret() : '';
+      if (!secret) { res.writeHead(404); return res.end(); }
+      res.setHeader('Access-Control-Allow-Origin', '*'); // AriaNg-এর মতো ওয়েব পেজ থেকেও; সুরক্ষা গোপন কোডে
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+      res.setHeader('Access-Control-Allow-Private-Network', 'true');
+      if (req.method === 'OPTIONS') { res.writeHead(204); return res.end(); }
+      if (req.method !== 'POST') { res.writeHead(405); return res.end(); }
+      const chunks = []; let n = 0;
+      req.on('data', (d) => { n += d.length; if (n > 12e6) return req.destroy(); chunks.push(d); });
+      req.on('end', () => rpc.handle(manager, secret, Buffer.concat(chunks).toString('utf8')).then((out) => {
+        res.writeHead(200, { 'Content-Type': 'application/json-rpc' }); res.end(JSON.stringify(out));
+      }));
+      return;
+    }
     const origin = req.headers.origin || '';
     const allowed = origin.startsWith('chrome-extension://') || origin.startsWith('moz-extension://');
     if (allowed) {

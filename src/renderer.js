@@ -235,6 +235,7 @@ $('#btnSet').onclick = async () => { const s = await dm.settings(); $('#sDir').v
   $('#pxOn').checked = o.proxy.enabled; $('#pxHost').value = o.proxy.host; $('#pxPort').value = o.proxy.port; $('#pxUser').value = o.proxy.user; $('#pxPass').value = o.proxy.pass;
   $('#mirGit').value = (o.mirrors && o.mirrors.github) || ''; $('#mirHf').value = (o.mirrors && o.mirrors.hf) || '';
   $('#sProfile').value = o.profile || ''; $('#sDns').value = o.dns || ''; $('#sHdrSets').value = o.headerSets || ''; $('#sSound').checked = o.sound !== false; $('#sKeepDate').checked = !!o.keepDate;
+  $('#sRpc').checked = !!o.rpc; $('#sRpcSecret').value = o.rpcSecret || '';
   $('#dlgSet').showModal(); };
 $('#sAvPick').onclick = async () => { const f = await dm.pickFile(); if (f) $('#sAvPath').value = f; };
 $('#sAvClr').onclick = () => { $('#sAvPath').value = ''; };
@@ -244,7 +245,7 @@ $('#saveSet').onclick = async () => { await dm.setSettings({ defaultDir: $('#sDi
   const o = await dm.setOpt({ askFirst: $('#sAsk').checked, theme: $('#sTheme').value, clipboard: $('#sClip').checked, notify: $('#sNotify').checked, doneDialog: $('#sDoneDlg') ? $('#sDoneDlg').checked : true, stats: $('#sStats').checked, avScan: $('#sAv').checked, avPath: $('#sAvPath').value,
     proxy: { enabled: $('#pxOn').checked, host: $('#pxHost').value, port: $('#pxPort').value, user: $('#pxUser').value, pass: $('#pxPass').value },
     mirrors: { github: $('#mirGit').value, hf: $('#mirHf').value },
-    profile: $('#sProfile').value, dns: $('#sDns').value, headerSets: $('#sHdrSets').value, sound: $('#sSound').checked, keepDate: $('#sKeepDate').checked });
+    profile: $('#sProfile').value, dns: $('#sDns').value, headerSets: $('#sHdrSets').value, sound: $('#sSound').checked, keepDate: $('#sKeepDate').checked, rpc: $('#sRpc').checked });
   applyTheme(o.theme); refreshLimit(); $('#dlgSet').close(); };
 
 // ব্রাউজার ইন্টিগ্রেশন

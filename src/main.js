@@ -85,7 +85,8 @@ app.whenReady().then(async () => {
   for (const i of manager.items.values()) if (i.type === 'video' && i.status === 'done') manager.resolveFile(i); // পুরনো সম্পন্ন ভিডিওর নাম/সাইজ ঠিক করা
   let extSeenAt = cfg.extSeenAt || 0;
   // অতিরিক্ত সেটিংস: প্রক্সি, ক্লিপবোর্ড, অ্যান্টিভাইরাস, থিম, সম্পন্ন হলে নোটিফিকেশন
-  const opt = { askFirst: true, clipboard: true, avScan: false, avPath: '', theme: 'dark', lang: 'bn', notify: true, stats: true, proxy: { enabled: false, host: '', port: 8080, user: '', pass: '' }, mirrors: { github: '', hf: '' }, profile: '', dns: '', headerSets: '', sound: true, keepDate: false, ...(cfg.opt || {}) };
+  const opt = { askFirst: true, clipboard: true, avScan: false, avPath: '', theme: 'dark', lang: 'bn', notify: true, stats: true, proxy: { enabled: false, host: '', port: 8080, user: '', pass: '' }, mirrors: { github: '', hf: '' }, profile: '', dns: '', headerSets: '', sound: true, keepDate: false, rpc: false, rpcSecret: '', ...(cfg.opt || {}) };
+  if (!opt.rpcSecret) opt.rpcSecret = require('crypto').randomBytes(16).toString('hex'); // aria2 API-র গোপন কোড; API চালু না করলে কাজে লাগে না
   setMirrors(opt.mirrors); setProfile(opt.profile); setDns(opt.dns); manager.settings.keepDate = !!opt.keepDate;
   // সাইট Node-এর সংযোগ আটকালে (লগইন/Cloudflare-সুরক্ষিত ফাইল) অ্যাপের Chromium নেটওয়ার্ক দিয়ে আবার চাওয়া
   try { setAltOpener(makeChromiumOpener(net, { session: require('electron').session.fromPartition('smartdm-net') })); } catch (e) { /* পুরনো Electron */ }
@@ -155,6 +156,7 @@ app.whenReady().then(async () => {
     if (typeof o.headerSets === 'string') opt.headerSets = o.headerSets.slice(0, 8000);
     if ('sound' in o) opt.sound = !!o.sound;
     if ('keepDate' in o) opt.keepDate = !!o.keepDate;
+    if ('rpc' in o) opt.rpc = !!o.rpc;
     setProfile(opt.profile); setDns(opt.dns); manager.settings.keepDate = opt.keepDate;
     applyProxy(); currentTheme = opt.theme; saveCfg();
     if (netBefore !== JSON.stringify([opt.proxy, opt.dns])) manager.restartActive();
@@ -227,7 +229,7 @@ app.whenReady().then(async () => {
   const askBrowser = require('./ask-guard').createAskGuard({ open: openAddWindow, batch: (b) => toMain('dm:batch', b) });
   // নতুন সুবিধা: ডেটার হিসাব ও সীমা, নেট ফিরলে নিজে চালু, প্লেলিস্ট, ফোন থেকে লিংক (extras-main.js)
   require('./extras-main').setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon: nativeImage.createFromPath(APP_PNG) });
-  try { await startApi(manager, { port: 6800, onShow: (item) => openPopup(item.id), onExtension: markExt, onBatch: (b) => toMain('dm:batch', b), onAsk: (d) => { if (!opt.askFirst) return false; askBrowser(d); return true; } }); } catch (e) { console.error('port 6800 busy'); }
+  try { await startApi(manager, { port: 6800, onShow: (item) => openPopup(item.id), onExtension: markExt, rpcSecret: () => (opt.rpc ? opt.rpcSecret : ''), onBatch: (b) => toMain('dm:batch', b), onAsk: (d) => { if (!opt.askFirst) return false; askBrowser(d); return true; } }); } catch (e) { console.error('port 6800 busy'); }
 
   // Windows চালু হলে অটো-স্টার্ট (IDM-এর মতো); সেটিংসে বন্ধ করা যায়
   const setAutostart = (on) => { if (process.platform !== 'win32' || !app.isPackaged) return;
