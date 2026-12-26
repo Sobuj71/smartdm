@@ -1,29 +1,12 @@
 name: Torrent probe (temporary)
 on: { push: { branches: [test/torrent-dht] } }
 jobs:
-  probe:
-    strategy: { fail-fast: false, matrix: { os: [ubuntu-latest, windows-latest] } }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
-    defaults: { run: { shell: bash } }
-    steps:
-      - uses: actions/checkout@v4
-      - name: aria2 1.37.0
-        run: |
-          if [ "$RUNNER_OS" = Windows ]; then
-            curl -fsSL -o a.zip https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip
-            echo "67d015301eef0b612191212d564c5bb0a14b5b9c4796b76454276a4d28d9b288  a.zip" | sha256sum -c
-            7z x -y a.zip >/dev/null && echo "$PWD/aria2-1.37.0-win-64bit-build1" >> "$GITHUB_PATH"
-          else sudo apt-get update -qq && sudo apt-get install -y -qq aria2 >/dev/null; fi
-      - run: |
-          curl -fsSL -o u.torrent https://releases.ubuntu.com/26.04/ubuntu-26.04.1-desktop-amd64.iso.torrent
-          node .github/probe.js u.torrent
-  java:
+  load:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
-      - name: Android-এর DhtEntry আসল নেটওয়ার্কে
-        run: |
-          mkdir -p j/com/mohammadia/smartdm && cp android/app/src/main/java/com/mohammadia/smartdm/DhtEntry.java j/com/mohammadia/smartdm/
-          printf 'package com.mohammadia.smartdm; public class P { public static void main(String[] a) { for (int i = 0; i < 3; i++) System.out.println("JAVA ENTRY " + DhtEntry.find(4000)); } }' > j/com/mohammadia/smartdm/P.java
-          javac -d out j/com/mohammadia/smartdm/*.java && java -cp out com.mohammadia.smartdm.P
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq aria2 >/dev/null
+          curl -fsSL -o u.torrent https://releases.ubuntu.com/26.04/ubuntu-26.04.1-desktop-amd64.iso.torrent
+          python3 -u .github/load.py
