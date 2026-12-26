@@ -274,7 +274,7 @@ public class AddActivity extends Activity {
         isLive = false; isTorrent = false;
         boolean video = !forceFile && (Sites.isVideoSite(url) || LiveJob.isM3u8(url));
         pcRow.setVisibility(View.GONE);
-        if (Links.isFtp(url) || !forceFile && TorrentJob.isTorrent(url)) { showTorrent(url); return; }
+        if (Links.isFtp(url) || !forceFile && (TorrentJob.isTorrent(url) || TorrentJob.MIME.equals(mimeHint))) { showTorrent(url); return; }
         if (video && Playlist.only(url)) { Playlist.show(this, my, url); return; }   // শুধু প্লেলিস্টের লিংক
         msg(video ? T.f("checking_video", Sites.siteName(url)) : T.s("checking_link"), Pal.sub);
         new Thread(() -> {
