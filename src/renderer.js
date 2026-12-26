@@ -55,7 +55,7 @@ function row(i) {
   const name = i.filename || (i.type !== 'video' && urlName(i.url)) || '(নাম নির্ধারণ হচ্ছে…)';
   const live = ['downloading', 'queued'].includes(i.status);
   let st = ST[i.status], sub = '';
-  if (i.status === 'downloading') sub = i.type === 'live' ? `রেকর্ড হচ্ছে ${hms(i.secs)}` : i.type === 'torrent' ? `টরেন্ট • ${i.conns} কানেকশন` : i.conns > 1 ? `${i.conns} কানেকশন` : (i.type === 'video' ? 'ভিডিও' : '');
+  if (i.status === 'downloading') sub = i.type === 'live' ? `রেকর্ড হচ্ছে ${hms(i.secs)}` : i.type === 'torrent' ? (i.speed ? `টরেন্ট • ${i.conns} কানেকশন • ${i.seeds} সিডার` : 'পিয়ার খোঁজা হচ্ছে…') : i.conns > 1 ? `${i.conns} কানেকশন` : (i.type === 'video' ? 'ভিডিও' : '');
   if (i.status === 'scheduled') { st = i.inQueue ? 'কিউতে' : 'শিডিউল'; sub = i.scheduledAt ? new Date(i.scheduledAt).toLocaleString(curLang === 'en' ? 'en-US' : 'bn-BD-u-nu-latn') : ''; }
   if (i.status === 'error' || i.status === 'waiting') sub = i.error || ''; // নেটের বা ডেটা সীমার অপেক্ষার কারণ
   const prog = i.status === 'downloading' ? cellsHtml(i) : `<div class="pbar"><i style="width:${i.percent.toFixed(1)}%"></i></div>`;

@@ -4,7 +4,7 @@ package com.mohammadia.smartdm;
 final class TxGd {
     static void load() {
         T.p("gd_peers", "পিয়ার খোঁজা হচ্ছে…", "Looking for peers…");
-        T.p("gd_bt_state", "টরেন্ট নামছে • %d কানেকশন", "Torrent downloading • %d connections");
+        T.p("gd_bt_state", "টরেন্ট নামছে • %d কানেকশন • %d সিডার", "Torrent downloading • %d connections • %d seeds");
         T.p("gd_bt_failed", "টরেন্ট ডাউনলোড ব্যর্থ", "Torrent download failed");
         T.p("gd_bt_title", "টরেন্ট", "Torrent");
         T.p("gd_bt_note", "নামার সময় একই ফাইলের অংশ অন্যদের কাছেও যায়; শেষ হলে আর শেয়ার হয় না। বড় ফাইল হলে Wi-Fi ব্যবহার করুন।", "Parts of the file are also uploaded to others while downloading; sharing stops when it finishes. Use Wi-Fi for big files.");
