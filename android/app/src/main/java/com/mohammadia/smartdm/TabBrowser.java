@@ -132,6 +132,8 @@ public class TabBrowser {
             @Override public void onPageStarted(WebView v, String url, Bitmap f) {
                 pageHost = url == null ? "" : Sites.host(url);
                 media.clear();
+                // যে পাতা নিজের রং দেয় না (যেমন ফাইলের তালিকা), অন্ধকার থিমে তার কালো লেখা যেন হারিয়ে না যায়
+                if (url != null && url.startsWith("http")) v.setBackgroundColor(url.startsWith("https://smartdm.local") ? Pal.bg : Color.WHITE);
                 if (url != null && !url.startsWith("data:") && !url.startsWith("about:") && !url.startsWith("https://smartdm.local")) addr.setText(url);
                 playing = false;
                 updateHead(url);

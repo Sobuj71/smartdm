@@ -267,13 +267,25 @@ PY
       if grep -qE "BitTorrent|টরেন্ট" /tmp/ui.xml && adb shell dumpsys activity activities | grep -m1 -E "ResumedActivity" | grep -q AddActivity; then log "$L OK"; else log "$L FAILED"; FAIL=1; fi
       shot "71-$L" 1
       adb shell input keyevent 4
-    else FAIL=1; fi
+    else shot "71-$L-missing" 1; FAIL=1; fi
   done
   # আসল সাইটগুলো ভেতরের ব্রাউজারে কেমন খোলে
   n=0
   for u in https://ubuntu.com/download/alternative-downloads https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/ https://fedoraproject.org/torrents/ https://archlinux.org/download/ https://webtorrent.io/free-torrents https://archive.org/details/prelinger; do
     n=$((n+1)); start_main --es open_url "$u"; shot "72-site-$n" 15
   done
+  # আসল সাইটের লিংকে চাপলে "নতুন ডাউনলোড" টরেন্ট হিসেবে খোলে কিনা (নামানো শুরু করা হয় না)
+  real_tap() {   # real_tap <name> <url> <link text>
+    start_main --es open_url "$2"; sleep 14
+    if tap_text "$3"; then
+      sleep 6; dump
+      if grep -qE "BitTorrent|টরেন্ট" /tmp/ui.xml && adb shell dumpsys activity activities | grep -m1 -E "ResumedActivity" | grep -q AddActivity; then log "REAL $1 OK"; else log "REAL $1 FAILED"; fi
+      shot "74-$1" 1; adb shell input keyevent 4
+    fi
+  }
+  real_tap fedora https://fedoraproject.org/torrents/ 'Budgie-Live.*torrent'
+  real_tap arch https://archlinux.org/download/ '^Torrent for'
+  real_tap magnet https://webtorrent.io/free-torrents 'magnet link'
   # আসল টরেন্ট চেপে নামানো: WebTorrent-এর পাতার Sintel (খোলা লাইসেন্স)
   start_main --es open_url "https://webtorrent.io/free-torrents"
   sleep 12
