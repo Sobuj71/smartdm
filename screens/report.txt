@@ -1,0 +1,172 @@
+shot 01-downloads-empty-dark
+reference size=10485760 sha256=e5b844cc57f57094ea4585e235f36c78c1cd222262bb89d53c94dcb4d6b3e55d
+pause ok: 12-26 12:10:58.551  3538  4932 I SmartDM : PAUSED id=1 done=3862109 total=10485760 segs=8
+shot 04-queue-paused-dark
+12-26 12:11:08.829  3538  5089 I SmartDM : DONE id=1 kind=0 size=10485760 name=10Mb.dat uri=content://media/external/downloads/1000000019
+INTEGRITY OK (10Mb.dat, 10485760 bytes, paused and resumed)
+net drop ok: 12-26 12:11:24.193  3538  3622 I SmartDM : HOLD id=2 reason=নেট নেই, নেট ফিরলে নিজে আবার চালু হবে
+shot 03a-netwait-dark
+network back after airplane mode: no
+NET RESUME OK (10Mb (1).dat resumed by itself after the internet came back)
+shot 02-detail-dark
+shot 03-downloads-dark
+shot 05-queue-dark
+shot 06-settings-dark
+shot 06b-settings-data-dark
+shot 06c-settings-pc-dark
+shot 07-browser-dark
+shot 08-downloads-light
+shot 09-detail-light
+shot 10-queue-light
+shot 11-settings-light
+shot 12-browser-light
+shot 13-add-video-light
+shot 14-add-video-dark
+no answer for https://www.facebook.com/watch/?v=10153231379946729
+no answer for https://www.youtube.com/watch?v=jNQXAC9IVRw
+cut file: content://media/external/downloads/1000000022
+cut duration=10s
+CUT OK
+mp3 file: content://media/external/downloads/1000000023
+stream|codec_name=mp3|codec_type=audio
+stream|codec_name=mjpeg|codec_type=video
+format|tag:artist=Paramount Pictures|tag:title=Popeye for President
+MP3 COVER OK
+shot 15-downloads-videos-dark
+shot 17-linklist-dark
+shot 18-search-dark
+shot 18b-browser-sites-dark
+shot 18c-browser-sites-more-dark
+shot 19-settings-new-dark
+shot 20-vault-dark
+shot 15c-add-playlist-dark
+---- SmartDM log ----
+--------- beginning of main
+12-26 12:10:26.308  3538  3538 I SmartDM : HUB loaded items=0 done=0
+12-26 12:10:26.357  3538  3622 I SmartDM : GATE open
+12-26 12:10:44.112  3538  3624 I SmartDM : YT ready
+12-26 12:10:58.551  3538  4932 I SmartDM : PAUSED id=1 done=3862109 total=10485760 segs=8
+12-26 12:11:08.829  3538  5089 I SmartDM : DONE id=1 kind=0 size=10485760 name=10Mb.dat uri=content://media/external/downloads/1000000019
+12-26 12:11:24.193  3538  3622 I SmartDM : GATE নেট নেই, নেট ফিরলে নিজে আবার চালু হবে
+12-26 12:11:24.193  3538  3622 I SmartDM : HOLD id=2 reason=নেট নেই, নেট ফিরলে নিজে আবার চালু হবে
+12-26 12:11:24.314  3538  5270 I SmartDM : PAUSED id=2 done=6073949 total=10485760 segs=8
+12-26 12:11:32.146  3538  3622 I SmartDM : GATE open
+12-26 12:11:41.843  3538  5682 I SmartDM : DONE id=2 kind=0 size=10485760 name=10Mb.dat uri=content://media/external/downloads/1000000020
+12-26 12:16:42.643  3538  7075 I SmartDM : INFO ok url=https://www.facebook.com/watch/?v=10153231379946729 title=How to Share With Just Friends formats=2
+12-26 12:16:44.572  3538  6757 I SmartDM : PAUSED id=3 done=35089282 total=1073741824 segs=8
+12-26 12:17:30.829  3538  7118 W SmartDM : INFO failed url=https://www.dailymotion.com/video/x5kesuj error=I/O operation on closed file. raw=WARNING: Your yt-dlp version (2025.11.12) is older than 90 days!          It is strongly recommended to always use the latest version.          Run "yt-dlp --update" or "yt-dlp -U" to update.          To suppress this warning, add --no-update to your command/
+12-26 12:18:15.455  3538  7170 I SmartDM : INFO ok url=https://www.facebook.com/watch/?v=10153231379946729 title=How to Share With Just Friends formats=2
+12-26 12:18:27.350  3538  7198 I SmartDM : DONE id=4 kind=1 size=5388007 name=How to Share With Just Friends [10153231379946729].mp4 uri=content://media/external/downloads/1000000021
+12-26 12:18:27.961  3538  7243 I SmartDM : THUMB id=4 480x270 status=3 name=How to Share With Just Friends [10153231379946729].mp4
+12-26 12:18:28.226  3538  4935 I SmartDM : THUMB id=4 480x270 status=3 name=How to Share With Just Friends [10153231379946729].mp4
+12-26 12:19:59.691  3538  7555 W SmartDM : INFO failed url=https://www.instagram.com/reel/C2ZRkfdPmuv/ error=সাইটটা এই ইন্টারনেট সংযোগ থেকে আপাতত ভিডিও দিচ্ছে না। একটু পরে, বা Wi-Fi/মোবাইল ডেটা বদলে আবার চেষ্টা করুন raw=WARNING: Your yt-dlp version (2025.11.12) is older than 90 days!          It is strongly recommended to always use the latest version.          Run "yt-dlp --update" or "yt-dlp -U"
+12-26 12:20:04.560  3538  7613 W SmartDM : INFO failed url=https://www.tiktok.com/@leenabhushan/video/6748451240264420610 error=সাইটটা এই ইন্টারনেট সংযোগ থেকে আপাতত ভিডিও দিচ্ছে না। একটু পরে, বা Wi-Fi/মোবাইল ডেটা বদলে আবার চেষ্টা করুন raw=WARNING: Your yt-dlp version (2025.11.12) is older than 90 days!          It is strongly recommended to always use the latest version.          Run "yt-dlp --upd
+12-26 12:20:11.834  3538  7658 W SmartDM : INFO failed url=https://www.youtube.com/watch?v=jNQXAC9IVRw error=সাইটটা এই ইন্টারনেট সংযোগ থেকে আপাতত ভিডিও দিচ্ছে না। একটু পরে, বা Wi-Fi/মোবাইল ডেটা বদলে আবার চেষ্টা করুন raw=WARNING: Your yt-dlp version (2025.11.12) is older than 90 days!          It is strongly recommended to always use the latest version.          Run "yt-dlp --update" or "yt-dlp -U"
+12-26 12:21:48.209  3538  8003 W SmartDM : INFO failed url=https://vimeo.com/76979871 error=ভিডিওটা পাবলিক নয়। SmartDM-এর ব্রাউজার ট্যাবে ওই সাইটে লগইন করে আবার চেষ্টা করুন, যে ভিডিও আপনি দেখতে পান সেটা নামবে। raw=WARNING: Your yt-dlp version (2025.11.12) is older than 90 days!          It is strongly recommended to always use the latest version.          Run "yt-dlp --update" or "yt-dlp -U" to u
+12-26 12:21:49.148  3538  7975 W SmartDM : INFO failed url=https://www.dailymotion.com/video/x5kesuj error=I/O operation on closed file. raw=WARNING: Your yt-dlp version (2025.11.12) is older than 90 days!          It is strongly recommended to always use the latest version.          Run "yt-dlp --update" or "yt-dlp -U" to update.          To suppress this warning, add --no-update to your command/
+12-26 12:21:53.651  3538  8058 I SmartDM : INFO ok url=https://archive.org/details/Popeye_forPresident title=Popeye for President formats=2
+12-26 12:22:14.633  3538  8121 I SmartDM : INFO ok url=https://archive.org/details/Popeye_forPresident title=Popeye for President formats=2
+12-26 12:22:15.689  3538  4935 I SmartDM : THUMB id=5 80x55 status=1 name=Popeye for President.mp4
+12-26 12:23:01.262  3538  8149 I SmartDM : DONE id=5 kind=1 size=332903 name=Popeye for President [Popeye_forPresident].ogv uri=content://media/external/downloads/1000000022
+12-26 12:23:11.336  3538  8459 I SmartDM : INFO ok url=https://archive.org/details/Popeye_forPresident title=Popeye for President formats=2
+12-26 12:23:12.189  3538  4935 I SmartDM : THUMB id=6 80x55 status=1 name=Popeye for President.mp3
+12-26 12:25:03.346  3538  8490 I SmartDM : DONE id=6 kind=1 size=5167988 name=Popeye for President [Popeye_forPresident].mp3 uri=content://media/external/downloads/1000000023
+---- files in Download/SmartDM ----
+total 26088
+-rwxrwx--- 1 u0_a180 media_rw 10485760 2026-12-26 12:11 10Mb (1).dat
+-rwxrwx--- 1 u0_a180 media_rw 10485760 2026-12-26 12:11 10Mb.dat
+-rwxrwx--- 1 u0_a180 media_rw  5388007 2026-12-26 12:18 How to Share With Just Friends [10153231379946729].mp4
+-rwxrwx--- 1 u0_a180 media_rw   332903 2026-12-26 12:23 Popeye for President [Popeye_forPresident].ogv
+shot 15b-detail-video-dark
+music search: 12-26 12:27:11.172  3538  9059 I SmartDM : MUSIC search ytmusic n=30 q=top hits 2026
+shot 21-music-home-dark
+shot 21b-music-results-dark
+youtube stream failed here (expected on GitHub servers): 12-26 12:27:33.771  3538  3538 W SmartDM : PLAYER failed: সাইটটা এই ইন্টারনেট সংযোগ থেকে আপাতত ভিডিও দিচ্ছে না। একটু পরে, বা Wi-Fi/মোবাইল ডেটা বদলে আবার চেষ্টা করুন
+shot 22a-nowplaying-youtube-dark
+shot 22b-youtube-sign-in-page
+shot 22c-youtube-in-browser
+MUSIC STREAM OK: 12-26 12:28:13.523  3538  9403 I SmartDM : MUSIC resolved video=false alt=true id= ext=mp4 host=archive.org
+shot 22-nowplaying-dark
+media session state after leaving the app: 3 (3 = playing)
+BACKGROUND PLAY OK
+shot 23-notification-player
+shot 23b-mini-player-dark
+PREFETCH OK: 12-26 12:28:53.399  3538  9702 I SmartDM : MUSIC prefetched next in 2617ms id=
+NEXT BUFFERED: 12-26 12:28:54.669  3538  3538 I SmartDM : MUSIC next buffered in 1270ms id=
+next song start: 12-26 12:28:56.114  3538  3538 I SmartDM : PLAYER playing id= video=false waited=23ms ready=1
+NEXT FROM READY PLAYER OK
+shot 23c-nowplaying-blur-queue
+SWIPE NEXT OK
+shot 23d-mini-player-after-queue
+STUCK SONG HANDLED after 28s: 12-26 12:27:33.771  3538  3538 W SmartDM : PLAYER failed: সাইটটা এই ইন্টারনেট সংযোগ থেকে আপাতত ভিডিও দিচ্ছে না। একটু পরে, বা Wi-Fi/মোবাইল ডেটা বদলে আবার চেষ্টা  12-26 12:29:35.382  3538  3538 W SmartDM : PLAYER failed: ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না 
+shot 23e-stuck-song-message
+warm: 12-26 12:27:17.472  3538  9082 W SmartDM : MUSIC warm failed: WARNING: Your yt-dlp version (2025.11.12) is older than 90 days! 
+spotify: 12-26 12:29:40.628  3538  9959 I SmartDM : MUSIC spotify playlist tracks=50
+shot 24-spotify-import-dark
+shot 25-browser-home-logos-dark
+shot 25b-browser-home-more-dark
+shot 26-browser-bar-bottom-dark
+shot 27-history-played-dark
+shot 40-music-home
+shot 41-music-search
+shot 46-music-merged-sources
+shot 42-music-suggest
+shot 43-music-library
+shot 44-music-playlist
+shot 45-music-accounts
+shot 28-music-light
+shot 29-nowplaying-light
+shot 30a-site-splash-dark
+shot 30-site-app-mode-dark
+shot 31-bars-hidden-dark
+shot 31b-bars-back-dark
+shot 32-full-screen-dark
+video play: 12-26 12:31:59.174  3538  3538 I SmartDM : PLAYER playing id= video=true waited=3596ms
+shot 33-player-video-dark
+PLAYER PIP OK
+shot 34-pip-player-home
+BROWSER PIP OK
+shot 35-pip-browser
+shot 16-downloads-en-dark
+---- SmartDM log (music) ----
+12-26 12:27:11.172  3538  9059 I SmartDM : MUSIC search ytmusic n=30 q=top hits 2026
+12-26 12:27:17.472  3538  9082 W SmartDM : MUSIC warm failed: WARNING: Your yt-dlp version (2025.11.12) is older than 90 days!
+12-26 12:27:26.664  3538  9133 W SmartDM : PLAYER resolve failed alt=false: WARNING: Your yt-dlp version (2025.11.12) is older than 90 days!
+12-26 12:27:33.734  3538  9184 W SmartDM : PLAYER resolve failed alt=true: WARNING: Your yt-dlp version (2025.11.12) is older than 90 days!
+12-26 12:27:33.771  3538  3538 W SmartDM : PLAYER failed: সাইটটা এই ইন্টারনেট সংযোগ থেকে আপাতত ভিডিও দিচ্ছে না। একটু পরে, বা Wi-Fi/মোবাইল ডেটা বদলে আবার চেষ্টা করুন
+12-26 12:28:10.094  3538  9364 I SmartDM : MUSIC resolved video=false alt=false id= ext=ogv host=archive.org
+12-26 12:28:10.729  3538  3538 W SmartDM : PLAYER error what=1 extra=-2147483648 alt=false
+12-26 12:28:13.523  3538  9403 I SmartDM : MUSIC resolved video=false alt=true id= ext=mp4 host=archive.org
+12-26 12:28:16.889  3538  3538 I SmartDM : PLAYER playing id= video=false waited=6154ms
+12-26 12:28:46.952  3538  9650 I SmartDM : MUSIC resolved video=false alt=false id= ext=mp3 host=www.soundhelix.com
+12-26 12:28:48.281  3538  3538 I SmartDM : PLAYER playing id= video=false waited=5652ms
+12-26 12:28:53.399  3538  9702 I SmartDM : MUSIC resolved video=false alt=false id= ext=mp3 host=www.soundhelix.com
+12-26 12:28:53.399  3538  9702 I SmartDM : MUSIC prefetched next in 2617ms id=
+12-26 12:28:54.669  3538  3538 I SmartDM : MUSIC next buffered in 1270ms id=
+12-26 12:28:56.114  3538  3538 I SmartDM : PLAYER playing id= video=false waited=23ms ready=1
+12-26 12:29:01.335  3538  3538 I SmartDM : PLAYER playing id= video=false waited=1380ms
+12-26 12:29:04.023  3538  3538 I SmartDM : MUSIC next buffered in 187ms id=
+12-26 12:29:21.459  3538  9834 W SmartDM : PLAYER resolve failed alt=false: WARNING: Your yt-dlp version (2025.11.12) is older than 90 days!
+12-26 12:29:35.382  3538  9883 W SmartDM : PLAYER resolve failed alt=true: WARNING: Your yt-dlp version (2025.11.12) is older than 90 days!
+12-26 12:29:35.382  3538  3538 W SmartDM : PLAYER failed: ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না
+12-26 12:29:40.628  3538  9959 I SmartDM : MUSIC spotify playlist tracks=50
+12-26 12:29:45.851  3538  9082 W SmartDM : MUSIC warm failed: WARNING: Your yt-dlp version (2025.11.12) is older than 90 days!
+12-26 12:30:14.576  3538  9082 W SmartDM : MUSIC warm failed: WARNING: Your yt-dlp version (2025.11.12) is older than 90 days!
+12-26 12:30:18.197  3538 10145 I SmartDM : MUSIC search ytmusic n=20 q=tum hi ho
+12-26 12:30:19.037  3538  9082 W SmartDM : MUSIC warm failed: WARNING: Your yt-dlp version (2025.11.12) is older than 90 days!
+12-26 12:30:24.859  3538  9082 W SmartDM : MUSIC warm failed: WARNING: Your yt-dlp version (2025.11.12) is older than 90 days!
+12-26 12:30:28.398  3538 10218 I SmartDM : MUSIC search ytmusic n=20 q=housewife
+12-26 12:30:28.947  3538  9082 W SmartDM : MUSIC warm failed: WARNING: Your yt-dlp version (2025.11.12) is older than 90 days!
+12-26 12:30:35.643  3538  9082 W SmartDM : MUSIC warm failed: WARNING: Your yt-dlp version (2025.11.12) is older than 90 days!
+12-26 12:30:40.789  3538  9082 W SmartDM : MUSIC warm failed: WARNING: Your yt-dlp version (2025.11.12) is older than 90 days!
+12-26 12:31:01.097  3538  9082 W SmartDM : MUSIC warm failed: WARNING: Your yt-dlp version (2025.11.12) is older than 90 days!
+12-26 12:31:15.369  3538  9082 W SmartDM : MUSIC warm failed: WARNING: Your yt-dlp version (2025.11.12) is older than 90 days!
+12-26 12:31:47.418  3538 10662 I SmartDM : MUSIC resolved video=true alt=false id= ext=ogv host=archive.org
+12-26 12:31:55.575  3538  3538 W SmartDM : PLAYER error what=1 extra=-2147483648 alt=false
+12-26 12:31:58.332  3538 10720 I SmartDM : MUSIC resolved video=true alt=true id= ext=mp4 host=archive.org
+12-26 12:31:59.174  3538  3538 I SmartDM : PLAYER playing id= video=true waited=3596ms
+12-26 12:32:08.384  3538  3538 I SmartDM : PIP player true
+12-26 12:32:25.188  3538  3538 I SmartDM : PIP player false
+12-26 12:32:25.535  3538  3538 I SmartDM : PIP true
+12-26 12:32:32.344  3538  3538 I SmartDM : PIP false
+result FAIL=0
