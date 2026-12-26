@@ -102,6 +102,7 @@ final class TxMusic {
         // ব্রাউজার
         T.p("br_bg_play", "পেছনে চালান", "Play in background");
         T.p("br_music_card", "YouTube Music-এর গান, বিজ্ঞাপন ছাড়া, স্ক্রিন বন্ধেও", "YouTube Music songs, ad-free, even with the screen off");
+        T.p("br_g_torrent", "ফ্রি ও বৈধ টরেন্ট", "Free legal torrents");
         T.p("br_g_music", "গান", "Music");
         T.p("br_g_video", "ভিডিও", "Video");
         T.p("br_g_social", "সোশ্যাল আর অন্যান্য", "Social and more");

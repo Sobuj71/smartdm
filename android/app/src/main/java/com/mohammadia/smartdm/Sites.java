@@ -31,6 +31,14 @@ public final class Sites {
 
     /** শুরুর পাতার ভাগ: নাম (লেখার চাবি), আর প্রতিটা সাইটের নাম, ঠিকানা, রং (লোগো না এলে রং দেখায়) */
     static final Object[][] GROUPS = {
+            // শুধু ফ্রি ও বৈধ টরেন্ট উৎস: প্রকল্পের নিজের পাতা, খোলা লাইসেন্সের ছবি আর পাবলিক ডোমেইন
+            {"br_g_torrent", new String[][]{
+                    {"Ubuntu", "https://ubuntu.com/download/alternative-downloads", "#E95420"},
+                    {"Debian", "https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/", "#A81D33"},
+                    {"Fedora", "https://fedoraproject.org/torrents/", "#3C6EB4"},
+                    {"Arch Linux", "https://archlinux.org/download/", "#1793D1"},
+                    {"Blender Films", "https://webtorrent.io/free-torrents", "#F5792A"},
+                    {"Archive.org", "https://archive.org/details/prelinger", "#333333"}}},
             {"br_g_music", new String[][]{
                     {"YT Music", "https://music.youtube.com/", "#FF0000"}, {"Spotify", "https://open.spotify.com/", "#1DB954"},
                     {"SoundCloud", "https://soundcloud.com/", "#FF5500"}, {"Audiomack", "https://audiomack.com/", "#FFA200"},

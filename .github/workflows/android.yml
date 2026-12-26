@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: 'ইমুলেটর পরীক্ষা: full (সব), files (থাম্বনেইল ও সেভ ফোল্ডার), gd (টরেন্ট, ZIP, লাইভ), orb, বা music (শুধু মিউজিক, ব্রাউজার, হিস্টরি)'
+        description: 'ইমুলেটর পরীক্ষা: full (সব), files (থাম্বনেইল ও সেভ ফোল্ডার), gd (টরেন্ট, ZIP, লাইভ), bt (ব্রাউজারের টরেন্ট উৎস), orb, বা music (শুধু মিউজিক, ব্রাউজার, হিস্টরি)'
         required: false
         default: full
   push:

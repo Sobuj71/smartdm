@@ -226,6 +226,63 @@ if [ "$SUITE" = "orb" ]; then
   exit $FAIL
 fi
 
+# ব্রাউজারের বৈধ টরেন্ট উৎস: শুরুর পাতা, প্রতিটা সাইট, ম্যাগনেট আর .torrent চাপলে কী হয়
+if [ "$SUITE" = "bt" ]; then
+  adb shell settings put global hide_error_dialogs 1
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
+  dump() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml > /dev/null 2>&1; }
+  tap_text() {
+    for i in $(seq 1 20); do
+      dump
+      XY=$(python3 -I - "$1" /tmp/ui.xml <<'PY'
+import re, sys, xml.etree.ElementTree as ET
+pat = re.compile(sys.argv[1], re.I)
+try: root = ET.parse(sys.argv[2]).getroot()
+except Exception: sys.exit(0)
+for n in root.iter('node'):
+    t = (n.get('text') or '') + ' ' + (n.get('content-desc') or '')
+    if pat.search(t.strip()):
+        a, b, c, d = map(int, re.findall(r'\d+', n.get('bounds')))
+        if c > a and d > b:
+            print((a + c) // 2, (b + d) // 2); break
+PY
+)
+      if [ -n "$XY" ]; then adb shell input tap $XY; log "tapped '$1'"; return 0; fi
+      sleep 1
+    done
+    log "NOT FOUND on screen: $1"; return 1
+  }
+  start_main --es test_theme dark --es test_lang bn --ei tab 1
+  sleep 25
+  shot 70-browser-home-torrent 8
+  # আসল সাইটগুলো ভেতরের ব্রাউজারে কেমন খোলে
+  n=0
+  for u in https://ubuntu.com/download/alternative-downloads https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/ https://fedoraproject.org/torrents/ https://archlinux.org/download/ https://webtorrent.io/free-torrents https://archive.org/details/prelinger; do
+    n=$((n+1)); start_main --es open_url "$u"; shot "72-site-$n" 15
+  done
+  # আসল সাইটের লিংকে চাপলে "নতুন ডাউনলোড" টরেন্ট হিসেবে খোলে কিনা (নামানো শুরু করা হয় না)
+  real_tap() {   # real_tap <name> <url> <link text>
+    start_main --es open_url "$2"; sleep 14
+    if tap_text "$3"; then
+      sleep 6; dump
+      if grep -qE "BitTorrent|টরেন্ট" /tmp/ui.xml && adb shell dumpsys activity activities | grep -m1 -E "ResumedActivity" | grep -q AddActivity; then log "REAL $1 OK"; else log "REAL $1 FAILED"; fi
+      shot "74-$1" 1; adb shell input keyevent 4
+    fi
+  }
+  real_tap fedora https://fedoraproject.org/torrents/ 'Budgie-Live.*torrent'
+  real_tap arch https://archlinux.org/download/ '^Torrent for'
+  real_tap magnet https://webtorrent.io/free-torrents 'magnet link'
+  # আসল টরেন্ট চেপে নামানো: WebTorrent-এর পাতার Sintel (খোলা লাইসেন্স)
+  start_main --es open_url "https://webtorrent.io/free-torrents"
+  sleep 12
+  dump; log "links seen: $(grep -oE '(text|content-desc)="[^"]*(orrent|agnet|Sintel)[^"]*"' /tmp/ui.xml | head -12 | tr '\n' ' ')"
+  share "https://webtorrent.io/torrents/sintel.torrent" --ez test_autostart true
+  if wait_log "DONE id=[0-9]+ kind=2 " 420; then log "REAL TORRENT OK: $(adb logcat -d -s SmartDM:* | grep -E 'DONE id=[0-9]+ kind=2' | tail -1 | cut -c1-200)"; else log "REAL TORRENT NOT DONE: $(adb logcat -d -s SmartDM:* | grep -E 'ERROR|FAILED|aria2' | tail -3 | cut -c1-200)"; fi
+  start_main --ei tab 0
+  shot 73-downloads 5
+  finish
+fi
+
 # থাম্বনেইল, ডাউনলোডের অবস্থা আর সেভ ফোল্ডার
 if [ "$SUITE" = "files" ]; then
   # ইমুলেটরের নিজের "Pixel Launcher isn't responding" জানালা যেন কিছু না আটকায়

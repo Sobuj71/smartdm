@@ -118,8 +118,10 @@ public class TabBrowser {
                 String u = r.getUrl().toString();
                 if (u.startsWith("smartdm://search")) { SearchActivity.open(a, r.getUrl().getQueryParameter("q")); return true; }   // ভেতরের খোঁজ
                 if (u.startsWith("smartdm://music")) { if (a instanceof MainActivity) ((MainActivity) a).select(4); return true; }
+                if (u.startsWith("magnet:?")) { openTorrent(u); return true; }   // ম্যাগনেট সোজা SmartDM-এ
                 if (AdBlock.blockNav(u, r.hasGesture(), pageHost)) return true;   // বিজ্ঞাপনের পাতায় চলে যাওয়া আটকানো
                 if (u.startsWith("http://") || u.startsWith("https://")) {
+                    if (r.hasGesture() && TorrentJob.isTorrent(u)) { openTorrent(u); return true; }   // কিছু সার্ভার .torrent-কে লেখা হিসেবে দেখায়
                     String cur = v.getUrl();
                     if (cur != null && cur.startsWith("https://smartdm.local")) { forceAddr = false; showSplash(Sites.tileFor(u)); }   // শুরুর পাতা থেকে সাইট খুললে অ্যাপের মতো শুরু
                     return false;
@@ -130,6 +132,8 @@ public class TabBrowser {
             @Override public void onPageStarted(WebView v, String url, Bitmap f) {
                 pageHost = url == null ? "" : Sites.host(url);
                 media.clear();
+                // যে পাতা নিজের রং দেয় না (যেমন ফাইলের তালিকা), অন্ধকার থিমে তার কালো লেখা যেন হারিয়ে না যায়
+                if (url != null && url.startsWith("http")) v.setBackgroundColor(url.startsWith("https://smartdm.local") ? Pal.bg : Color.WHITE);
                 if (url != null && !url.startsWith("data:") && !url.startsWith("about:") && !url.startsWith("https://smartdm.local")) addr.setText(url);
                 playing = false;
                 updateHead(url);
@@ -167,9 +171,12 @@ public class TabBrowser {
             i.putExtra("ua", ua);
             i.putExtra("referer", web.getUrl());
             i.putExtra("cookies", CookieManager.getInstance().getCookie(url));
-            i.putExtra("name", URLUtil.guessFileName(url, cd, mime));
-            i.putExtra("mime", mime);
-            i.putExtra("file", true);
+            String name = URLUtil.guessFileName(url, cd, mime);
+            // .torrent ফাইল নয়, ভেতরের জিনিসটাই নামাতে হবে (যেমন Arch-এর ঠিকানা ".torrent" দিয়ে শেষ হয় না)
+            boolean bt = TorrentJob.MIME.equals(mime) || TorrentJob.isTorrent(url) || name.endsWith(".torrent");
+            if (!bt) i.putExtra("name", name);
+            i.putExtra("mime", bt ? TorrentJob.MIME : mime);
+            i.putExtra("file", !bt);
             a.startActivity(i);
         });
         page.addView(web, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
@@ -371,9 +378,21 @@ public class TabBrowser {
         addr.setText("");
     }
 
+    void openTorrent(String url) {
+        Intent i = new Intent(a, AddActivity.class);
+        i.putExtra("url", url);
+        if (!url.startsWith("magnet:")) {
+            i.putExtra("referer", web.getUrl());
+            i.putExtra("cookies", CookieManager.getInstance().getCookie(url));
+            i.putExtra("ua", web.getSettings().getUserAgentString());
+        }
+        a.startActivity(i);
+    }
+
     void go(String s) {
         s = s.trim();
         if (s.isEmpty()) return;
+        if (s.startsWith("magnet:?")) { openTorrent(s); return; }
         String url;
         if (s.matches("^[a-zA-Z]+://.*")) url = s;
         else if (s.contains(".") && !s.contains(" ")) url = "https://" + s;

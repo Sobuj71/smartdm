@@ -34,6 +34,8 @@ public class TorrentJob implements Hub.Job {
         return u.startsWith("magnet:?") || u.matches("(?s).*\\.torrent([?#].*)?$");
     }
 
+    static final String MIME = "application/x-bittorrent";
+
     static String magnetName(String url) {
         Matcher m = Pattern.compile("[?&]dn=([^&]+)").matcher(url);
         if (!m.find()) return "";
