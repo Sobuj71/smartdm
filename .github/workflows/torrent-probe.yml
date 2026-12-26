@@ -6,7 +6,7 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq aria2 >/dev/null && pip install -q libtorrent
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq aria2 python3-libtorrent >/dev/null
       - run: |
           curl -fsSL -o u.torrent https://releases.ubuntu.com/26.04/ubuntu-26.04.1-desktop-amd64.iso.torrent
-          python3 .github/probe.py u.torrent
+          /usr/bin/python3 -u .github/probe.py u.torrent
