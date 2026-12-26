@@ -54,5 +54,24 @@ const read = (res) => new Promise((r) => { let t = ''; res.on('data', (d) => (t 
   assert.strictEqual(Math.round(fs.statSync(file).mtimeMs / 1000), when.getTime() / 1000);
   console.log('PASS headers changed on a failed download, server date kept');
   web.close();
+
+  // প্রক্সি বা DNS বদলালে যা হয়: চলতে থাকা ডাউনলোড আবার জোড়া লাগে, ফাইল ঠিক থাকে
+  const slow = http.createServer((q, r) => {
+    const m = /bytes=(\d+)-(\d*)/.exec(q.headers.range || ''), a = m ? +m[1] : 0, b = m && m[2] ? +m[2] : data.length - 1;
+    r.writeHead(m ? 206 : 200, { 'Content-Length': b - a + 1, 'Accept-Ranges': 'bytes', ...(m ? { 'Content-Range': `bytes ${a}-${b}/${data.length}` } : {}) });
+    let at = a;
+    const t = setInterval(() => { r.write(data.subarray(at, Math.min(at + 16384, b + 1))); at += 16384; if (at > b) { clearInterval(t); r.end(); } }, 20);
+    r.on('close', () => clearInterval(t));
+  });
+  await new Promise((r) => slow.listen(0, '127.0.0.1', r));
+  const v2 = await dm.add({ url: `http://127.0.0.1:${slow.address().port}/slow.bin` });
+  for (let i = 0; i < 100 && !(dm.list().find((x) => x.id === v2.id).downloaded > 100000); i++) await sleep(50);
+  assert.strictEqual(dm.restartActive(), 1);
+  await sleep(300);
+  const d2 = await wait(v2.id);
+  assert.strictEqual(d2.status, 'done', d2.error);
+  assert(fs.readFileSync(path.join(tmp, d2.filename)).equals(data));
+  console.log('PASS running download reconnects after a network change');
+  slow.close();
   process.exit(0);
 })().catch((e) => { console.error(e); process.exit(1); });
