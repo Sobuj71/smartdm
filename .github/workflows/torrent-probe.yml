@@ -18,3 +18,12 @@ jobs:
       - run: |
           curl -fsSL -o u.torrent https://releases.ubuntu.com/26.04/ubuntu-26.04.1-desktop-amd64.iso.torrent
           node .github/probe.js u.torrent
+  java:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Android-এর DhtEntry আসল নেটওয়ার্কে
+        run: |
+          mkdir -p j/com/mohammadia/smartdm && cp android/app/src/main/java/com/mohammadia/smartdm/DhtEntry.java j/com/mohammadia/smartdm/
+          printf 'package com.mohammadia.smartdm; public class P { public static void main(String[] a) { for (int i = 0; i < 3; i++) System.out.println("JAVA ENTRY " + DhtEntry.find(4000)); } }' > j/com/mohammadia/smartdm/P.java
+          javac -d out j/com/mohammadia/smartdm/*.java && java -cp out com.mohammadia.smartdm.P
