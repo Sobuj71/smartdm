@@ -31,7 +31,7 @@ public final class Sites {
 
     /** শুরুর পাতার ভাগ: নাম (লেখার চাবি), আর প্রতিটা সাইটের নাম, ঠিকানা, রং (লোগো না এলে রং দেখায়) */
     static final Object[][] GROUPS = {
-            // টরেন্ট উৎস ও ফ্রি মুভি সাইটসমূহ
+            // শুধু ফ্রি ও বৈধ উৎস: প্রকল্পের নিজের পাতা, খোলা লাইসেন্স, পাবলিক ডোমেইন আর বিজ্ঞাপনসহ বৈধ মুভি সেবা
             {"br_g_torrent", new String[][]{
                     {"Ubuntu", "https://ubuntu.com/download/alternative-downloads", "#E95420"},
                     {"Debian", "https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/", "#A81D33"},
@@ -45,22 +45,7 @@ public final class Sites {
                     {"Vodo", "https://vodo.net/", "#6A1B9A"},
                     {"Tubi TV", "https://tubitv.com/", "#FA382F"},
                     {"Pluto TV", "https://pluto.tv/", "#000000"},
-                    {"Plex Movies", "https://watch.plex.tv/", "#E5A00D"},
-                    {"1337x", "https://1337x.to/", "#D63600"},
-                    {"The Pirate Bay", "https://thepiratebay.org/", "#4C3626"},
-                    {"TorLock", "https://www.torlock.com/", "#1E88E5"},
-                    {"EXT.to", "https://ext.to/", "#3949AB"},
-                    {"LimeTorrents", "https://www.limetorrents.lol/", "#689F38"},
-                    {"TorrentDownloads", "https://www.torrentdownloads.pro/", "#0277BD"},
-                    {"Knaben", "https://knaben.eu/", "#455A64"},
-                    {"EZTV", "https://eztvx.to/", "#00897B"},
-                    {"BitSearch", "https://bitsearch.to/", "#5E35B1"},
-                    {"Nyaa.si", "https://nyaa.si/", "#1565C0"},
-                    {"RuTracker", "https://rutracker.org/", "#263238"},
-                    {"FitGirl Repacks", "https://fitgirl-repacks.site/", "#D81B60"},
-                    {"TorrentFunk", "https://www.torrentfunk.com/", "#F4511E"},
-                    {"Torrends.to", "https://torrends.to/", "#00838F"},
-                    {"YTS", "https://yts.mx/", "#6AC045"}}},
+                    {"Plex Movies", "https://watch.plex.tv/", "#E5A00D"}}}},
             {"br_g_music", new String[][]{
                     {"YT Music", "https://music.youtube.com/", "#FF0000"}, {"Spotify", "https://open.spotify.com/", "#1DB954"},
                     {"SoundCloud", "https://soundcloud.com/", "#FF5500"}, {"Audiomack", "https://audiomack.com/", "#FFA200"},
