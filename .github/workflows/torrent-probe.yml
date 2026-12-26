@@ -22,8 +22,8 @@ jobs:
           fix="--dht-entry-point=dht.transmissionbt.com:6881 --bt-max-peers=150 --bt-request-peer-speed-limit=20M"
           try dbg --log=$PWD/dbg.log --log-level=info --dht-entry-point=dht.transmissionbt.com:6881 u.torrent
           echo "=== log"; grep -aE "\[(INFO|NOTICE|WARN|ERROR)\]|^Exception| -> \[" dbg.log | grep -avE "DHT|piece|request|choke|segment|have index|interested" | sed -E 's/^[0-9-]+ [0-9:.]+ //' | cut -c1-200 | head -150
-          echo "=== tracker"; grep -aE -A2 "torrent.ubuntu|announce|GET /|Resolving|Name resolution|SSL|TLS|certificate" dbg.log | grep -av "DHT" | cut -c1-260 | head -60
-          echo "=== info"; aria2c -S u.torrent | grep -aiE -A3 "announce|private" | head
+          echo "=== raw"; aria2c -S u.torrent | head -30 | cut -c1-200 || true; grep -avE "DHT|dht|piece|request|^\[#|^ \*\*\*|^===|^---|^FILE|choke|^$" dbg.log | cut -c12-200 | head -90 || true
+          echo "=== uri"; grep -acE "announce" dbg.log || true; grep -aE "announce|ubuntu\.com" dbg.log | cut -c1-240 | head || true
           echo "=== dht"; grep -acE "Message received: dht response" dbg.log || true; grep -acE "Message sent: dht" dbg.log || true
           if [ "$RUNNER_OS" = Linux ]; then
             sudo apt-get install -y -qq transmission-cli >/dev/null 2>&1; echo "=== control: transmission"; timeout 70 transmission-cli -w $HOME/Downloads "magnet:?xt=urn:btih:$hash&tr=https%3A%2F%2Ftorrent.ubuntu.com%2Fannounce" > tr.log 2>&1 || true; tr '\r' '\n' < tr.log | grep -a . | cut -c1-160 | tail -25; rm -rf tr_out
