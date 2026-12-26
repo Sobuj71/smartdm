@@ -38,6 +38,7 @@ function args({ url, dir, dataDir, headers = {}, limit = 0, proxy = null, entry 
   if (ftp) { // FTP/SFTP: এক ফাইল, কয়েক কানেকশনে
     a.push('--split=8', '--min-split-size=1M');
     if (ftp.out) a.push('--out=' + ftp.out);
+    if (ftp.keepDate) a.push('--remote-time=true');
     if (ftp.user) a.push('--ftp-user=' + ftp.user, '--ftp-passwd=' + (ftp.pass || ''));
   }
   a.push('--', url);

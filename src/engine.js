@@ -13,6 +13,7 @@ const netMod = require('net');
 const zip = require('./zip');
 const torrent = require('./torrent');
 const links = require('./links');
+const netopts = require('./netopts');
 const live = require('./live');
 const { cleanHash, algoOf, hashFile } = require('./hash');
 
@@ -58,7 +59,9 @@ function tunnel(u) {
 // তাই অন্য UA পাঠালে সাইট "যাচাই" পাতা দেয়।
 let BROWSER_UA = '';
 function setBrowserUA(ua) { ua = String(ua || ''); if (/^Mozilla\/5\.0 /.test(ua) && ua.length < 400 && !/[\r\n]/.test(ua)) BROWSER_UA = ua; }
-function getBrowserUA() { return BROWSER_UA || UA; }
+let PROFILE = ''; // বাছাই করা ব্রাউজার পরিচয় (খালি = আসল ব্রাউজার থেকে পাওয়াটা)
+function setProfile(name) { PROFILE = netopts.PROFILES[name] || ''; }
+function getBrowserUA() { return PROFILE || BROWSER_UA || UA; }
 // বিকল্প সংযোগ (অ্যাপের Chromium নেটওয়ার্ক): Node-এর সংযোগ সাইট আটকে দিলে (HTTP 403/503) একই লিংক এই পথে আবার চাওয়া হয়।
 // Chromium-এর সংযোগ ব্রাউজারের মতো দেখায়, তাই Cloudflare-এর মতো সুরক্ষা সাধারণত খুলে দেয়।
 let ALT = null; const altHosts = new Set();
@@ -69,7 +72,7 @@ const challenged = (res) => !!(res.headers && (res.headers['cf-mitigated'] || (/
 const siteOf = (h) => bare(String(h || '')).toLowerCase().split(':')[0].split('.').slice(-2).join('.');
 const basic = (user, pass) => 'Basic ' + Buffer.from(user + ':' + (pass || '')).toString('base64');
 
-async function open(url, { method = 'GET', headers = {} } = {}, left = 8) {
+async function open(url, { method = 'GET', headers = {}, insecure = false } = {}, left = 8) {
   if (left === 8) url = links.mirror(url);
   if (links.isMirror(url)) { headers = { ...headers }; for (const k of Object.keys(headers)) if (/^(cookie|authorization|referer)$/i.test(k)) delete headers[k]; }
   let u;
@@ -83,12 +86,13 @@ async function open(url, { method = 'GET', headers = {} } = {}, left = 8) {
     lib = http; opts = { host: PROXY.host, port: PROXY.port, path: clean.href, method, headers: { ...h, Host: u.host, ...proxyAuth() } };
   } else if (PROXY) {
     const sock = await tunnel(u);
-    lib = https; opts = { host: bare(u.hostname), port: u.port || 443, path: u.pathname + u.search, method, headers: { ...h, Host: u.host }, createConnection: () => tls.connect({ socket: sock, servername: bare(u.hostname) }) };
+    lib = https; opts = { host: bare(u.hostname), port: u.port || 443, path: u.pathname + u.search, method, headers: { ...h, Host: u.host }, createConnection: () => tls.connect({ socket: sock, servername: bare(u.hostname), rejectUnauthorized: !insecure }) };
   } else {
     lib = u.protocol === 'https:' ? https : http;
-    opts = { protocol: u.protocol, hostname: bare(u.hostname), port: u.port, path: u.pathname + u.search, method, headers: h };
+    opts = { protocol: u.protocol, hostname: bare(u.hostname), port: u.port, path: u.pathname + u.search, method, headers: h, lookup: netopts.lookup };
+    if (insecure) opts.rejectUnauthorized = false; // শুধু যে ডাউনলোডে ব্যবহারকারী নিজে বলেছেন
   }
-  const useAlt = ALT && !PROXY; // প্রক্সি চালু থাকলে ব্যবহারকারীর প্রক্সিই চলবে
+  const useAlt = ALT && !PROXY && !insecure && !netopts.getDns(); // প্রক্সি চালু থাকলে ব্যবহারকারীর প্রক্সিই চলবে
   const viaAlt = () => ALT(clean.href, { method, headers: h });
   let res;
   if (useAlt && altHosts.has(u.host)) res = await viaAlt(); // এই সাইট আগেই Node-এর সংযোগ আটকেছে
@@ -112,7 +116,7 @@ async function open(url, { method = 'GET', headers = {} } = {}, left = 8) {
     const nh = { ...headers };
     if (next.host !== u.host) delete nh.Authorization; // অন্য সাইটে পাসওয়ার্ড পাঠানো হবে না
     if (siteOf(next.host) !== siteOf(u.host)) delete nh.Cookie; // অন্য সাইটে লগইন কুকি নয় (ব্রাউজারও পাঠায় না)
-    return open(next.href, { method, headers: nh }, left - 1);
+    return open(next.href, { method, headers: nh, insecure }, left - 1);
   }
   res.finalUrl = u.href;
   return res;
@@ -268,7 +272,7 @@ class DownloadManager extends EventEmitter {
 
   _emit(i) { this.emit('update', this._view(i)); this._saveSoon(); }
 
-  async add({ url, filename, dir, headers = {}, video = false, scheduledAt = null, referrer, cookie, format, user, pass, queue = false, subs = false, note = '', category = '', maxSegments = 0, limit = 0, paused = false, hash = '', record = false, zipEntry = null, subLangs: wantSubs = null, audioLang = '', cut = null }) {
+  async add({ url, filename, dir, headers = {}, video = false, scheduledAt = null, referrer, cookie, format, user, pass, queue = false, subs = false, note = '', category = '', maxSegments = 0, limit = 0, paused = false, hash = '', record = false, zipEntry = null, subLangs: wantSubs = null, audioLang = '', cut = null, headerText = '', insecure = false }) {
     url = (url || '').trim();
     if (!url) throw new Error('লিংক দিন');
     const isFtp = !zipEntry && links.isFtp(url);
@@ -280,7 +284,7 @@ class DownloadManager extends EventEmitter {
     const expect = cleanHash(hash);
     if (String(hash || '').trim() && !expect) throw new Error('হ্যাশটা ঠিক নয় (MD5, SHA-1, SHA-256 বা SHA-512 দিন)');
     const id = crypto.randomBytes(5).toString('hex');
-    const h = { ...headers };
+    const h = { ...headers, ...netopts.parseHeaders(headerText) };
     if (referrer) h.Referer = referrer;
     if (cookie) h.Cookie = cookie;
     if (user && !isFtp) h.Authorization = basic(user, pass);
@@ -292,6 +296,7 @@ class DownloadManager extends EventEmitter {
       note: String(note || '').trim().slice(0, 500), category: String(category || '').trim().slice(0, 30), // "নতুন ডাউনলোড" জানালার বিবরণ ও নিজের ক্যাটাগরি
       maxSeg: Math.max(0, Math.min(16, Math.round(+maxSegments || 0))), limit: Math.max(0, Math.round(+limit || 0)) * 1024 };
     if (expect) it.expect = expect;
+    if (insecure) it.insecure = true;
     if (isFtp) { // aria2 নিজে নামায়; একই নামের ফাইল থাকলে নতুন নাম, যাতে পুরনোটার ওপর না পড়ে
       let base = ''; try { base = decodeURIComponent(path.posix.basename(new URL(url).pathname)); } catch (e) { /* নাম নেই */ }
       it.filename = this._freeName(it.dir, sanitize(it.filename || base) || 'file');
@@ -350,6 +355,29 @@ class DownloadManager extends EventEmitter {
   setItemLimit(id, kbps) {
     const it = this.items.get(id); if (!it) return;
     it.limit = Math.max(0, Math.round(+kbps || 0)) * 1024; it._next = 0; this._emit(it);
+  }
+
+  // চলার মাঝে header বদলানো: কানেকশন নতুন header দিয়ে আবার খোলে, নামানো অংশ থাকে
+  updateHeaders(id, text) {
+    const it = this.items.get(id); if (!it) throw new Error('পাওয়া যায়নি');
+    const c = this.ctl.get(id); if (c) this._abort(c);
+    it.headers = netopts.parseHeaders(text); it.finalUrl = null; it.error = null;
+    if (['downloading', 'queued', 'error', 'waiting'].includes(it.status)) it.status = 'queued';
+    this._emit(it); setTimeout(() => this._pump(), 50);
+    return this._view(it);
+  }
+  headersOf(id) { const it = this.items.get(id); return it ? netopts.headerText(it.headers) : ''; }
+
+  // প্রক্সি বা DNS বদলালে চলতে থাকা ডাউনলোড নতুন পথে আবার জোড়া লাগে
+  restartActive() {
+    let n = 0;
+    for (const it of this.items.values()) {
+      const c = this.ctl.get(it.id);
+      if (!c || it.status !== 'downloading' || it.type === 'live' || (it.type === 'file' && !it.resumable)) continue;
+      this._abort(c); it.status = 'queued'; n++; this._emit(it);
+    }
+    if (n) setTimeout(() => this._pump(), 100);
+    return n;
   }
 
   // একই লিংক আগে থেকে তালিকায় আছে কিনা (IDM-এর ডুপ্লিকেট সতর্কতা)
@@ -636,7 +664,7 @@ class DownloadManager extends EventEmitter {
 
   async _probe(it) {
     // Range: 0-0 দিয়ে সাইজ ও resume সাপোর্ট জানা
-    const res = await open(it.url, { headers: { ...it.headers, Range: 'bytes=0-0' } });
+    const res = await open(it.url, { headers: { ...it.headers, Range: 'bytes=0-0' }, insecure: it.insecure });
     if (res.statusCode >= 400) {
       res.resume();
       if (challenged(res)) throw new Error('সাইটটা ব্রাউজার যাচাই (Cloudflare) চাইছে, তাই SmartDM সরাসরি নামাতে পারল না');
@@ -653,8 +681,9 @@ class DownloadManager extends EventEmitter {
     }
     const name = nameFromHeaders(res, res.finalUrl);
     const finalUrl = res.finalUrl, ct = String(res.headers['content-type'] || '');
+    const modified = Date.parse(res.headers['last-modified'] || '') || 0;
     res.destroy();
-    return { size, resumable, name, finalUrl, ct };
+    return { size, resumable, name, finalUrl, ct, modified };
   }
 
   async _runFile(it, c) {
@@ -667,7 +696,7 @@ class DownloadManager extends EventEmitter {
     if (!it.segments) {
       const p = await this._probe(it);
       if (c.aborted) return;
-      it.size = p.size; it.resumable = p.resumable; it.finalUrl = p.finalUrl;
+      it.size = p.size; it.resumable = p.resumable; it.finalUrl = p.finalUrl; it.modified = p.modified || 0;
       if (!it.filename) it.filename = uniquePath(it.dir, p.name);
       const n = p.resumable ? Math.max(1, Math.min(it.maxSeg || this.settings.maxSegments, Math.floor(p.size / MIN_SEG))) : 1;
       it.segments = [];
@@ -691,6 +720,7 @@ class DownloadManager extends EventEmitter {
     if (bad) throw bad.reason;
     await c.fd.close(); c.fd = null;
     fs.renameSync(tmp, final);
+    if (this.settings.keepDate && it.modified > 0) { try { fs.utimesSync(final, new Date(), new Date(it.modified)); } catch (e) { /* তারিখ না বসলেও ফাইল ঠিক আছে */ } }
   }
 
   _split(it) {
@@ -718,7 +748,7 @@ class DownloadManager extends EventEmitter {
         const pos0 = seg.start + seg.downloaded;
         const headers = { ...it.headers };
         if (it.resumable) headers.Range = `bytes=${pos0}-${seg.end >= 0 ? seg.end : ''}`;
-        const res = await open(it.finalUrl || it.url, { headers });
+        const res = await open(it.finalUrl || it.url, { headers, insecure: it.insecure });
         c.reqs.add(res);
         if (res.statusCode >= 400) { res.resume(); throw new Error(`HTTP ${res.statusCode}`); }
         if (it.resumable && res.statusCode !== 206) { res.resume(); throw new Error('সার্ভার resume সাপোর্ট করছে না'); }
@@ -753,7 +783,7 @@ class DownloadManager extends EventEmitter {
   // ===== টরেন্ট / ম্যাগনেট =====
   async _runTorrent(it, c) {
     const files = new Set(it.tfiles || []);
-    const ftp = it.type === 'ftp' ? { out: it.filename, ...(it.ftp || {}) } : null;
+    const ftp = it.type === 'ftp' ? { out: it.filename, keepDate: this.settings.keepDate, ...(it.ftp || {}) } : null;
     const t = torrent.run({ aria2: this.settings.aria2Path, url: it.url, dir: it.dir, dataDir: this.dataDir, headers: it.headers, proxy: PROXY, ftp,
       limit: [it.limit, this.settings.speedLimit].filter((n) => n > 0).sort((a, b) => a - b)[0] || 0,
       onStatus: (s) => {
@@ -999,6 +1029,9 @@ class DownloadManager extends EventEmitter {
       if (it.headers && it.headers.Referer) args.push('--referer', it.headers.Referer);
       if (retry) args.push('--extractor-args', 'youtube:player_client=default,android_vr');
       if (it.limit) args.push('--limit-rate', String(it.limit));
+      if (this.settings.keepDate) args.push('--mtime');
+      if (it.insecure) args.push('--no-check-certificates');
+      for (const [k, v] of Object.entries(it.headers || {})) if (!/^(cookie|referer)$/i.test(k)) args.push('--add-header', k + ':' + v);
       if (it.maxSeg) args.push('--concurrent-fragments', String(it.maxSeg));
       args.push(it.url);
       let proc;
@@ -1211,4 +1244,4 @@ function startApi(manager, { port = 6800, onShow, onExtension, onBatch, onAsk } 
   });
 }
 
-module.exports = { setMirrors: links.setMirrors, DownloadManager, startApi, open, sanitize, setProxy, getProxy, setBrowserUA, getBrowserUA, setAltOpener, expandBatch, isNetErr, isPlaylistUrl, playlistOnly, parsePlaylist, subLangs, audioTracks, subTracks, withAudioLang };
+module.exports = { setProfile, setDns: netopts.setDns, setMirrors: links.setMirrors, DownloadManager, startApi, open, sanitize, setProxy, getProxy, setBrowserUA, getBrowserUA, setAltOpener, expandBatch, isNetErr, isPlaylistUrl, playlistOnly, parsePlaylist, subLangs, audioTracks, subTracks, withAudioLang };

@@ -73,7 +73,8 @@ public class Engine implements Hub.Job {
             c.setInstanceFollowRedirects(false);
             c.setConnectTimeout(15000);
             c.setReadTimeout(25000);
-            c.setRequestProperty("User-Agent", ua != null && !ua.isEmpty() ? ua : UA);
+            String chosen = PrefsX.profileUa();
+            c.setRequestProperty("User-Agent", !chosen.isEmpty() ? chosen : ua != null && !ua.isEmpty() ? ua : UA);
             c.setRequestProperty("Accept", "*/*");
             c.setRequestProperty("Accept-Encoding", "identity");
             if (!mirrored && referer != null && !referer.isEmpty()) c.setRequestProperty("Referer", referer);

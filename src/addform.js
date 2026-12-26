@@ -73,7 +73,7 @@
       manual = false;
       const s = await dm.settings(); baseDir = s.defaultDir; cats = (s.opt && s.opt.categories) || []; saved = { ...((s.opt && s.opt.catDirs) || {}) };
       fillCats('other'); q('#catForm').hidden = true; q('#catName').value = ''; q('#catExt').value = '';
-      q('#note').value = ''; q('#note').rows = 1; q('#conns').value = '0'; q('#spdLim').value = '0'; q('#spdCustom').hidden = true; q('#spdCustom').value = '';
+      q('#note').value = ''; q('#note').rows = 1; fillSets((s.opt && s.opt.headerSets) || ''); q('#noCert').checked = false; q('#conns').value = '0'; q('#spdLim').value = '0'; q('#spdCustom').hidden = true; q('#spdCustom').value = '';
       q('#conns').options[0].textContent = `ডিফল্ট (${s.maxSegments})`;
       q('#startNow').checked = true; q('#resBadge').hidden = true; const tb = q('#tbRes'); if (tb) tb.hidden = true;
       setMore(localStorage.getItem('addMore') === '1'); resetSpeed(); applyDir(); F.sync();
@@ -101,7 +101,7 @@
     sync() { const later = !q('#schedRow').hidden; q('#startNow').disabled = later; q('#startNow').parentElement.classList.toggle('dis', later); },
     payload(later) {
       const k = catKey(), sel = q('#spdLim').value;
-      return { note: q('#note').value.trim(), category: isCustom(k) ? k.slice(2) : '', maxSegments: +q('#conns').value || 0,
+      return { headerText: q('#hdrText').value, insecure: q('#noCert').checked, note: q('#note').value.trim(), category: isCustom(k) ? k.slice(2) : '', maxSegments: +q('#conns').value || 0,
         limit: sel === 'custom' ? Math.max(0, +q('#spdCustom').value || 0) : +sel || 0, paused: !later && !q('#startNow').checked };
     },
     async remember() {
@@ -113,6 +113,20 @@
     },
     stop: stopSpeed,
   };
+
+  // সেভ করা header সেট: "[নাম]" লাইনের নিচের লাইনগুলো
+  function fillSets(text) {
+    const sets = [];
+    for (const line of String(text).split(/\r?\n/)) {
+      const m = /^\s*\[(.+)\]\s*$/.exec(line);
+      if (m) sets.push({ name: m[1], lines: [] }); else if (sets.length && line.trim()) sets[sets.length - 1].lines.push(line);
+    }
+    const sel = q('#hdrSet'); sel.textContent = ''; sel.hidden = !sets.length;
+    sel.add(new Option(T('সেট বাছুন'), ''));
+    sets.forEach((x) => sel.add(new Option(x.name, x.lines.join('\n'))));
+    sel.onchange = () => { q('#hdrText').value = sel.value; };
+    q('#hdrText').value = '';
+  }
 
   // কম লাগে এমন অপশন (লগইন, বিবরণ, কানেকশন, স্পিড) "আরও অপশন"-এ; খোলা রাখলে পরের বারও খোলা থাকে
   function setMore(on) { q('#moreBox').hidden = !on; const b = q('#btnMore'); b.textContent = on ? 'কম অপশন ▴' : 'আরও অপশন ▾'; b.setAttribute('aria-expanded', String(on)); }

@@ -33,6 +33,18 @@ final class PrefsX {
     static void typeFilter(int v) { sp().edit().putInt("type_filter", v).apply(); }
 
     // যুক্ত পিসি
+    static final String[] PROFILES = {"", "chrome", "firefox", "safari"};
+    static String profile() { return sp().getString("ua_profile", ""); }
+    static void profile(String v) { sp().edit().putString("ua_profile", v).apply(); }
+    /** বাছাই করা ব্রাউজার পরিচয়; খালি মানে নিজে থেকে */
+    static String profileUa() {
+        String p = sp() == null ? "" : profile();
+        if (p.equals("chrome")) return "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+        if (p.equals("firefox")) return "Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:133.0) Gecko/20100101 Firefox/133.0";
+        if (p.equals("safari")) return "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.1 Safari/605.1.15";
+        return "";
+    }
+
     static String githubMirror() { return sp().getString("mirror_github", ""); }
     static String hfMirror() { return sp().getString("mirror_hf", ""); }
     static void mirrors(String git, String hf) { sp().edit().putString("mirror_github", git).putString("mirror_hf", hf).apply(); }

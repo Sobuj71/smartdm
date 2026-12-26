@@ -35,6 +35,8 @@ contextBridge.exposeInMainWorld('dm', {
   setOpt: (o) => ipcRenderer.invoke('dm:setOpt', o),
   findUrl: (u) => ipcRenderer.invoke('dm:findUrl', u),
   updateUrl: (id, u) => ipcRenderer.invoke('dm:updateUrl', id, u),
+  headersOf: (id) => ipcRenderer.invoke('dm:headersOf', id),
+  updateHeaders: (id, t) => ipcRenderer.invoke('dm:updateHeaders', id, t),
   expandBatch: (t) => ipcRenderer.invoke('dm:expandBatch', t),
   addMany: (list, common) => ipcRenderer.invoke('dm:addMany', list, common),
   startQueue: () => ipcRenderer.invoke('dm:startQueue'),

@@ -62,6 +62,17 @@ final class SettingsX {
         m.addView(Ui.text(a, T.s("s_mirror_hint"), 12.5f, Pal.sub, false));
         m.addView(Ui.button(a, Icon.LINK, PrefsX.githubMirror().isEmpty() && PrefsX.hfMirror().isEmpty() ? T.s("s_mirror_set") : T.s("s_mirror_on"), 2, v -> mirrors(s)), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 8, 0, 0));
 
+        // কোন ব্রাউজারের পরিচয়ে ফাইল চাওয়া হবে
+        LinearLayout u = s.section(T.s("s_profile"));
+        u.addView(Ui.text(a, T.s("s_profile_hint"), 12.5f, Pal.sub, false));
+        LinearLayout ur = s.wrapRow();
+        String[] un = {T.s("s_profile_auto"), "Chrome", "Firefox", "Safari"};
+        for (int i = 0; i < un.length; i++) {
+            final String v = PrefsX.PROFILES[i];
+            ur.addView(Ui.chip(a, un[i], PrefsX.profile().equals(v), x -> { PrefsX.profile(v); s.build(); }), Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 0, 8, 8));
+        }
+        u.addView(s.scroll(ur), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 8, 0, 0));
+
         // চ্যানেলের নতুন ভিডিও
         LinearLayout w = s.section(T.s("s_watch"));
         java.util.ArrayList<Watch.W> ws = Watch.list();

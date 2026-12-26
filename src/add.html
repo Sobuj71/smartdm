@@ -32,6 +32,8 @@
   <div class="frow"><span class="lbl">লগইন</span><label class="chk"><input type="checkbox" id="useAuth"> সাইটে লগইন লাগে (ইউজার/পাসওয়ার্ড)</label></div>
   <div class="frow" id="authRow" hidden><span class="lbl"></span><input id="aUser" class="in" placeholder="ইউজার নাম" autocomplete="off"><input id="aPass" class="in" type="password" placeholder="পাসওয়ার্ড" autocomplete="off"></div>
   <div class="frow"><span class="lbl">বিবরণ</span><textarea id="note" class="in" rows="1" maxlength="500" placeholder="ঐচ্ছিক: ফাইলটা কীসের, লিখে রাখুন"></textarea><button type="button" class="btn icon" id="btnNote" title="বড় করে লিখুন" aria-label="বড় করে লিখুন"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M20 4l-8 8M11 5H5v14h14v-6"/></svg></button></div>
+  <div class="frow"><span class="lbl">Header</span><select id="hdrSet" class="in mini" hidden></select><textarea id="hdrText" class="in" rows="2" placeholder="ঐচ্ছিক, এক লাইনে একটা: Referer: https://…" spellcheck="false"></textarea></div>
+  <div class="frow"><span class="lbl">সার্টিফিকেট</span><label class="chk"><input type="checkbox" id="noCert"> যাচাই বন্ধ রাখুন (ঝুঁকি আছে, ভরসার সাইট ছাড়া নয়)</label></div>
   <div class="frow"><span class="lbl">হ্যাশ</span><input id="expHash" class="in" placeholder="ঐচ্ছিক: সাইটে দেওয়া MD5 / SHA-256, শেষে মিলিয়ে দেখবে" spellcheck="false"></div>
   <fieldset class="dlset"><legend>ডাউনলোড সেটিংস</legend>
     <label>সর্বোচ্চ কানেকশন <select id="conns" class="in mini"><option value="0">ডিফল্ট</option><option value="1">১টা</option><option value="2">২টা</option><option value="4">৪টা</option><option value="8">৮টা</option><option value="16">১৬টা (সর্বোচ্চ)</option></select></label>

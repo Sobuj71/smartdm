@@ -2,7 +2,7 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, clipboard, Notification, net, powerSaveBlocker } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { DownloadManager, startApi, setProxy, expandBatch, setAltOpener, setMirrors } = require('./engine');
+const { DownloadManager, startApi, setProxy, expandBatch, setAltOpener, setMirrors, setProfile, setDns } = require('./engine');
 const { makeChromiumOpener } = require('./chromium-net');
 const { execFile, spawn } = require('child_process');
 const cfgExt = require('./config');
@@ -85,8 +85,8 @@ app.whenReady().then(async () => {
   for (const i of manager.items.values()) if (i.type === 'video' && i.status === 'done') manager.resolveFile(i); // পুরনো সম্পন্ন ভিডিওর নাম/সাইজ ঠিক করা
   let extSeenAt = cfg.extSeenAt || 0;
   // অতিরিক্ত সেটিংস: প্রক্সি, ক্লিপবোর্ড, অ্যান্টিভাইরাস, থিম, সম্পন্ন হলে নোটিফিকেশন
-  const opt = { askFirst: true, clipboard: true, avScan: false, avPath: '', theme: 'dark', lang: 'bn', notify: true, stats: true, proxy: { enabled: false, host: '', port: 8080, user: '', pass: '' }, mirrors: { github: '', hf: '' }, ...(cfg.opt || {}) };
-  setMirrors(opt.mirrors);
+  const opt = { askFirst: true, clipboard: true, avScan: false, avPath: '', theme: 'dark', lang: 'bn', notify: true, stats: true, proxy: { enabled: false, host: '', port: 8080, user: '', pass: '' }, mirrors: { github: '', hf: '' }, profile: '', dns: '', headerSets: '', sound: true, keepDate: false, ...(cfg.opt || {}) };
+  setMirrors(opt.mirrors); setProfile(opt.profile); setDns(opt.dns); manager.settings.keepDate = !!opt.keepDate;
   // সাইট Node-এর সংযোগ আটকালে (লগইন/Cloudflare-সুরক্ষিত ফাইল) অ্যাপের Chromium নেটওয়ার্ক দিয়ে আবার চাওয়া
   try { setAltOpener(makeChromiumOpener(net, { session: require('electron').session.fromPartition('smartdm-net') })); } catch (e) { /* পুরনো Electron */ }
   const applyProxy = () => setProxy(opt.proxy && opt.proxy.enabled ? opt.proxy : null);
@@ -137,6 +137,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('dm:openFolder', (e, id) => { const i = manager.items.get(id); if (!i) return; const f = manager.resolveFile(i) || path.join(i.dir, i.filename); fs.existsSync(f) ? shell.showItemInFolder(f) : shell.openPath(i.dir); });
   ipcMain.handle('dm:settings', () => ({ ...manager.settings, opt, version: app.getVersion(), ytdlpFound: !!binPath('yt-dlp.exe') || !!binPath('yt-dlp') }));
   ipcMain.handle('dm:setOpt', (e, o) => {
+    const netWas = { proxy: { ...opt.proxy }, dns: opt.dns };
     if (!o || typeof o !== 'object') return opt;
     for (const k of ['askFirst', 'clipboard', 'avScan', 'notify', 'stats', 'doneDialog']) if (k in o) opt[k] = !!o[k];
     if (typeof o.avPath === 'string') opt.avPath = o.avPath.trim();
@@ -148,11 +149,21 @@ app.whenReady().then(async () => {
     if (o.catDirs && typeof o.catDirs === 'object') opt.catDirs = Object.fromEntries(Object.entries(o.catDirs).slice(0, 40).map(([k, v]) => [String(k).slice(0, 40), String(v)]));
     if (o.scheduler) { const sc = o.scheduler; const hm = (v) => (/^\d{2}:\d{2}$/.test(v || '') ? v : ''); manager.settings.scheduler = { enabled: !!sc.enabled, start: hm(sc.start) || '02:00', stop: hm(sc.stop), days: (sc.days || []).map(Number).filter((d) => d >= 0 && d <= 6), afterDone: ['none', 'exit', 'sleep', 'shutdown'].includes(sc.afterDone) ? sc.afterDone : 'none' }; }
     if (o.mirrors) { const m = (v) => (/^https:\/\/[^\s]+$/i.test(String(v || '').trim()) ? String(v).trim() : ''); opt.mirrors = { github: m(o.mirrors.github), hf: m(o.mirrors.hf) }; setMirrors(opt.mirrors); }
+    const netBefore = JSON.stringify([netWas.proxy, netWas.dns]);
+    if (typeof o.profile === 'string') opt.profile = ['chrome', 'edge', 'firefox', 'safari'].includes(o.profile) ? o.profile : '';
+    if (typeof o.dns === 'string') opt.dns = require('net').isIP(o.dns.trim()) ? o.dns.trim() : '';
+    if (typeof o.headerSets === 'string') opt.headerSets = o.headerSets.slice(0, 8000);
+    if ('sound' in o) opt.sound = !!o.sound;
+    if ('keepDate' in o) opt.keepDate = !!o.keepDate;
+    setProfile(opt.profile); setDns(opt.dns); manager.settings.keepDate = opt.keepDate;
     applyProxy(); currentTheme = opt.theme; saveCfg();
+    if (netBefore !== JSON.stringify([opt.proxy, opt.dns])) manager.restartActive();
     BrowserWindow.getAllWindows().forEach((w) => { if (w.isDestroyed()) return; w.webContents.send('dm:theme', opt.theme); w.webContents.send('dm:lang', opt.lang); try { w.setTitleBarOverlay(overlay(w === win ? 48 : 34)); } catch (e) { /* ignore */ } });
     return opt;
   });
   ipcMain.handle('dm:findUrl', (e, url) => manager.findByUrl(url));
+  ipcMain.handle('dm:headersOf', (e, id) => manager.headersOf(id));
+  ipcMain.handle('dm:updateHeaders', (e, id, t) => { try { return { ok: true, v: manager.updateHeaders(id, String(t || '')) }; } catch (err) { return { ok: false, error: err.message }; } });
   ipcMain.handle('dm:updateUrl', (e, id, url) => { try { return { ok: true, v: manager.updateUrl(id, url) }; } catch (err) { return { ok: false, error: err.message }; } });
   ipcMain.handle('dm:expandBatch', (e, text) => expandBatch(text));
   ipcMain.handle('dm:addMany', async (e, list, common) => { let n = 0; const errs = []; for (const l of (list || []).slice(0, 5000)) { try { await manager.add({ ...common, url: l.url, filename: l.filename || '' }); n++; } catch (err) { errs.push(l.url + ': ' + err.message); } } return { ok: true, n, errs }; });
@@ -245,7 +256,8 @@ app.whenReady().then(async () => {
   // সম্পন্ন হলে: নোটিফিকেশন + (চালু থাকলে) অ্যান্টিভাইরাস স্ক্যান
   const defender = () => [path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Windows Defender', 'MpCmdRun.exe')].find((p) => fs.existsSync(p));
   manager.on('completed', (v, file) => {
-    if (opt.notify && Notification.isSupported()) { const n = new Notification({ title: L('ডাউনলোড সম্পন্ন'), body: v.filename || '', icon: nativeImage.createFromPath(APP_PNG) }); n.on('click', () => shell.showItemInFolder(file)); n.show(); }
+    if (opt.notify && Notification.isSupported()) { const n = new Notification({ title: L('ডাউনলোড সম্পন্ন'), body: v.filename || '', silent: !opt.sound, icon: nativeImage.createFromPath(APP_PNG) }); n.on('click', () => shell.showItemInFolder(file)); n.show(); }
+    else if (opt.sound) shell.beep(); // নোটিফিকেশন বন্ধ থাকলেও আওয়াজ
     if (!opt.avScan || !fs.existsSync(file)) return;
     const it = manager.items.get(v.id); if (!it) return;
     const custom = opt.avPath && fs.existsSync(opt.avPath) ? opt.avPath : null;

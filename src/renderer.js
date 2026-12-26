@@ -101,14 +101,14 @@ $('#list').addEventListener('contextmenu', (e) => {
   const c = e.target.closest('tr.row'); if (!c) return; e.preventDefault(); selected = c.dataset.id; render();
   const i = items.get(selected), done = i.status === 'done', run = ['downloading', 'queued', 'waiting'].includes(i.status);
   const m = (a, t, dis) => `<div data-a="${a}"${dis ? ' class="dis"' : ''}>${t}</div>`;
-  const x = $('#ctx'); x.innerHTML = m('open', 'খুলুন', !done) + m('folder', 'ফোল্ডার খুলুন') + m('detail', 'বিস্তারিত দেখুন', done) + '<hr>' + m('resume', 'চালু করুন', run || done) + m('pause', i.type === 'live' ? 'রেকর্ড থামান' : 'বিরতি', !run) + '<hr>' + m('redo', 'আবার ডাউনলোড') + m('url', 'লিংক বদলান (মেয়াদ শেষ হলে)', done || i.type !== 'file') + m('queue', i.inQueue ? 'কিউ থেকে সরান' : 'কিউতে যোগ করুন', done) + m('copy', 'লিংক কপি') + m('hash', 'হ্যাশ যাচাই', !done) + '<hr>' + m('del', 'মুছুন') + m('prop', 'প্রপার্টিজ');
+  const x = $('#ctx'); x.innerHTML = m('open', 'খুলুন', !done) + m('folder', 'ফোল্ডার খুলুন') + m('detail', 'বিস্তারিত দেখুন', done) + '<hr>' + m('resume', 'চালু করুন', run || done) + m('pause', i.type === 'live' ? 'রেকর্ড থামান' : 'বিরতি', !run) + '<hr>' + m('redo', 'আবার ডাউনলোড') + m('url', 'লিংক বদলান (মেয়াদ শেষ হলে)', done || i.type !== 'file') + m('headers', 'Header বদলান', done || (i.type !== 'file' && i.type !== 'video')) + m('queue', i.inQueue ? 'কিউ থেকে সরান' : 'কিউতে যোগ করুন', done) + m('copy', 'লিংক কপি') + m('hash', 'হ্যাশ যাচাই', !done) + '<hr>' + m('del', 'মুছুন') + m('prop', 'প্রপার্টিজ');
   x.hidden = false; x.style.left = Math.min(e.clientX, innerWidth - 240) + 'px'; x.style.top = Math.min(e.clientY, innerHeight - 400) + 'px';
 });
 document.addEventListener('click', (e) => {
   const x = $('#ctx'); const d = e.target.closest('#ctx [data-a]'); if (!d) { x.hidden = true; return; } x.hidden = true;
   const id = selected, a = d.dataset.a, i = items.get(id); if (!i) return;
   if (a === 'open') dm.openFile(id); else if (a === 'folder') dm.openFolder(id); else if (a === 'detail') dm.popup(id); else if (a === 'resume') dm.resume(id); else if (a === 'pause') dm.pause(id);
-  else if (a === 'redo') dm.redownload(id); else if (a === 'url') openUrlDlg(id); else if (a === 'queue') dm.setQueue(id, !i.inQueue); else if (a === 'copy') dm.copy(i.url); else if (a === 'del') askDelete(id); else if (a === 'hash') openHash(id);
+  else if (a === 'redo') dm.redownload(id); else if (a === 'url') openUrlDlg(id); else if (a === 'headers') openHdrDlg(id); else if (a === 'queue') dm.setQueue(id, !i.inQueue); else if (a === 'copy') dm.copy(i.url); else if (a === 'del') askDelete(id); else if (a === 'hash') openHash(id);
   else if (a === 'prop') { $('#propTxt').textContent = `${T('নাম')}: ${i.filename}\n${i.note ? T('বিবরণ') + ': ' + i.note + '\n' : ''}${T('লিংক')}: ${i.url}\n${T('ফোল্ডার')}: ${i.dir}\n${T('সাইজ')}: ${fmt(i.size)}\n${T('ধরন')}: ${T({ video: 'ভিডিও (yt-dlp)', torrent: 'টরেন্ট', ftp: 'FTP', zip: 'ZIP-এর ভেতরের ফাইল', live: 'লাইভ রেকর্ড' }[i.type] || 'ফাইল')}\n${T('রিজিউম সুবিধা')}: ${i.resumable ? T('হ্যাঁ') : T('না/জানা নেই')}\n${T('অবস্থা')}: ${T(ST[i.status])}`; $('#dlgProp').showModal(); }
 });
 $('#closeProp').onclick = () => $('#dlgProp').close();
@@ -234,6 +234,7 @@ $('#btnSet').onclick = async () => { const s = await dm.settings(); $('#sDir').v
   const o = s.opt; $('#sAsk').checked = o.askFirst !== false; $('#sTheme').value = o.theme; $('#sClip').checked = o.clipboard; $('#sNotify').checked = o.notify; if ($('#sDoneDlg')) $('#sDoneDlg').checked = o.doneDialog !== false; $('#sStats').checked = o.stats !== false; $('#sAv').checked = o.avScan; $('#sAvPath').value = o.avPath || '';
   $('#pxOn').checked = o.proxy.enabled; $('#pxHost').value = o.proxy.host; $('#pxPort').value = o.proxy.port; $('#pxUser').value = o.proxy.user; $('#pxPass').value = o.proxy.pass;
   $('#mirGit').value = (o.mirrors && o.mirrors.github) || ''; $('#mirHf').value = (o.mirrors && o.mirrors.hf) || '';
+  $('#sProfile').value = o.profile || ''; $('#sDns').value = o.dns || ''; $('#sHdrSets').value = o.headerSets || ''; $('#sSound').checked = o.sound !== false; $('#sKeepDate').checked = !!o.keepDate;
   $('#dlgSet').showModal(); };
 $('#sAvPick').onclick = async () => { const f = await dm.pickFile(); if (f) $('#sAvPath').value = f; };
 $('#sAvClr').onclick = () => { $('#sAvPath').value = ''; };
@@ -242,7 +243,8 @@ $('#cancelSet').onclick = () => $('#dlgSet').close();
 $('#saveSet').onclick = async () => { await dm.setSettings({ defaultDir: $('#sDir').value, maxActive: $('#sMax').value, maxSegments: $('#sSeg').value, speedLimit: $('#sLim').value }); await dm.setAutostart($('#sAuto').checked);
   const o = await dm.setOpt({ askFirst: $('#sAsk').checked, theme: $('#sTheme').value, clipboard: $('#sClip').checked, notify: $('#sNotify').checked, doneDialog: $('#sDoneDlg') ? $('#sDoneDlg').checked : true, stats: $('#sStats').checked, avScan: $('#sAv').checked, avPath: $('#sAvPath').value,
     proxy: { enabled: $('#pxOn').checked, host: $('#pxHost').value, port: $('#pxPort').value, user: $('#pxUser').value, pass: $('#pxPass').value },
-    mirrors: { github: $('#mirGit').value, hf: $('#mirHf').value } });
+    mirrors: { github: $('#mirGit').value, hf: $('#mirHf').value },
+    profile: $('#sProfile').value, dns: $('#sDns').value, headerSets: $('#sHdrSets').value, sound: $('#sSound').checked, keepDate: $('#sKeepDate').checked });
   applyTheme(o.theme); refreshLimit(); $('#dlgSet').close(); };
 
 // ব্রাউজার ইন্টিগ্রেশন
@@ -405,6 +407,11 @@ let nuId = null;
 function openUrlDlg(id) { nuId = id; $('#nuUrl').value = ''; $('#nuErr').textContent = ''; $('#dlgUrl').showModal(); $('#nuUrl').focus(); }
 $('#nuCancel').onclick = () => $('#dlgUrl').close();
 $('#nuOk').onclick = async () => { const r = await dm.updateUrl(nuId, $('#nuUrl').value); if (!r.ok) { $('#nuErr').textContent = r.error; return; } $('#dlgUrl').close(); };
+
+let hdId = null;
+async function openHdrDlg(id) { hdId = id; $('#hdErr').textContent = ''; $('#hdText').value = await dm.headersOf(id); $('#dlgHdr').showModal(); $('#hdText').focus(); }
+$('#hdCancel').onclick = () => $('#dlgHdr').close();
+$('#hdOk').onclick = async () => { const r = await dm.updateHeaders(hdId, $('#hdText').value); if (!r.ok) { $('#hdErr').textContent = r.error; return; } $('#dlgHdr').close(); };
 
 // ===== নতুন ভার্সন =====
 function showUpd(v) { if (!v || sessionStorage.getItem('updX') === v) return; $('#updTxt').textContent = `SmartDM-এর নতুন ভার্সন ${v} এসেছে।`; $('#btnUpd').hidden = false; $('#btnUpd').disabled = false; $('#upd').hidden = false; }

@@ -22,6 +22,9 @@ final class TxGd {
         T.p("gd_ftp_state", "FTP থেকে নামছে • %d কানেকশন", "Downloading over FTP • %d connections");
         T.p("gd_ftp_failed", "FTP ডাউনলোড ব্যর্থ", "FTP download failed");
         T.p("s_mirror", "মিরর (ঐচ্ছিক)", "Mirrors (optional)");
+        T.p("s_profile", "ব্রাউজার পরিচয়", "Browser identity");
+        T.p("s_profile_hint", "কোনো সাইট ফাইল না দিলে অন্য ব্রাউজারের পরিচয়ে চেষ্টা করা যায়।", "If a site refuses a file, try asking as another browser.");
+        T.p("s_profile_auto", "নিজে থেকে", "Automatic");
         T.p("s_mirror_hint", "GitHub আর HuggingFace-এর ফাইল অন্য ঠিকানা দিয়ে নামানো। মিরর অন্য কারও সার্ভার, তাই শুধু ভরসার ঠিকানা দিন।", "Download GitHub and HuggingFace files through another address. A mirror is someone else's server, so only enter one you trust.");
         T.p("s_mirror_set", "মিররের ঠিকানা দিন", "Set mirror addresses");
         T.p("s_mirror_on", "মিরর চালু • বদলান", "Mirror on • change");
