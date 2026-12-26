@@ -1,0 +1,27 @@
+shot 70-browser-home-torrent
+NOT FOUND on screen: MAGNETLINK
+shot 71-MAGNETLINK-missing
+NOT FOUND on screen: TORRENTFILE
+shot 71-TORRENTFILE-missing
+NOT FOUND on screen: NOSUFFIX
+shot 71-NOSUFFIX-missing
+shot 72-site-1
+shot 72-site-2
+shot 72-site-3
+shot 72-site-4
+shot 72-site-5
+shot 72-site-6
+tapped 'Budgie-Live.*torrent'
+REAL fedora OK
+shot 74-fedora
+tapped '^Torrent for'
+REAL arch OK
+shot 74-arch
+tapped 'magnet link'
+REAL magnet OK
+shot 74-magnet
+links seen: text="Free Torrents - Public Domain, Creative Commons - WebTorrent" text="WebTorrent" content-desc="WebTorrent" text="WebTorrent" text="Free Torrents" text="This is a list of public domain and Creative Commons torrents, useful for testing purposes." content-desc="(torrent file)" text="(torrent file)" content-desc="(magnet link)" text="(magnet link)" content-desc="(torrent file)" text="(torrent file)" 
+REAL TORRENT OK: 12-26 10:04:32.781  5698  7731 I SmartDM : DONE id=1 kind=2 size=129302391 name=Sintel uri=content://media/external/downloads/1000000025
+shot 73-downloads
+---- SmartDM log (music) ----
+result FAIL=1
