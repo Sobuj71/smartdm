@@ -3,6 +3,17 @@ package com.mohammadia.smartdm;
 /** টরেন্ট, লাইভ রেকর্ড, ZIP আর হ্যাশ যাচাইয়ের লেখা */
 final class TxGd {
     static void load() {
+        T.p("gd_audio_lang", "অডিওর ভাষা", "Audio language");
+        T.p("gd_audio_orig", "মূল অডিও", "Original audio");
+        T.p("gd_subs", "সাবটাইটেল", "Subtitles");
+        T.p("gd_none", "নেই", "None");
+        T.p("gd_auto", "স্বয়ংক্রিয়", "auto");
+        T.p("gd_relink", "লিংক বদলান (মেয়াদ শেষ হলে)", "Change link (if expired)");
+        T.p("gd_relink_hint", "সাইট থেকে একই ফাইলের নতুন লিংক কপি করে এখানে দিন। আগে যতটুকু নেমেছে তা থেকে চলবে।", "Copy a new link to the same file from the site and paste it here. It resumes from what was downloaded.");
+        T.p("gd_relink_ok", "বসান", "Set");
+        T.p("gd_relink_checking", "নতুন লিংক যাচাই হচ্ছে…", "Checking the new link…");
+        T.p("gd_relink_size", "নতুন লিংকের ফাইলের সাইজ আগের সাথে মেলে না, তাই বসানো হলো না", "The file at the new link has a different size, so it was not set");
+        T.p("gd_relink_done", "নতুন লিংক বসেছে, ডাউনলোড চলছে", "New link set, downloading");
         T.p("gd_peers", "পিয়ার খোঁজা হচ্ছে…", "Looking for peers…");
         T.p("gd_bt_state", "টরেন্ট নামছে • %d কানেকশন", "Torrent downloading • %d connections");
         T.p("gd_bt_failed", "টরেন্ট ডাউনলোড ব্যর্থ", "Torrent download failed");

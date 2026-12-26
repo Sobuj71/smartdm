@@ -141,6 +141,28 @@ public final class Hub {
 
     public static void cancel(long id) { remove(id, false); }
 
+    /** মেয়াদ শেষ লিংকের জায়গায় নতুনটা; আগে নামানো অংশ থাকে। ভুল হলে বার্তা, ঠিক থাকলে null। নেটওয়ার্কের কাজ, আলাদা থ্রেডে ডাকতে হবে। */
+    static String relink(long id, String url) {
+        Item it = get(id);
+        if (it == null || it.kind != Item.KIND_FILE || it.status == Item.DONE) return T.s("gd_relink_size");
+        try {
+            for (int i = 0; i < 50; i++) {   // আগের কানেকশনগুলো থামা পর্যন্ত অপেক্ষা
+                Job j;
+                synchronized (jobs) { j = jobs.get(id); }
+                if (j == null || !j.alive()) break;
+                Thread.sleep(100);
+            }
+            boolean sameHost = Sites.host(url).equals(Sites.host(it.url));
+            String cookies = sameHost ? it.cookies : null;   // অন্য সাইটে লগইন কুকি নয়
+            Engine.Probe p = Engine.probe(url, it.ua, it.referer, cookies);
+            if (it.total > 0 && it.done > 0 && (p.total != it.total || !p.resumable)) return T.s("gd_relink_size");
+            synchronized (it) { it.url = url; it.cookies = cookies; }
+            save(it);
+            h.post(() -> resume(id));
+            return null;
+        } catch (Exception e) { return Engine.friendly(e); }
+    }
+
     public static void remove(long id, boolean deleteFile) {
         Item it = get(id);
         if (it == null) return;

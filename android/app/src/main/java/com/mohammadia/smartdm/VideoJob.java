@@ -53,6 +53,25 @@ public class VideoJob implements Hub.Job {
     /** format-এ মান আর বাড়তি চাওয়া একসাথে থাকে, যেমন "720|subs" (ডাটাবেস না বদলাতে) */
     static String base(String f) { if (f == null) return null; int i = f.indexOf('|'); return i < 0 ? f : f.substring(0, i); }
     static boolean wantsSubs(String f) { return f != null && f.contains("|subs"); }
+    static final Pattern SUB_LANGS = Pattern.compile("\\|subs=([A-Za-z0-9,-]+)");
+    static final Pattern AUDIO_LANG = Pattern.compile("\\|alang=([A-Za-z0-9-]+)");
+
+    /** বাছাই করা সাবটাইটেলের ভাষা; বাছা না থাকলে বাংলা আর ইংরেজি */
+    static String subLangs(String f) {
+        Matcher m = f == null ? null : SUB_LANGS.matcher(f);
+        return m != null && m.find() ? m.group(1) : "bn.*,en.*,-live_chat";
+    }
+
+    /** বাছাই করা ভাষার অডিও আগে চাওয়া, না পেলে আগের নিয়ম */
+    static String withAudioLang(String format, String spec) {
+        Matcher m = spec == null ? null : AUDIO_LANG.matcher(spec);
+        if (m == null || !m.find()) return format;
+        String lang = "[language=" + m.group(1) + "]";
+        int slash = format.indexOf('/');
+        String first = slash < 0 ? format : format.substring(0, slash);
+        String pick = first.startsWith("ba") ? "ba" + lang : first.contains("+ba") ? first.replace("+ba", "+ba" + lang) : "b" + lang;
+        return pick + "/" + format;
+    }
 
     private void run() {
         it.status = Item.CONNECTING;
@@ -112,12 +131,12 @@ public class VideoJob implements Hub.Job {
 
     private YoutubeDLRequest request(boolean audio, boolean mp3, boolean subs, File dir) {
             YoutubeDLRequest r = new YoutubeDLRequest(it.url);
-            r.addOption("-f", formatFor(it.format));
+            r.addOption("-f", withAudioLang(formatFor(it.format), it.format));
             if (mp3) { r.addOption("-x"); r.addOption("--audio-format", "mp3"); r.addOption("--audio-quality", "0"); }
             if (subs) {   // বাংলা আর ইংরেজি সাবটাইটেল, ভিডিওর পাশে আলাদা .srt
                 r.addOption("--write-subs");
                 r.addOption("--write-auto-subs");
-                r.addOption("--sub-langs", "bn.*,en.*,-live_chat");
+                r.addOption("--sub-langs", subLangs(it.format));
                 r.addOption("--convert-subs", "srt");
             }
             r.addOption("-o", dir.getAbsolutePath() + "/%(title).80B [%(id)s].%(ext)s");

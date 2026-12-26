@@ -65,6 +65,31 @@ final class GdUi {
         if (n > 0) { Ui.toast(a, T.s("added_queue")); a.finish(); }
     }
 
+    // ---------------- মেয়াদ শেষ লিংক বদলানো ----------------
+    static void relink(Activity a, Item it) {
+        EditText e = new EditText(a);
+        e.setHint("https://…");
+        e.setTextSize(13);
+        try {   // ক্লিপবোর্ডে লিংক থাকলে আগে থেকেই বসানো
+            android.content.ClipData cd = ((android.content.ClipboardManager) a.getSystemService(android.content.Context.CLIPBOARD_SERVICE)).getPrimaryClip();
+            String u = cd != null && cd.getItemCount() > 0 ? Sites.extract(String.valueOf(cd.getItemAt(0).getText())) : null;
+            if (u != null && u.startsWith("http") && !u.equals(it.url)) e.setText(u);
+        } catch (Exception ignored) { }
+        new AlertDialog.Builder(a).setTitle(T.s("gd_relink")).setMessage(T.s("gd_relink_hint")).setView(e)
+                .setPositiveButton(T.s("gd_relink_ok"), (d, w) -> {
+                    String url = Sites.extract(e.getText().toString().trim());
+                    if (url == null) { Ui.toast(a, T.s("bad_link")); return; }
+                    Ui.toast(a, T.s("gd_relink_checking"));
+                    Hub.pause(it.id);
+                    new Thread(() -> {
+                        String err = Hub.relink(it.id, url);
+                        a.runOnUiThread(() -> Ui.toast(a, err == null ? T.s("gd_relink_done") : err));
+                    }, "relink").start();
+                })
+                .setNegativeButton(T.s("cancel"), null)
+                .show();
+    }
+
     // ---------------- হ্যাশ ----------------
     static String clean(String s) {
         String m = s.trim().replaceFirst("(?i)^(md5|sha-?1|sha-?256|sha-?512)\\s*[:=]\\s*", "").split("\\s+")[0].toLowerCase(Locale.ROOT);

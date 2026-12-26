@@ -109,6 +109,8 @@ public class AddActivity extends Activity {
     }
 
     Cut cutUi;
+    TrackPick tracks;
+    volatile org.json.JSONObject tracksJson;
 
     void build() {
         FrameLayout root = new FrameLayout(this);
@@ -265,7 +267,7 @@ public class AddActivity extends Activity {
         result.removeAllViews();
         actions.setVisibility(View.GONE);
         folderRow.setVisibility(View.GONE);
-        info = null; probe = null; cutUi = null;
+        info = null; probe = null; cutUi = null; tracks = null;
         busy(true);
         isLive = false; isTorrent = false;
         boolean video = !forceFile && (Sites.isVideoSite(url) || LiveJob.isM3u8(url));
@@ -304,7 +306,12 @@ public class AddActivity extends Activity {
             r.addOption("--no-playlist");
             if (referer != null && !referer.isEmpty()) r.addOption("--referer", referer);
             VideoX.infoCookies(r, url);
+            // একই অনুরোধে অডিও আর সাবটাইটেলের ভাষার তালিকাও ফাইলে লিখিয়ে নেওয়া
+            java.io.File tf = new java.io.File(getCacheDir(), "tracks-" + my + ".json");
+            tf.delete();
+            r.addCommands(java.util.Arrays.asList("--print-to-file", "%(.{subtitles,automatic_captions,formats})j", tf.getAbsolutePath()));
             VideoInfo vi = YoutubeDL.getInstance().getInfo(r);
+            tracksJson = readJson(tf);
             android.util.Log.i("SmartDM", "INFO ok url=" + url + " title=" + vi.getTitle() + " formats=" + (vi.getFormats() == null ? 0 : vi.getFormats().size()));
             Bitmap thumb = loadThumb(vi.getThumbnail());
             String stream = vi.getRequestedFormats() != null && !vi.getRequestedFormats().isEmpty() ? vi.getRequestedFormats().get(0).getUrl() : vi.getUrl();
@@ -322,6 +329,14 @@ public class AddActivity extends Activity {
                 result.addView(Ui.button(this, Icon.DOWNLOAD, T.s("try_as_file"), 2, v -> { forceFile = true; analyze(); }), Ui.lp(Ui.MATCH, Ui.WRAP));
             });
         }
+    }
+
+    static org.json.JSONObject readJson(java.io.File f) {
+        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(f), "UTF-8"))) {
+            String line = r.readLine();
+            return line == null ? null : new org.json.JSONObject(line);
+        } catch (Exception e) { return null; }
+        finally { f.delete(); }
     }
 
     static Bitmap loadThumb(String u) {
@@ -493,13 +508,15 @@ public class AddActivity extends Activity {
         if (tq != null) quality = tq;
         markQ();
         result.addView(qr);
-        // সাবটাইটেল (থাকলে বাংলা/ইংরেজি)
+        tracks = TrackPick.read(tracksJson);   // অডিওর ভাষা আর সাবটাইটেল (TrackPick.java)
+        tracks.addTo(this, result);
+        // সাবটাইটেলের তালিকা না পেলে বাংলা/ইংরেজির একটাই সুইচ
         subs = false;
         LinearLayout sr = Ui.row(this);
         sr.setPadding(Ui.dp(4), Ui.dp(6), 0, Ui.dp(2));
         sr.addView(Ui.text(this, T.f("subs_toggle", T.s("lang_bn") + " / " + T.s("lang_en")), 13.5f, Pal.text, false), Ui.lpw(1));
         sr.addView(Ui.toggle(this, false, (b, v) -> subs = v));
-        result.addView(sr);
+        if (!tracks.hasSubList()) result.addView(sr);
         cutUi = Cut.ui(this, vi.getDuration());   // শুধু একটা অংশ নামানো (Cut.java)
         result.addView(cutUi.view);
         String u = urlBox.getText().toString().trim();
@@ -568,7 +585,11 @@ public class AddActivity extends Activity {
         } else if (isVideo && info != null) {
             it.kind = Item.KIND_VIDEO;
             boolean audioOnly = "audio".equals(quality) || "mp3".equals(quality);
-            it.format = quality + (subs && !audioOnly ? "|subs" : "");
+            if (autostart && tracks != null) {   // ইমুলেটর পরীক্ষা
+                if (getIntent().getStringExtra("test_alang") != null) tracks.audioLang = getIntent().getStringExtra("test_alang");
+                if (getIntent().getStringExtra("test_subs") != null) tracks.chosen.add(getIntent().getStringExtra("test_subs"));
+            }
+            it.format = quality + (tracks != null ? tracks.token(audioOnly, subs) : subs && !audioOnly ? "|subs" : "");
             String cut = cutUi == null ? "" : cutUi.token();
             if (cut == null) { msg(T.s("cut_bad"), Pal.red); return; }
             it.format += cut;
@@ -594,6 +615,12 @@ public class AddActivity extends Activity {
         Hub.add(it);
         int stopAfter = autostart ? getIntent().getIntExtra("test_stop_ms", 0) : 0;   // ইমুলেটর পরীক্ষায় রেকর্ড নিজে থামানো
         if (stopAfter > 0) { final long added = it.id; Hub.h.postDelayed(() -> Hub.pause(added), stopAfter); }
+        String relinkTo = autostart ? getIntent().getStringExtra("test_relink") : null;
+        if (relinkTo != null) { final long added = it.id; new Thread(() -> {
+            try { Thread.sleep(stopAfter + 4000); } catch (InterruptedException ignored) { }
+            String err = Hub.relink(added, relinkTo);
+            android.util.Log.i("SmartDM", "RELINK " + (err == null ? "ok" : err));
+        }).start(); }
         Prefs.lastClip(url);
         if (now) startActivity(new Intent(this, DetailActivity.class).putExtra("id", it.id).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
         else Ui.toast(this, T.s("added_queue"));
