@@ -1,9 +1,9 @@
 import subprocess, time, json, urllib.request, shutil, os, sys
-def run(name, extra):
+def run(name, extra, dht_dir=None):
     shutil.rmtree("out", ignore_errors=True)
-    p = subprocess.Popen(["node", "-e", "const t=require('./src/torrent');process.stdout.write(JSON.stringify(t.args({url:'u.torrent',dir:'out',dataDir:'d_"+name+"'})))"], stdout=subprocess.PIPE)
+    p = subprocess.Popen(["node", "-e", "const t=require('./src/torrent');process.stdout.write(JSON.stringify(t.args({url:'u.torrent',dir:'out',dataDir:'"+(dht_dir or "d_"+name)+"'})))"], stdout=subprocess.PIPE)
     base = [a for a in json.loads(p.communicate()[0]) if not a.startswith(("--bt-max-peers", "--bt-request-peer-speed-limit", "--max-overall-upload-limit", "--summary-interval")) and a not in ("--", "u.torrent")]
-    os.makedirs("d_" + name, exist_ok=True)
+    os.makedirs(dht_dir or "d_" + name, exist_ok=True)
     entry = subprocess.run(["node", "-e", "require('./src/dht').findEntryPoint().then(e=>{process.stdout.write(e||'');process.exit()})"], capture_output=True, text=True).stdout
     proc = subprocess.Popen(["aria2c"] + base + extra + ["--dht-entry-point=" + entry, "--enable-rpc", "--rpc-listen-port=6999", "--quiet=true", "u.torrent"])
     def rpc(m, *a):
@@ -18,5 +18,6 @@ def run(name, extra):
             print("LOAD %s %ds conns=%s tcp=%s seeds=%s down=%dKB/s up=%dKB/s done=%dMB uploaded=%dMB" % (name, (i+1)*10, d["connections"], tcp, d.get("numSeeders"), int(d["downloadSpeed"])//1024, int(d["uploadSpeed"])//1024, int(d["completedLength"])//1048576, int(d["uploadLength"])//1048576))
         except Exception as e: print("LOAD err", e)
     proc.terminate(); proc.wait()
-run("now", ["--bt-max-peers=128", "--bt-request-peer-speed-limit=10M"])
-run("capped", ["--bt-max-peers=55", "--bt-request-peer-speed-limit=1M", "--max-overall-upload-limit=100K"])
+new = ["--bt-max-peers=55", "--bt-request-peer-speed-limit=500K", "--max-overall-upload-limit=100K"]
+run("first", new, "d_x")
+run("second", new, "d_x")
