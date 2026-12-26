@@ -257,7 +257,7 @@ class DownloadManager extends EventEmitter {
       speed: i.speed || 0, eta: (i.speed > 0 && i.size > 0) ? Math.max(0, (i.size - (own ? i.downloaded || 0 : done)) / i.speed) : 0, format: i.format || null, scheduledAt: i.scheduledAt || null, createdAt: i.createdAt, resumable: i.resumable,
       inQueue: !!i.inQueue, scan: i.scan || null, finishedAt: i.finishedAt || null, wait: i.status === 'waiting' ? i.wait || null : null, subs: !!i.subs,
       conns: i.status !== 'downloading' ? 0 : i.segments ? i.segments.filter((g) => g.end >= 0 && g.downloaded < g.end - g.start + 1).length : i.conns || 0,
-      secs: i.secs || 0, check: i.check || null,
+      secs: i.secs || 0, check: i.check || null, seeds: i.status === 'downloading' ? i.seeds || 0 : 0,
       limit: i.limit || 0, note: i.note || '', category: i.category || '', maxSeg: i.maxSeg || 0,
       segInfo: !own && i.segments && i.segments.length <= 64 ? i.segments.map((g) => { const len = g.end >= 0 ? g.end - g.start + 1 : 0; return { d: g.downloaded, len, spd: i.status === 'downloading' ? g.spd || 0 : 0, done: len > 0 && g.downloaded >= len }; }) : null,
       segs: !own && i.segments && i.size > 0 ? i.segments.map((g) => [g.start / i.size, (g.end - g.start + 1) / i.size, Math.min(1, g.downloaded / (g.end - g.start + 1))]) : null };
@@ -725,7 +725,7 @@ class DownloadManager extends EventEmitter {
       onStatus: (s) => {
         if (c.aborted) return;
         const d = s.done - (c.lastDl === undefined ? s.done : c.lastDl); c.lastDl = s.done; if (d > 0) this._count(d);
-        it.downloaded = s.done; it.size = s.size; it.speed = s.speed; it.conns = s.conns; it.percent = s.size > 0 ? Math.min(100, (s.done / s.size) * 100) : 0;
+        it.downloaded = s.done; it.size = s.size; it.speed = s.speed; it.conns = s.conns; it.seeds = s.seeds; it.percent = s.size > 0 ? Math.min(100, (s.done / s.size) * 100) : 0;
       },
       onFile: (f) => {
         const rel = path.relative(it.dir, f);

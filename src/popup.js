@@ -24,10 +24,10 @@ function render(v) {
   $('ttl').textContent = `${pct.toFixed(1)}% — SmartDM — ${name}`;
   $('url').textContent = v.url || ''; $('url').title = v.url || '';
   $('ext').textContent = (v.type === 'video' && !/\.\w+$/.test(name) ? 'VID' : ((name.split('.').pop() || 'FILE').slice(0, 4))).toUpperCase();
-  const st = done ? T('সম্পন্ন') : v.status === 'error' ? T('ত্রুটি') : v.status === 'paused' ? T('বিরতি দেওয়া আছে') : v.status === 'queued' ? T('অপেক্ষায়…') : v.status === 'scheduled' ? T('শিডিউল') : v.status === 'waiting' ? T('অপেক্ষা') : (v.type === 'video' ? T('ভিডিও নামছে…') : v.type === 'live' ? `${T('রেকর্ড হচ্ছে')} ${hms(v.secs || 0)}` : T('ডেটা আসছে…'));
+  const st = done ? T('সম্পন্ন') : v.status === 'error' ? T('ত্রুটি') : v.status === 'paused' ? T('বিরতি দেওয়া আছে') : v.status === 'queued' ? T('অপেক্ষায়…') : v.status === 'scheduled' ? T('শিডিউল') : v.status === 'waiting' ? T('অপেক্ষা') : (v.type === 'video' ? T('ভিডিও নামছে…') : v.type === 'live' ? `${T('রেকর্ড হচ্ছে')} ${hms(v.secs || 0)}` : v.type === 'torrent' && !v.speed ? T('পিয়ার খোঁজা হচ্ছে…') : T('ডেটা আসছে…'));
   $('stTxt').textContent = st; $('dot').style.background = done ? 'var(--ok)' : v.status === 'error' ? 'var(--danger)' : active ? 'var(--accent)' : 'var(--muted)';
-  const conns = v.conns || (active ? 1 : 0);
-  $('connPill').textContent = `${conns} ${T('কানেকশন চালু')}`; $('connPill2').textContent = `${v.segs ? v.segs.length : conns} ${T('কানেকশন')}`;
+  const conns = v.conns || (active && v.type !== 'torrent' ? 1 : 0);
+  $('connPill').textContent = `${conns} ${T('কানেকশন চালু')}` + (v.type === 'torrent' && active ? ` • ${v.seeds || 0} ${T('সিডার')}` : ''); $('connPill2').textContent = `${v.segs ? v.segs.length : conns} ${T('কানেকশন')}`;
   $('cSize').textContent = v.size ? fmt(v.size) : T('অজানা'); $('cSize2').textContent = v.size ? v.size.toLocaleString('en-US') + ' বাইট' : '';
   $('cDone').textContent = fmt(v.downloaded); $('cPct').textContent = `(${pct.toFixed(2)}%)`;
   $('cRate').textContent = active ? fmt(v.speed) + '/s' : '—';
