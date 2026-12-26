@@ -1,0 +1,28 @@
+TORRENT OK
+ZIP OK
+shot 60-live-recording
+LIVE OK: 12-26 09:24:13.336  3950  5397 I SmartDM : DONE id=4 kind=4 size=621406 name=live [লাইভ 2026-12-26 09-24].mp4 uri=content://media/external/downloads/1000000022
+shot 62-gd-tracks
+TRACKS OK
+RELINK OK
+FTP OK
+ARXIV OK
+shot 61-gd-downloads
+total 12476
+-rwxrwx--- 1 u0_a177 media_rw 2215244 2026-12-26 09:25 Attention Is All You Need.pdf
+-rwxrwx--- 1 u0_a177 media_rw 4194304 2026-12-26 09:25 big.bin
+-rwxrwx--- 1 u0_a177 media_rw  200000 2026-12-26 09:23 data.bin
+-rwxrwx--- 1 u0_a177 media_rw 4194304 2026-12-26 09:25 ftpfile.bin
+-rwxrwx--- 1 u0_a177 media_rw  621406 2026-12-26 09:24 live [লাইভ 2026-12-26 09-24].mp4
+-rwxrwx--- 1 u0_a177 media_rw      39 2026-12-26 09:24 master [master].en.srt
+-rwxrwx--- 1 u0_a177 media_rw  165916 2026-12-26 09:24 master [master].mp4
+-rwxrwx--- 1 u0_a177 media_rw 1048576 2026-12-26 09:23 movie.bin
+-rwxrwx--- 1 u0_a177 media_rw   90000 2026-12-26 09:23 readme.txt
+---- SmartDM log ----
+--------- beginning of main
+12-26 09:25:35.705  6012  6466 I SmartDM : DONE id=8 kind=0 size=2215244 name=Attention Is All You Need.pdf uri=content://media/external/downloads/1000000027
+12-26 09:25:36.979  6012  6493 I SmartDM : THUMB id=8 371x480 status=3 name=Attention Is All You Need.pdf
+12-26 09:25:37.156  6012  6129 I SmartDM : THUMB id=8 371x480 status=3 name=Attention Is All You Need.pdf
+12-26 09:25:37.161  6012  6129 I SmartDM : THUMB id=4 320x240 status=3 name=live [লাইভ 2026-12-26 09-24].mp4
+---- SmartDM log (music) ----
+result FAIL=0
