@@ -265,7 +265,7 @@ class DownloadManager extends EventEmitter {
 
   _emit(i) { this.emit('update', this._view(i)); this._saveSoon(); }
 
-  async add({ url, filename, dir, headers = {}, video = false, scheduledAt = null, referrer, cookie, format, user, pass, queue = false, subs = false, note = '', category = '', maxSegments = 0, limit = 0, paused = false, hash = '', record = false, zipEntry = null }) {
+  async add({ url, filename, dir, headers = {}, video = false, scheduledAt = null, referrer, cookie, format, user, pass, queue = false, subs = false, note = '', category = '', maxSegments = 0, limit = 0, paused = false, hash = '', record = false, zipEntry = null, subLangs: wantSubs = null, audioLang = '', cut = null }) {
     url = (url || '').trim();
     if (!url) throw new Error('লিংক দিন');
     const isTor = !zipEntry && !video && torrent.isTorrent(url);
@@ -285,6 +285,16 @@ class DownloadManager extends EventEmitter {
       note: String(note || '').trim().slice(0, 500), category: String(category || '').trim().slice(0, 30), // "নতুন ডাউনলোড" জানালার বিবরণ ও নিজের ক্যাটাগরি
       maxSeg: Math.max(0, Math.min(16, Math.round(+maxSegments || 0))), limit: Math.max(0, Math.round(+limit || 0)) * 1024 };
     if (expect) it.expect = expect;
+    if (video) { // বাছাই করা সাবটাইটেল, অডিওর ভাষা আর শুধু একটা অংশ
+      const langs = (Array.isArray(wantSubs) ? wantSubs : []).filter((l) => LANG_CODE.test(l)).slice(0, 10);
+      if (langs.length) { it.subLangs = langs; it.subs = true; }
+      if (LANG_CODE.test(audioLang || '')) it.alang = audioLang;
+      if (cut) {
+        const a = Math.floor(+cut.from), b = Math.floor(+cut.to);
+        if (!(a >= 0 && b > a)) throw new Error('অংশের সময় ঠিক নয় (শেষ সময় শুরুর পরে হতে হবে)');
+        it.cut = [a, b];
+      }
+    }
     if (zipEntry) { const z = zipEntry; it.zip = { name: String(z.name), method: +z.method, crc: +z.crc >>> 0, csize: +z.csize, usize: +z.usize, offset: +z.offset }; it.size = it.zip.csize; it.resumable = true; } // শুধু এই ডাউনলোডের কানেকশন (0 = ডিফল্ট) ও স্পিড সীমা (KB/s)
     fs.mkdirSync(it.dir, { recursive: true });
     this.items.set(id, it);
@@ -427,7 +437,7 @@ class DownloadManager extends EventEmitter {
           if (this.settings.ffmpegPath) options.push({ label: 'গান', ext: 'MP3', format: 'mp3' });
           if (options.length === (this.settings.ffmpegPath ? 2 : 1)) options.unshift({ label: 'সেরা', ext: 'MP4', format: this._ytFormat(0) });
           const isLive = !!j.is_live || (live.isM3u8(url) && await live.isLivePlaylist(open, url).catch(() => false));
-          resolve({ live: isLive, title: j.title, thumbnail: j.thumbnail, duration: j.duration, uploader: j.uploader, options, subs: subLangs(j) });
+          resolve({ live: isLive, title: j.title, thumbnail: j.thumbnail, duration: j.duration, uploader: j.uploader, options, subs: subLangs(j), audioTracks: audioTracks(j), subTracks: subTracks(j) });
         } catch (e) { reject(new Error('ভিডিওর তথ্য পড়া যায়নি')); }
       });
     });
@@ -936,18 +946,20 @@ class DownloadManager extends EventEmitter {
 
   _runVideo(it, c, retry = false) {
     return new Promise((resolve, reject) => {
+      const range = it.cut ? ` ${it.cut[0]}s-${it.cut[1]}s` : ''; // অংশের নাম আলাদা, যাতে পুরো ভিডিওর ফাইলের ওপর না পড়ে
       const tpl = 'download:SDM %(progress._percent_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s';
-      const args = ['--no-playlist', '--newline', '--no-colors', '--no-simulate', '-P', it.dir, '-o', '%(title).150B [%(id)s].%(ext)s',
+      const args = ['--no-playlist', '--newline', '--no-colors', '--no-simulate', '-P', it.dir, '-o', `%(title).150B [%(id)s]${range}.%(ext)s`,
         '--progress-template', tpl, '--print', 'after_move:SDMFILE %(filepath)s', '--print', 'pre_process:SDMTITLE %(title)s', '--print', 'pre_process:SDMID %(id)s', '--continue', '--progress'];  // --print চুপ করিয়ে দেয়, --progress দিলে স্পিড/শতাংশ আসে
       const yb = this._ytBase(); args.push(...yb.args);
       const hq = /^h(\d{3,4})$/.exec(it.format || ''); if (hq) it.format = this._ytFormat(+hq[1]); // প্লেলিস্টে বাছাই করা মান (h720 ইত্যাদি)
       const mp3 = it.format === 'mp3';
       const audioOnly = mp3 || (it.format && /^ba\b/.test(it.format));
-      if (mp3) args.push('-f', 'ba/b', '-x', '--audio-format', 'mp3', '--audio-quality', '0');
-      else args.push('-f', it.format ? (audioOnly || /\/b$/.test(it.format) ? it.format : it.format + '/b') : this._ytFormat(0));
+      if (mp3) args.push('-f', withAudioLang('ba/b', it.alang, true), '-x', '--audio-format', 'mp3', '--audio-quality', '0');
+      else args.push('-f', withAudioLang(it.format ? (audioOnly || /\/b$/.test(it.format) ? it.format : it.format + '/b') : this._ytFormat(0), it.alang, audioOnly));
+      if (it.cut) args.push('--download-sections', `*${it.cut[0]}-${it.cut[1]}`, '--force-keyframes-at-cuts');
       if (!audioOnly) { args.push('-S', 'res,vcodec:h264,acodec:m4a'); if (this.settings.ffmpegPath) args.push('--merge-output-format', 'mp4'); }
       // সাবটাইটেল: বাংলা আর ইংরেজি (নিজের দেওয়া না থাকলে স্বয়ংক্রিয়টা), ভিডিওর পাশে আলাদা .srt ফাইল
-      if (it.subs && !c.noSubs && !audioOnly) { args.push('--write-subs', '--write-auto-subs', '--sub-langs', 'bn.*,en.*,-live_chat'); if (this.settings.ffmpegPath) args.push('--convert-subs', 'srt'); }
+      if (it.subs && !c.noSubs && !audioOnly) { args.push('--write-subs', '--write-auto-subs', '--sub-langs', it.subLangs && it.subLangs.length ? it.subLangs.join(',') : 'bn.*,en.*,-live_chat'); if (this.settings.ffmpegPath) args.push('--convert-subs', 'srt'); }
       if (it.headers && it.headers.Cookie) args.push('--add-header', 'Cookie:' + it.headers.Cookie);
       if (it.headers && it.headers.Referer) args.push('--referer', it.headers.Referer);
       if (retry) args.push('--extractor-args', 'youtube:player_client=default,android_vr');
@@ -1017,6 +1029,28 @@ function subLangs(j) {
     for (const k of Object.keys(src)) { const l = k.toLowerCase(); if (/^bn\b/.test(l)) out.add('bn'); else if (/^en\b/.test(l)) out.add('en'); }
   }
   return [...out].sort();
+}
+
+const LANG_CODE = /^[A-Za-z]{2,3}(-[A-Za-z0-9]{1,12}){0,3}$/;
+// ভিডিওতে কয়টা ভাষার অডিও আছে (একটাই হলে বাছাই দেখানোর দরকার নেই)
+function audioTracks(j) {
+  const out = new Map();
+  for (const f of (j && j.formats) || []) if (f.vcodec === 'none' && LANG_CODE.test(f.language || '') && !out.has(f.language)) out.set(f.language, { lang: f.language });
+  return out.size > 1 ? [...out.values()].slice(0, 40) : [];
+}
+// বাছার মতো সাবটাইটেল: নিজের দেওয়া সবগুলো, আর স্বয়ংক্রিয়গুলোর মধ্যে বাংলা, ইংরেজি ও মূল ভাষা (বাকি শত শত যান্ত্রিক অনুবাদ নয়)
+function subTracks(j) {
+  const out = new Map();
+  for (const l of Object.keys((j && j.subtitles) || {})) if (l !== 'live_chat' && LANG_CODE.test(l)) out.set(l, { lang: l, auto: false });
+  for (const l of Object.keys((j && j.automatic_captions) || {})) if (!out.has(l) && LANG_CODE.test(l) && (/^(bn|en)$/.test(l) || /-orig$/.test(l))) out.set(l, { lang: l, auto: true });
+  return [...out.values()].slice(0, 30);
+}
+// বাছাই করা ভাষার অডিও আগে, না পেলে আগের নিয়ম
+function withAudioLang(format, lang, audioOnly) {
+  if (!lang) return format;
+  const first = format.split('/')[0];
+  const pick = audioOnly ? `ba[language=${lang}]` : first.includes('+ba') ? first.replace('+ba', `+ba[language=${lang}]`) : `b[language=${lang}]`;
+  return pick + '/' + format;
 }
 
 // প্লেলিস্টের লিংক চেনা: YouTube-এর list=, /playlist, চ্যানেলের ভিডিও পাতা
@@ -1142,4 +1176,4 @@ function startApi(manager, { port = 6800, onShow, onExtension, onBatch, onAsk } 
   });
 }
 
-module.exports = { DownloadManager, startApi, open, sanitize, setProxy, getProxy, setBrowserUA, getBrowserUA, setAltOpener, expandBatch, isNetErr, isPlaylistUrl, playlistOnly, parsePlaylist, subLangs };
+module.exports = { DownloadManager, startApi, open, sanitize, setProxy, getProxy, setBrowserUA, getBrowserUA, setAltOpener, expandBatch, isNetErr, isPlaylistUrl, playlistOnly, parsePlaylist, subLangs, audioTracks, subTracks, withAudioLang };

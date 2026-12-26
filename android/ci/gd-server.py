@@ -38,6 +38,25 @@ subprocess.run(["ffmpeg", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc=si
                 "-f", "segment", "-segment_time", "2", "-segment_format", "mpegts", os.path.join(SEGS, "s%d.ts")], check=True)
 START = time.time()
 
+# দুই ভাষার অডিও আর ইংরেজি সাবটাইটেলওয়ালা ভিডিও (HLS), ট্র্যাক বাছাই পরীক্ষার জন্য
+def vod(prefix, args):
+    subprocess.run(["ffmpeg", "-loglevel", "error"] + args + ["-t", "6", "-f", "hls", "-hls_time", "2", "-hls_playlist_type", "vod",
+                    "-hls_segment_filename", os.path.join(SEGS, prefix + "%d.ts"), os.path.join(SEGS, prefix + ".m3u8")], check=True)
+
+
+vod("v_", ["-f", "lavfi", "-i", "testsrc=size=320x240:rate=25", "-c:v", "libx264", "-preset", "ultrafast", "-g", "50", "-pix_fmt", "yuv420p"])
+vod("aen_", ["-f", "lavfi", "-i", "sine=frequency=300", "-c:a", "aac"])
+vod("ahi_", ["-f", "lavfi", "-i", "sine=frequency=900", "-c:a", "aac"])
+open(os.path.join(SEGS, "sub.vtt"), "w").write("WEBVTT\n\n00:00:00.000 --> 00:00:05.000\nhello\n")
+open(os.path.join(SEGS, "sub_en.m3u8"), "w").write("#EXTM3U\n#EXT-X-TARGETDURATION:6\n#EXT-X-PLAYLIST-TYPE:VOD\n#EXTINF:6,\nsub.vtt\n#EXT-X-ENDLIST\n")
+open(os.path.join(SEGS, "master.m3u8"), "w").write("""#EXTM3U
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="English",LANGUAGE="en",DEFAULT=YES,URI="aen_.m3u8"
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a",NAME="Hindi",LANGUAGE="hi",DEFAULT=NO,URI="ahi_.m3u8"
+#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID="s",NAME="English",LANGUAGE="en",URI="sub_en.m3u8"
+#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=320x240,CODECS="avc1.42c00d,mp4a.40.2",AUDIO="a",SUBTITLES="s"
+v_.m3u8
+""")
+
 
 class H(BaseHTTPRequestHandler):
     def send(self, body, ctype):
@@ -75,6 +94,12 @@ class H(BaseHTTPRequestHandler):
             for i in range(n, n + 4):
                 lines += ["#EXTINF:2.0,", "s%d.ts" % i]
             return self.send(("\n".join(lines) + "\n").encode(), "application/vnd.apple.mpegurl")
+        if p == "/big.bin" or p == "/big2.bin":
+            return self.send(DATA * 4, "application/octet-stream")
+        name = p[1:]
+        if re.match(r"(master|v_|aen_|ahi_|sub_en|sub)[\w]*\.(m3u8|ts|vtt)$", name) and os.path.exists(os.path.join(SEGS, name)):
+            with open(os.path.join(SEGS, name), "rb") as f:
+                return self.send(f.read(), "text/vtt" if name.endswith(".vtt") else "video/mp2t" if name.endswith(".ts") else "application/vnd.apple.mpegurl")
         m = re.match(r"/s(\d+)\.ts$", p)
         if m and os.path.exists(os.path.join(SEGS, "s%s.ts" % m.group(1))):
             with open(os.path.join(SEGS, "s%s.ts" % m.group(1)), "rb") as f:

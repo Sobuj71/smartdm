@@ -306,6 +306,7 @@ public class DetailActivity extends Activity {
         if (hasUrl) pm.getMenu().add(0, 1, 0, T.s("copy_link"));
         pm.getMenu().add(0, 2, 0, T.s("open_folder"));
         if (hasUrl) pm.getMenu().add(0, 3, 0, T.s("restart"));
+        if (hasUrl && it.kind == Item.KIND_FILE && it.status != Item.DONE) pm.getMenu().add(0, 7, 0, T.s("gd_relink"));
         pm.getMenu().add(0, 4, 0, T.s("remove_list"));
         if (it.status == Item.DONE) pm.getMenu().add(0, 5, 0, T.s("delete_file"));
         if (it.status == Item.DONE && it.finalUri != null) pm.getMenu().add(0, 6, 0, T.s("gd_hash"));
@@ -317,6 +318,7 @@ public class DetailActivity extends Activity {
                 case 4: Hub.remove(id, false); finish(); break;
                 case 5: Hub.remove(id, true); finish(); break;
                 case 6: GdUi.verify(this, it); break;
+                case 7: GdUi.relink(this, it); break;
             }
             return true;
         });

@@ -217,7 +217,7 @@ $('#doAdd').onclick = async () => {
   await AddForm.remember();
   const extra = AddForm.payload(later);
   const r = await dm.add({ ...extra, ...ADDX.payload(video), url, filename: video ? '' : $('#fname').value.trim(), dir: AddForm.dir(), video, scheduledAt: at, format: video ? fmtSel : null,
-    queue: later && !at && $('#toQueue').checked, user: auth ? $('#aUser').value : '', pass: auth ? $('#aPass').value : '', subs: video && window.SDMX ? SDMX.opts().subs : false,
+    queue: later && !at && $('#toQueue').checked, user: auth ? $('#aUser').value : '', pass: auth ? $('#aPass').value : '', ...(video && window.SDMX ? SDMX.opts() : {}),
     referrer: fromBrowser && fromBrowser.referrer, cookie: fromBrowser && fromBrowser.cookie });
   if (!r.ok) { $('#addErr').textContent = r.error; return; }
   const wasBrowser = !!fromBrowser; $('#dlgAdd').close(); fromBrowser = null;

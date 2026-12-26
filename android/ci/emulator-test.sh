@@ -178,6 +178,17 @@ if [ "$SUITE" = "gd" ]; then
   share "http://10.0.2.2:8099/live.m3u8" --ez test_autostart true --ei test_stop_ms 20000
   shot 60-live-recording 14
   if wait_log "DONE id=[0-9]+ kind=4 " 180; then log "LIVE OK: $(adb logcat -d -s SmartDM:* | grep -E 'DONE id=[0-9]+ kind=4' | tail -1 | cut -c1-200)"; else log "LIVE FAILED"; FAIL=1; fi
+  share "http://10.0.2.2:8099/master.m3u8"
+  shot 62-gd-tracks 25
+  adb shell input keyevent BACK
+  adb shell am force-stop $PKG
+  adb logcat -c
+  share "http://10.0.2.2:8099/master.m3u8" --ez test_autostart true --es test_alang hi --es test_subs en
+  for i in $(seq 1 120); do adb logcat -d -s SmartDM:* | grep -qE 'DONE id=[0-9]+ kind=1' && break; sleep 1; done
+  if adb logcat -d -s SmartDM:* | grep -qE 'DONE id=[0-9]+ kind=1' && grep -q "GET /ahi_0.ts" /tmp/gd-server.log && ! grep -q "GET /aen_0.ts" /tmp/gd-server.log && adb shell ls /sdcard/Download/SmartDM/ | grep -qE '\.(srt|vtt)'; then log "TRACKS OK"; else log "TRACKS FAILED: $(grep -oE 'GET /(a|sub|master)[^ ]*' /tmp/gd-server.log | tr '\n' ' ')"; FAIL=1; fi
+  # লিংক বদলানো: ধীরে নামতে থাকা ফাইল থামিয়ে অন্য ঠিকানা বসানো
+  share "http://10.0.2.2:8099/big.bin" --ez test_autostart true --ei test_limit_kb 200 --ei test_stop_ms 5000 --es test_relink "http://10.0.2.2:8099/big2.bin"
+  if wait_log "DONE id=[0-9]+ kind=0 size=4194304 " 180 && adb logcat -d -s SmartDM:* | grep -q "RELINK ok"; then log "RELINK OK"; else log "RELINK FAILED: $(adb logcat -d -s SmartDM:* | grep -E 'RELINK|PAUSED' | tail -2 | cut -c1-200)"; FAIL=1; fi
   start_main --ei tab 0
   shot 61-gd-downloads 5
   adb shell ls -l /sdcard/Download/SmartDM/ | tee -a "$REPORT"

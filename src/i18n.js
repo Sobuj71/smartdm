@@ -4,6 +4,12 @@
 (function () {
   const page = typeof document !== 'undefined'; // main process থেকেও require করা হয় (ট্রে, নোটিফিকেশন)
   const D = {
+    'অডিওর ভাষা': 'Audio language',
+    'মূল অডিও': 'Original audio',
+    'সাবটাইটেল (আলাদা .srt ফাইল)': 'Subtitles (separate .srt file)',
+    'স্বয়ংক্রিয়': 'auto',
+    'শুধু একটা অংশ নামান': 'Download only a part',
+    'অংশের সময় ঠিক নয় (শেষ সময় শুরুর পরে হতে হবে)': 'The clip times are wrong (end must be after start)',
     'টরেন্ট ডাউনলোড ব্যর্থ': 'Torrent download failed',
     'টরেন্ট': 'Torrent',
     'টরেন্ট ফাইল…': 'Torrent file…',
