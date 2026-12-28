@@ -2,8 +2,19 @@ const $ = (s) => document.querySelector(s);
 const fmt = (b) => { if (!b) return ''; const u = ['B', 'KB', 'MB', 'GB']; let i = 0; while (b >= 1024 && i < 3) { b /= 1024; i++; } return ' (' + b.toFixed(i ? 1 : 0) + ' ' + u[i] + ')'; };
 chrome.storage.local.get({ capture: true }, (v) => { $('#cap').checked = v.capture; });
 $('#cap').onchange = (e) => chrome.storage.local.set({ capture: e.target.checked });
+chrome.storage.local.get({ floatBtn: true }, (v) => { $('#fbtn').checked = v.floatBtn; });
+$('#fbtn').onchange = (e) => chrome.storage.local.set({ floatBtn: e.target.checked });
+$('#freset').onclick = (e) => { e.preventDefault(); chrome.storage.local.remove('btnPos', () => { $('#msg').textContent = 'বোতাম আগের জায়গায় ফিরেছে ✔'; }); };
 const show = (r) => { $('#msg').textContent = r && r.ok ? 'পাঠানো হয়েছে ✔' : 'ব্যর্থ: ' + ((r && r.error) || ''); };
 chrome.tabs.query({ active: true, currentWindow: true }, ([tab]) => {
+  let host = ''; try { const u = new URL(tab.url); if (/^https?:$/.test(u.protocol)) host = u.hostname; } catch (e) { /* ignore */ }
+  if (host) chrome.storage.local.get({ hiddenSites: [] }, (v) => {
+    $('#sitebox').hidden = false; $('#fsite').checked = !v.hiddenSites.includes(host);
+    $('#fsite').onchange = (e) => chrome.storage.local.get({ hiddenSites: [] }, (now) => {
+      const rest = now.hiddenSites.filter((h) => h !== host);
+      chrome.storage.local.set({ hiddenSites: e.target.checked ? rest : [...rest, host] });
+    });
+  });
   chrome.runtime.sendMessage({ type: 'status', url: tab.url }, (r) => {
     $('#st').innerHTML = r && r.app ? '<span class="ok">● অ্যাপ চালু আছে</span>' : '<span class="no">● SmartDM অ্যাপ চালু করুন</span>';
     $('#vid').disabled = $('#all').disabled = !(r && r.app) || !!(r && r.blocked);
