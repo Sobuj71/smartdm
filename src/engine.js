@@ -1078,7 +1078,9 @@ class DownloadManager extends EventEmitter {
       if (this.settings.keepDate) args.push('--mtime');
       if (it.insecure) args.push('--no-check-certificates');
       for (const [k, v] of Object.entries(it.headers || {})) if (!/^(cookie|referer)$/i.test(k)) args.push('--add-header', k + ':' + v);
-      if (it.maxSeg) args.push('--concurrent-fragments', String(it.maxSeg));
+      // টুকরো-করা ভিডিও (HLS/DASH): একটা একটা না নামিয়ে কয়েকটা টুকরো একসাথে; স্পিড সীমা থাকলে একটাই, নইলে সীমা বহুগুণ হয়ে যায়
+      const frags = it.maxSeg || (it.limit ? 1 : this.settings.maxSegments);
+      if (frags > 1) args.push('--concurrent-fragments', String(frags));
       args.push(it.url);
       let proc;
       try { proc = spawn(this.settings.ytdlpPath, args, { windowsHide: true, env: yb.env }); } catch (e) { return reject(new Error('yt-dlp চালু করা যায়নি')); }

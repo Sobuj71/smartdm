@@ -2,7 +2,7 @@
 # টরেন্ট (অ্যাপের একই aria2 সেটিং) আর টুকরো-করা ভিডিও (yt-dlp)
 mkdir -p bin t && cd t
 curl -sL -o ../bin/yt-dlp.exe https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe
-curl -sL -o a.zip https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip && unzip -qo a.zip && cp aria2-*/aria2c.exe ../bin/; ls -l ../bin
+curl -sL -o a.zip https://github.com/aria2/aria2/releases/download/release-1.37.0/aria2-1.37.0-win-64bit-build1.zip && powershell -c "Expand-Archive -Force a.zip aria2x" && cp aria2x/*/aria2c.exe ../bin/ && ls -l ../bin
 base=https://cdimage.debian.org/debian-cd/current/amd64
 iso=$(curl -sL $base/iso-cd/ | grep -o 'debian-[0-9.]*-amd64-netinst.iso' | head -1)
 curl -sL -o x.iso -w "%{size_download} %{time_total}" $base/iso-cd/$iso | awk '{printf "RESULT curl same ISO over HTTPS: %.0f MB in %.1fs = %.1f MB/s\n", $1/1048576, $2, $1/1048576/$2}'; rm -f x.iso
