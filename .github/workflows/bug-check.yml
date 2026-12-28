@@ -13,6 +13,9 @@ jobs:
       - name: yt-dlp
         shell: bash
         run: mkdir -p bin && curl -sL -o bin/yt-dlp.exe https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe
+      - name: সব পরীক্ষা
+        shell: bash
+        run: npm install --no-audit --no-fund && npm test
       - name: ডাউনলোড ইঞ্জিন
         shell: bash
         run: node test/bugcheck/repro.js "$(pwd -W)"
