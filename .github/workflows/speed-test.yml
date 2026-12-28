@@ -1,0 +1,20 @@
+name: Speed test (Windows)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['speed-fix']
+jobs:
+  speed:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install
+      - name: HTTP গতি
+        shell: bash
+        run: bash test/speed/bench.sh
+      - name: টরেন্ট ও ভিডিও
+        shell: bash
+        run: bash test/speed/other.sh

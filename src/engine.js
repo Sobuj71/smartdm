@@ -753,23 +753,7 @@ class DownloadManager extends EventEmitter {
         c.reqs.add(res);
         if (res.statusCode >= 400) { res.resume(); throw new Error(`HTTP ${res.statusCode}`); }
         if (it.resumable && res.statusCode !== 206) { res.resume(); throw new Error('সার্ভার resume সাপোর্ট করছে না'); }
-        await new Promise((resolve, reject) => {
-          res.on('data', (chunk) => {
-            if (c.aborted) return;
-            let buf = chunk;
-            const remain = total() - seg.downloaded;
-            if (remain <= 0) { res.destroy(); return resolve(); }
-            if (buf.length > remain) buf = buf.subarray(0, remain);
-            res.pause();
-            c.fd.write(buf, 0, buf.length, seg.start + seg.downloaded).then(() => this._throttle(buf.length, it)).then(() => {
-              seg.downloaded = Math.min(seg.downloaded + buf.length, total()); c.bytesTick += buf.length; seg._tick = (seg._tick || 0) + buf.length; fails = 0; this._count(buf.length);
-              if (seg.downloaded >= total()) { res.destroy(); resolve(); } else res.resume();
-            }).catch(reject);
-          });
-          res.on('end', () => resolve());
-          res.on('close', () => resolve());
-          res.on('error', (e) => (c.aborted ? resolve() : reject(e)));
-        });
+        await this._pipeSegment(it, c, seg, res, total, () => { fails = 0; });
         c.reqs.delete(res);
         if (seg.end < 0) break; // অজানা সাইজ: স্ট্রিম শেষ
       } catch (e) {
@@ -779,6 +763,54 @@ class DownloadManager extends EventEmitter {
       }
     }
     if (seg.end < 0) it.size = seg.downloaded;
+  }
+
+  // নেটওয়ার্ক থেকে আসা ডেটা ডিস্কে লেখা। আগে প্রতিটা ছোট টুকরো লেখা শেষ না হওয়া পর্যন্ত সংযোগ থামিয়ে রাখা হতো, তাতে গতি
+  // কমত (বিশেষ করে Electron-এর ভেতরে)। এখন লেখা চলার সময়ও ডেটা আসতে থাকে, জমা টুকরোগুলো একবারে লেখা হয়।
+  // seg.downloaded শুধু ডিস্কে লেখা হয়ে যাওয়া অংশই গোনে, তাই pause/resume আগের মতোই নিরাপদ।
+  _pipeSegment(it, c, seg, res, total, progressed) {
+    return new Promise((resolve, reject) => {
+      // স্পিড সীমা থাকলে অল্প জমিয়েই থামা, যাতে সীমা ঠিক থাকে
+      const max = this.settings.speedLimit || it.limit ? 64 * 1024 : 1024 * 1024;
+      let queue = [], queued = 0, writing = 0, busy = false, ended = false, settled = false, failed = null;
+      const settle = () => {
+        if (busy || settled) return;
+        if (failed) { settled = true; return reject(failed); }
+        if (c.aborted || seg.downloaded >= total() || (ended && !queued)) { settled = true; res.destroy(); resolve(); }
+      };
+      const flush = async () => {
+        if (busy) return;
+        busy = true;
+        try {
+          while (queued && !c.aborted && !failed) {
+            let buf = queue.length === 1 ? queue[0] : Buffer.concat(queue, queued);
+            queue = []; queued = 0;
+            const remain = total() - seg.downloaded; // চলার মাঝে ভাগ হলে শেষ সীমা কমে
+            if (remain <= 0) break;
+            if (buf.length > remain) buf = buf.subarray(0, remain);
+            writing = buf.length;
+            for (let off = 0; off < buf.length;) { const w = await c.fd.write(buf, off, buf.length - off, seg.start + seg.downloaded + off); off += w.bytesWritten; }
+            await this._throttle(buf.length, it);
+            seg.downloaded = Math.min(seg.downloaded + buf.length, total()); writing = 0;
+            c.bytesTick += buf.length; seg._tick = (seg._tick || 0) + buf.length; progressed(); this._count(buf.length);
+            if (res.isPaused() && queued < max) res.resume();
+          }
+        } catch (e) { failed = e; res.destroy(); }
+        busy = false; writing = 0;
+        settle();
+      };
+      res.on('data', (chunk) => {
+        if (c.aborted || failed || settled) return;
+        queue.push(chunk); queued += chunk.length;
+        if (seg.downloaded + writing + queued >= total()) { ended = true; res.destroy(); } // এই অংশের সব ডেটা এসে গেছে
+        else if (queued >= max) res.pause();
+        flush();
+      });
+      const finish = () => { ended = true; if (queued) flush(); else settle(); };
+      res.on('end', finish);
+      res.on('close', finish);
+      res.on('error', (e) => { if (!c.aborted) { failed = e; queue = []; queued = 0; } else ended = true; settle(); });
+    });
   }
 
   // ===== টরেন্ট / ম্যাগনেট =====
