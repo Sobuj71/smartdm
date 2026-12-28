@@ -7,7 +7,7 @@ const https = require('https');
 const tls = require('tls');
 const { URL } = require('url');
 const { EventEmitter } = require('events');
-const { spawn } = require('child_process');
+const { spawn, execFile } = require('child_process');
 const crypto = require('crypto');
 const netMod = require('net');
 const zip = require('./zip');
@@ -150,6 +150,16 @@ function uniquePath(dir, name) {
     if (!fs.existsSync(p) && !fs.existsSync(p + '.sdm')) return n;
   }
   return `${base}-${Date.now()}${ext}`;
+}
+
+// Windows (NTFS) ফাইলের মাঝখানে বা শেষে প্রথম লেখার আগে সামনের পুরো ফাঁকা অংশ শূন্য দিয়ে ভরে; বড় ফাইল কয়েক কানেকশনে
+// নামালে তখন ডিস্ক আটকে থাকে আর গতি পড়ে যায়। ফাইলটা "sparse" চিহ্নিত করলে সেটা হয় না। না পারলে (FAT32 ইত্যাদি) আগের মতোই চলে।
+function markSparse(file) {
+  if (process.platform !== 'win32') return null;
+  const exe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'fsutil.exe');
+  return new Promise((resolve) => {
+    try { execFile(exe, ['sparse', 'setflag', file], { windowsHide: true, timeout: 5000 }, () => resolve()); } catch (e) { resolve(); }
+  });
 }
 
 class DownloadManager extends EventEmitter {
@@ -712,7 +722,10 @@ class DownloadManager extends EventEmitter {
     const exists = fs.existsSync(tmp);
     if (!exists) for (const s of it.segments) s.downloaded = 0;
     c.fd = await fs.promises.open(tmp, exists ? 'r+' : 'w+');
-    if (!exists && it.size > 0) await c.fd.truncate(it.size);
+    if (!exists && it.size > 0) {
+      if (it.segments.length > 1) await markSparse(tmp);
+      await c.fd.truncate(it.size);
+    }
     // প্রতিটা কানেকশন নিজের অংশ শেষ করে সবচেয়ে বড় বাকি অংশ অর্ধেক ভাগ করে নেয় (IDM-এর ডায়নামিক সেগমেন্টেশন)
     const launch = (seg) => this._runSegment(it, c, seg).then(() => { if (c.aborted) return; const ns = this._split(it); if (ns) return launch(ns); });
     const results = await Promise.allSettled(it.segments.slice().map(launch));
