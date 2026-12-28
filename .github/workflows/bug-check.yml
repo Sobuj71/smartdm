@@ -1,0 +1,21 @@
+name: bug check (test only)
+on:
+  push:
+    branches: ['test/bug-check']
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: yt-dlp
+        shell: bash
+        run: mkdir -p bin && curl -sL -o bin/yt-dlp.exe https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp.exe
+      - name: ডাউনলোড ইঞ্জিন
+        shell: bash
+        run: node test/bugcheck/repro.js "$(pwd -W)"
+      - name: ভিডিও বিরতি
+        shell: bash
+        run: YTDLP="$(pwd -W)/bin/yt-dlp.exe" node test/bugcheck/video.js
