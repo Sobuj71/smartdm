@@ -7,7 +7,7 @@ const https = require('https');
 const tls = require('tls');
 const { URL } = require('url');
 const { EventEmitter } = require('events');
-const { spawn, execFile } = require('child_process');
+const { spawn, execFile, spawnSync } = require('child_process');
 const crypto = require('crypto');
 const netMod = require('net');
 const zip = require('./zip');
@@ -162,6 +162,17 @@ function markSparse(file) {
   });
 }
 
+// Windows-এ yt-dlp.exe আসলে দুটো প্রক্রিয়া (চালু করার অংশ আর তার ভেতরের আসল প্রোগ্রাম, সাথে ffmpeg)। শুধু kill() করলে
+// ভেতরেরটা চলতেই থাকে আর ডেটা নামাতে থাকে, তাই পুরো গাছটা বন্ধ করতে হয়।
+function killTree(proc) {
+  if (!proc) return;
+  if (process.platform === 'win32' && proc.pid) {
+    const exe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe');
+    try { spawnSync(exe, ['/pid', String(proc.pid), '/T', '/F'], { windowsHide: true, timeout: 5000 }); } catch (e) { /* নিচের kill() তো আছেই */ }
+  }
+  try { proc.kill(); } catch (e) { /* ignore */ }
+}
+
 class DownloadManager extends EventEmitter {
   constructor({ dataDir, defaultDir, maxActive = 3, maxSegments = 8, speedLimit = 0, ytdlpPath = 'yt-dlp', aria2Path = 'aria2c', ffmpegPath = null, jsRuntime = null, scheduler = null }) {
     super();
@@ -302,6 +313,8 @@ class DownloadManager extends EventEmitter {
     const type = zipEntry ? 'zip' : isTor ? 'torrent' : isFtp ? 'ftp' : record ? 'live' : video ? 'video' : 'file';
     if (isTor && !filename) filename = torrent.magnetName(url) || (/^magnet:/i.test(url) ? '' : path.basename(url.split(/[?#]/)[0]).replace(/\.torrent$/i, ''));
     if (zipEntry) filename = this._freeName(dir || this.settings.defaultDir, sanitize(filename || String(zipEntry.name).split('/').pop()) || 'file');
+    // নিজের দেওয়া নামের ফাইল আগে থেকে থাকলে (বা তালিকার অন্য ডাউনলোড নামটা নিয়ে রাখলে) নতুন নাম, যাতে কিছু মুছে না যায়
+    else if (type === 'file' && sanitize(filename || '')) filename = this._freeName(dir || this.settings.defaultDir, sanitize(filename));
     const it = { id, url, type, dir: dir || this.settings.defaultDir, headers: h, status: 'queued', createdAt: Date.now(),
       filename: filename ? sanitize(filename) : '', format: format || null, size: 0, segments: null, speed: 0, scheduledAt: scheduledAt || null, subs: !!(video && subs),
       note: String(note || '').trim().slice(0, 500), category: String(category || '').trim().slice(0, 30), // "নতুন ডাউনলোড" জানালার বিবরণ ও নিজের ক্যাটাগরি
@@ -354,8 +367,9 @@ class DownloadManager extends EventEmitter {
   }
 
   // একই ZIP থেকে একই নামের দুটো ফাইল একসাথে যোগ হলেও যেন একটার ওপর আরেকটা না লেখে
-  _freeName(dir, name) {
-    const taken = new Set([...this.items.values()].filter((i) => i.dir === dir).map((i) => String(i.filename).toLowerCase()));
+  _freeName(dir, name, self = null) {
+    // শেষ হয়ে যাওয়া ডাউনলোডের ফাইল ডিস্কে থাকলেই ধরা হয়; মুছে ফেলে থাকলে নামটা আবার ব্যবহার করা যায়
+    const taken = new Set([...this.items.values()].filter((i) => i !== self && i.status !== 'done' && i.dir === dir).map((i) => String(i.filename).toLowerCase()));
     const ext = path.extname(name), base = path.basename(name, ext);
     let n = uniquePath(dir, name);
     for (let i = 1; taken.has(n.toLowerCase()); i++) n = uniquePath(dir, `${base} (${i})${ext}`);
@@ -488,7 +502,7 @@ class DownloadManager extends EventEmitter {
     return new Promise((resolve, reject) => {
       let proc, out = '', err = '';
       const yb = this._ytBase(); try { proc = spawn(this.settings.ytdlpPath, ['-J', '--no-playlist', '--no-warnings', ...yb.args, url], { windowsHide: true, env: yb.env }); } catch (e) { return reject(new Error('yt-dlp চালু করা যায়নি')); }
-      const timer = setTimeout(() => { try { proc.kill(); } catch (e) { /* ignore */ } reject(new Error('সময় শেষ, আবার চেষ্টা করুন')); }, 60000);
+      const timer = setTimeout(() => { killTree(proc); reject(new Error('সময় শেষ, আবার চেষ্টা করুন')); }, 60000);
       proc.on('error', () => { clearTimeout(timer); reject(new Error('yt-dlp পাওয়া যায়নি (bin ফোল্ডারে yt-dlp.exe দিন)')); });
       proc.stdout.on('data', (d) => (out += d)); proc.stderr.on('data', (d) => (err += d));
       proc.on('close', async (code) => {
@@ -521,7 +535,7 @@ class DownloadManager extends EventEmitter {
       let proc, out = '', err = '';
       const yb = this._ytBase();
       try { proc = spawn(this.settings.ytdlpPath, ['-J', '--flat-playlist', '--yes-playlist', '--no-warnings', '-I', '1:' + max, ...yb.args, url], { windowsHide: true, env: yb.env }); } catch (e) { return reject(new Error('yt-dlp চালু করা যায়নি')); }
-      const timer = setTimeout(() => { try { proc.kill(); } catch (e) { /* ignore */ } reject(new Error('সময় শেষ, আবার চেষ্টা করুন')); }, 120000);
+      const timer = setTimeout(() => { killTree(proc); reject(new Error('সময় শেষ, আবার চেষ্টা করুন')); }, 120000);
       proc.on('error', () => { clearTimeout(timer); reject(new Error('yt-dlp পাওয়া যায়নি (bin ফোল্ডারে yt-dlp.exe দিন)')); });
       proc.stdout.on('data', (d) => (out += d)); proc.stderr.on('data', (d) => (err += d));
       proc.on('close', (code) => {
@@ -638,7 +652,7 @@ class DownloadManager extends EventEmitter {
   _abort(c) {
     c.aborted = true;
     for (const r of c.reqs) { try { r.destroy(); } catch (e) { /* ignore */ } }
-    if (c.proc) { try { c.proc.kill(); } catch (e) { /* ignore */ } }
+    killTree(c.proc);
     if (c.rec) { try { c.rec.proc.kill('SIGKILL'); } catch (e) { /* ignore */ } }
   }
 
@@ -708,7 +722,7 @@ class DownloadManager extends EventEmitter {
       const p = await this._probe(it);
       if (c.aborted) return;
       it.size = p.size; it.resumable = p.resumable; it.finalUrl = p.finalUrl; it.modified = p.modified || 0;
-      if (!it.filename) it.filename = uniquePath(it.dir, p.name);
+      if (!it.filename) it.filename = this._freeName(it.dir, p.name, it);
       const n = p.resumable ? Math.max(1, Math.min(it.maxSeg || this.settings.maxSegments, Math.floor(p.size / MIN_SEG))) : 1;
       it.segments = [];
       if (p.size > 0) {
@@ -759,16 +773,28 @@ class DownloadManager extends EventEmitter {
     let fails = 0;
     while (!c.aborted && seg.downloaded < total()) {
       try {
+        // সার্ভার মাঝখান থেকে দিতে না পারলে আবার শুরু থেকেই আসবে; আগের অংশের পরে জুড়লে ফাইল নষ্ট হয়
+        if (!it.resumable && seg.downloaded > 0) { seg.downloaded = 0; await c.fd.truncate(seg.end >= 0 ? it.size : 0); }
         const pos0 = seg.start + seg.downloaded;
         const headers = { ...it.headers };
         if (it.resumable) headers.Range = `bytes=${pos0}-${seg.end >= 0 ? seg.end : ''}`;
         const res = await open(it.finalUrl || it.url, { headers, insecure: it.insecure });
         c.reqs.add(res);
-        if (res.statusCode >= 400) { res.resume(); throw new Error(`HTTP ${res.statusCode}`); }
+        if (res.statusCode >= 400) {
+          res.resume();
+          // রিডাইরেক্টে পাওয়া ঠিকানার মেয়াদ শেষ হতে পারে: আসল লিংক থেকে নতুন ঠিকানা নেওয়া
+          if ([401, 403, 404, 410].includes(res.statusCode) && it.finalUrl && it.finalUrl !== it.url) it.finalUrl = null;
+          throw new Error(`HTTP ${res.statusCode}`);
+        }
         if (it.resumable && res.statusCode !== 206) { res.resume(); throw new Error('সার্ভার resume সাপোর্ট করছে না'); }
-        await this._pipeSegment(it, c, seg, res, total, () => { fails = 0; });
+        const whole = it.resumable && /\/(\d+)$/.exec(res.headers['content-range'] || '');
+        if (whole && it.size > 0 && +whole[1] !== it.size) { res.destroy(); throw new Error('সার্ভারের ফাইল বদলে গেছে, "আবার ডাউনলোড" করুন'); }
+        if (!it.finalUrl) it.finalUrl = res.finalUrl;
+        // শুরু থেকে আবার নামাতে হলে অল্প অগ্রগতিতে চেষ্টার হিসাব মুছে না যায়, নইলে অনন্তকাল ডেটা খরচ হতে পারে
+        await this._pipeSegment(it, c, seg, res, total, () => { if (it.resumable) fails = 0; });
         c.reqs.delete(res);
         if (seg.end < 0) break; // অজানা সাইজ: স্ট্রিম শেষ
+        if (!it.resumable && !c.aborted && seg.downloaded < total()) throw new Error('Connection reset');
       } catch (e) {
         if (c.aborted) return;
         if (++fails > 6) throw new Error('ডাউনলোড ব্যর্থ: ' + e.message);
@@ -906,7 +932,7 @@ class DownloadManager extends EventEmitter {
       let proc, out = '', err = '';
       try { proc = spawn(this.settings.ytdlpPath, args, { windowsHide: true, env: yb.env }); } catch (e) { return reject(new Error('yt-dlp চালু করা যায়নি')); }
       c.proc = proc;
-      const timer = setTimeout(() => { try { proc.kill(); } catch (e) { /* ignore */ } }, 90000);
+      const timer = setTimeout(() => killTree(proc), 90000);
       proc.on('error', () => reject(new Error('yt-dlp পাওয়া যায়নি (bin ফোল্ডারে yt-dlp.exe দিন)')));
       proc.stdout.on('data', (d) => (out += d)); proc.stderr.on('data', (d) => { err = (err + d).slice(-600); });
       proc.on('close', () => {
@@ -1032,7 +1058,8 @@ class DownloadManager extends EventEmitter {
     if (!best) return false;
     const [vIt, aIt] = st.v ? [it, best] : [best, it];
     const vFile = path.join(vIt.dir, vIt.filename), aFile = path.join(aIt.dir, aIt.filename);
-    const out = path.join(vIt.dir, vIt.filename.replace(/\.\w+$/, '') + '.mp4');
+    let out = path.join(vIt.dir, vIt.filename.replace(/\.\w+$/, '') + '.mp4');
+    if (path.resolve(out) !== path.resolve(vFile)) out = path.join(vIt.dir, uniquePath(vIt.dir, path.basename(out))); // আগের অন্য ফাইল মোছা নয়
     if (!(await this._mux(vFile, aFile, out))) return false;
     if (path.resolve(out) !== path.resolve(vFile)) { try { fs.unlinkSync(vFile); } catch (e) { /* ignore */ } }
     try { fs.unlinkSync(aFile); } catch (e) { /* ignore */ }

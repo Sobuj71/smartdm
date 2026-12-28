@@ -156,6 +156,7 @@
     'প্লেলিস্ট পড়া যায়নি': 'Could not read the playlist',
     'সাইটটা ব্রাউজার যাচাই (Cloudflare) চাইছে, তাই SmartDM সরাসরি নামাতে পারল না': 'The site asks for a browser check (Cloudflare), so SmartDM could not download it directly',
     'সার্ভার resume সাপোর্ট করছে না': 'The server does not support resume',
+    'সার্ভারের ফাইল বদলে গেছে, "আবার ডাউনলোড" করুন': 'The file on the server has changed. Use "Download again".',
     'ডাউনলোড ব্যর্থ': 'Download failed',
     'ভিডিও ডাউনলোড ব্যর্থ': 'Video download failed',
     'সাইট ফাইলের বদলে একটা ওয়েব পাতা দিল (লগইন বা যাচাই পাতা)': 'The site returned a web page instead of the file (a login or check page)',
