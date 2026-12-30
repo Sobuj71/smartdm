@@ -1,7 +1,6 @@
 /* SmartDM — বাড়তি দুই থিম: "মোটা দাগ" (t-brutal) আর "নরম কাচ" (t-mac)।
    style.css (মূল ও নতুন-ডাউনলোড জানালা) আর popup.css (ডাউনলোড চলার জানালা) — দুই জায়গাতেই কাজ করে। */
 
-.tlights{display:none}
 
 /* ───────────── মোটা দাগ ───────────── */
 body.t-brutal{--bg:#efe9da;--panel:#fbf7ec;--card:#fffdf6;--line:#111;--line2:#e6dfcb;--ink:#111;--muted:#3b3b3b;--accent:#1a3cff;--accent-2:#d7f20f;--accent-soft:rgba(215,242,15,.42);--seg:#1a3cff;--seg-bg:#fff;--danger:#ff3b1f;--warn:#b7791f;--ok:#1a3cff;--shadow:5px 5px 0 #111;--lime:#d7f20f;--indigo:#3b2fb0;--mono:Consolas,"Cascadia Mono","JetBrains Mono","Nirmala UI",monospace}
@@ -82,15 +81,7 @@ body.t-mac{font-family:-apple-system,"SF Pro Text","Segoe UI Variable","Segoe UI
     radial-gradient(70% 70% at 15% 10%,#b58ad6 0,rgba(181,138,214,0) 60%),
     linear-gradient(160deg,#f7c48c,#f09a7a 45%,#7aa6e8);background-attachment:fixed}
 body.t-mac #titlebar,body.t-mac #tb,body.t-mac #dragbar{background:#f6f1f1;border-bottom:1px solid var(--line)}
-body.t-mac #tb,body.t-mac #dragbar{justify-content:center;font-weight:600;font-size:13px;padding-left:80px}
-body.t-mac .tlights{display:flex;gap:8px;-webkit-app-region:no-drag;position:absolute;left:14px;top:50%;transform:translateY(-50%);z-index:9}
-body.t-mac #titlebar{position:relative}
-body.t-mac #titlebar .brand{margin-left:62px;width:190px}
-body.t-mac #tb,body.t-mac #dragbar{position:relative}
-body.t-mac #dragbar{position:fixed}
-.tlights i{width:12px;height:12px;border-radius:50%;display:grid;place-items:center;font:700 8px/1 system-ui;color:transparent;cursor:pointer;box-shadow:inset 0 0 0 .5px rgba(0,0,0,.18)}
-.tlights:hover i{color:rgba(0,0,0,.55)}
-.tlights .tc{background:#ff5f57}.tlights .tm{background:#febc2e}.tlights .tx{background:#28c840}
+body.t-mac #tb,body.t-mac #dragbar{justify-content:center;font-weight:600;font-size:13px}
 body.t-mac #side,body.t-mac #statusbar{background:rgba(255,255,255,.42);backdrop-filter:blur(26px) saturate(1.4)}
 body.t-mac .tablewrap,body.t-mac .telemetry{background:rgba(255,255,255,.58);backdrop-filter:blur(26px) saturate(1.4);border-radius:14px}
 body.t-mac .btn,body.t-mac .b{border-radius:18px;background:rgba(255,255,255,.72);border:1px solid rgba(0,0,0,.08);box-shadow:0 1px 2px rgba(0,0,0,.06)}

@@ -8,7 +8,6 @@ contextBridge.exposeInMainWorld('dm', {
   itemLimit: (id, k) => ipcRenderer.invoke('dm:itemLimit', id, k),
   openDir: () => ipcRenderer.invoke('dm:openDir'),
   resizeSelf: (h) => ipcRenderer.invoke('dm:resizeSelf', h),
-  win: (a) => ipcRenderer.invoke('dm:win', a),
   extPrepare: () => ipcRenderer.invoke('dm:extPrepare'),
   extOpenPage: (b) => ipcRenderer.invoke('dm:extOpenPage', b),
   extOpenFolder: () => ipcRenderer.invoke('dm:extOpenFolder'),
