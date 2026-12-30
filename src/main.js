@@ -133,7 +133,18 @@ app.whenReady().then(async () => {
   ipcMain.handle('dm:copy', (e, t) => { lastClip = String(t || ''); clipboard.writeText(lastClip); });
   ipcMain.handle('dm:pause', (e, id) => manager.pause(id));
   ipcMain.handle('dm:resume', (e, id) => manager.resume(id));
-  ipcMain.handle('dm:remove', (e, id, del) => manager.remove(id, del));
+  ipcMain.handle('dm:remove', async (e, id, del) => {
+    const i = manager.items.get(id);
+    // সম্পন্ন ফাইল স্থায়ীভাবে না মুছে Recycle Bin-এ পাঠানো
+    if (del && i && i.status === 'done' && i.type !== 'torrent' && i.type !== 'ftp' && i.filename) {
+      const f = path.join(i.dir, i.filename);
+      if (fs.existsSync(f)) {
+        try { await shell.trashItem(f); } catch (err) { return { ok: false, error: L('ফাইলটা মোছা গেল না। অন্য কোনো প্রোগ্রামে খোলা থাকলে বন্ধ করে আবার চেষ্টা করুন।') }; }
+      }
+      manager.remove(id, false);
+    } else manager.remove(id, del);
+    return { ok: true };
+  });
   ipcMain.handle('dm:openFile', (e, id) => { const i = manager.items.get(id); if (i) shell.openPath(manager.resolveFile(i) || path.join(i.dir, i.filename)); });
   ipcMain.handle('dm:openFolder', (e, id) => { const i = manager.items.get(id); if (!i) return; const f = manager.resolveFile(i) || path.join(i.dir, i.filename); fs.existsSync(f) ? shell.showItemInFolder(f) : shell.openPath(i.dir); });
   ipcMain.handle('dm:settings', () => ({ ...manager.settings, opt, version: app.getVersion(), ytdlpFound: !!binPath('yt-dlp.exe') || !!binPath('yt-dlp') }));

@@ -40,6 +40,7 @@ function render(v) {
   else if (v.status === 'error') { msg.textContent = v.error || T('ত্রুটি হয়েছে'); msg.classList.add('err'); }
   else if (v.status === 'waiting') msg.textContent = v.error || '';
   $('bPause').hidden = done; $('pauseTxt').textContent = active || v.status === 'queued' || v.status === 'waiting' ? (v.type === 'live' ? T('রেকর্ড থামান') : T('বিরতি')) : T('আবার চালু');
+  $('bPause').querySelector('path').setAttribute('d', active || v.status === 'queued' || v.status === 'waiting' ? 'M8 5v14M16 5v14' : 'M7 5l12 7-12 7z');
   $('bOpen').hidden = !done; $('bCancel').hidden = done; $('bLimit').hidden = done;
   segMap($('segmap'), v); segMap($('segmap2'), v);
   const segs = v.segInfo || [];
