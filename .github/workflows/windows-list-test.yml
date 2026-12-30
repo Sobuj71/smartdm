@@ -1,0 +1,28 @@
+name: Windows list, multi-select and ZIP test
+on:
+  push:
+    branches: [pc-multiselect-sort-unzip]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  e2e:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test
+      - run: node test/win/list-e2e.js list-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: list-shots, path: list-shots, retention-days: 7 }
+      - name: প্রিভিউ শাখায় ছবি রাখা (অন্য Windows পরীক্ষার মতো)
+        if: always()
+        shell: bash
+        run: |
+          cd list-shots && git init -q -b p && git config user.name "github-actions" && git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -q -m "Windows list screenshots ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/windows-preview-list

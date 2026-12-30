@@ -27,7 +27,7 @@ contextBridge.exposeInMainWorld('dm', {
   resume: (id) => ipcRenderer.invoke('dm:resume', id),
   engineVersion: () => ipcRenderer.invoke('dm:engineVersion'),
   remove: (id, del) => ipcRenderer.invoke('dm:remove', id, del),
-  openFile: (id) => ipcRenderer.invoke('dm:openFile', id),
+  openUnzipped: (id) => ipcRenderer.invoke('dm:openUnzipped', id), openFile: (id) => ipcRenderer.invoke('dm:openFile', id),
   openFolder: (id) => ipcRenderer.invoke('dm:openFolder', id),
   settings: () => ipcRenderer.invoke('dm:settings'),
   setSettings: (s) => ipcRenderer.invoke('dm:setSettings', s),

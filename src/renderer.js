@@ -1,6 +1,9 @@
 const $ = (s) => document.querySelector(s);
 const items = new Map();
 let filter = 'all', selected = null, query = '';
+const picked = new Set(); // একসাথে বাছা সারি (selected = সবশেষে চাপা সারি)
+let shown = []; // এখন পর্দায় যে ক্রমে আছে
+let sortBy = localStorage.getItem('sort') || 'date-desc';
 const ST = { queued: 'অপেক্ষায়', downloading: 'চলছে', paused: 'বিরতি', done: 'সম্পন্ন', error: 'ত্রুটি', scheduled: 'শিডিউল', waiting: 'অপেক্ষা' };
 const CATS = { compressed: ['zip', 'rar', '7z', 'tar', 'gz', 'bz2', 'xz', 'iso'], document: ['pdf', 'doc', 'docx', 'xls', 'xlsx', 'ppt', 'pptx', 'txt', 'epub', 'csv'],
   program: ['exe', 'msi', 'apk', 'dmg', 'deb', 'bat'], video: ['mp4', 'mkv', 'webm', 'avi', 'mov', 'flv', 'wmv', 'm4v', 'ts'], music: ['mp3', 'm4a', 'wav', 'flac', 'aac', 'ogg', 'opus'], image: ['jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'svg'] };
@@ -42,6 +45,7 @@ function renderSide() {
 const fOf = (k) => (k.startsWith('c:') ? (i) => groupOf(i) === k.slice(2) : fnOf(k));
 const CATNAME = { video: 'ভিডিও', compressed: 'কমপ্রেসড', program: 'প্রোগ্রাম', document: 'ডকুমেন্ট', music: 'মিউজিক', image: 'ছবি', other: 'অন্যান্য' };
 const SCAN = { scanning: ['', 'স্ক্যান হচ্ছে…'], clean: ['ok', 'ভাইরাসমুক্ত'], threat: ['bad', 'ভাইরাস!'], error: ['bad', 'স্ক্যান হয়নি'], done: ['', 'স্ক্যান হয়েছে'] };
+const UNZIP = { busy: ['', 'ZIP খোলা হচ্ছে…'], done: ['ok', 'ZIP খোলা হয়েছে'], fail: ['bad', 'ZIP খোলা যায়নি'] };
 // ২৪টা ঘরে ভাগ করা অগ্রগতি: প্রতিটা ঘর কতটুকু নেমেছে (কানেকশনের অংশ থেকে)
 function cellsHtml(i) {
   const N = 24, fill = new Array(N).fill(0);
@@ -67,9 +71,10 @@ function row(i) {
   const prog = i.status === 'downloading' ? cellsHtml(i) : `<div class="pbar"><i style="width:${i.percent.toFixed(1)}%"></i></div>`;
   const psub = i.status === 'done' ? '100%' : `${i.percent.toFixed(1)}%${i.status === 'downloading' && i.conns > 1 ? ' • ' + i.conns + ' কানেকশন' : ''}${i.status === 'paused' ? ' • বিরতি' : ''}${i.status === 'scheduled' && i.inQueue ? ' • কিউতে' : ''}`;
   const tag = (i.scan && SCAN[i.scan] ? `<span class="tag ${SCAN[i.scan][0]}">${SCAN[i.scan][1]}</span>` : '')
+    + (i.unzip && UNZIP[i.unzip.state] ? `<span class="tag ${UNZIP[i.unzip.state][0]}" title="${esc(i.unzip.error || i.unzip.dir || '')}">${UNZIP[i.unzip.state][1]}</span>` : '')
     + (i.check ? `<span class="tag ${i.check.ok ? 'ok' : 'bad'}">${i.check.ok ? 'হ্যাশ মিলেছে' : 'হ্যাশ মেলেনি'}</span>` : '');
-  return `<tr class="row st-${i.status}${selected === i.id ? ' sel' : ''}" data-id="${i.id}"${i.status === 'done' ? ' draggable="true"' : ''}>
-  <td><div class="fname">${(window.SDMX && SDMX.icon(i, render)) || `<div class="ft c-${c}">${esc(ext)}</div>`}<span class="nm" title="${esc(i.note ? name + ' — ' + i.note : name)}">${esc(name)}${i.note ? `<small class="note">${esc(i.note)}</small>` : ''}</span>${tag}${rowBtns(i)}</div></td>
+  return `<tr class="row st-${i.status}${picked.has(i.id) ? ' sel' : ''}" data-id="${i.id}"${i.status === 'done' ? ' draggable="true"' : ''}>
+  <td><div class="fname"><input type="checkbox" class="pick" aria-label="বাছুন"${picked.has(i.id) ? ' checked' : ''}>${(window.SDMX && SDMX.icon(i, render)) || `<div class="ft c-${c}">${esc(ext)}</div>`}<div class="nmbox"><span class="nm" title="${esc(i.note ? name + ' — ' + i.note : name)}">${esc(name)}${i.note ? `<small class="note">${esc(i.note)}</small>` : ''}</span>${tag ? `<div class="tags">${tag}</div>` : ''}</div>${rowBtns(i)}</div></td>
   <td>${i.size ? fmt(i.size) : '—'}</td>
   <td${i.status === 'error' ? ' class="bad"' : ''}><div class="st2"><span>${st}</span>${sub ? `<small title="${esc(sub)}">${esc(sub)}</small>` : ''}</div></td>
   <td>${prog}<div class="psub">${psub}</div></td>
@@ -84,22 +89,102 @@ function render() {
   requestAnimationFrame(() => {
     raf = false; renderSide();
     const q = query.toLowerCase();
-    const list = [...items.values()].filter(fOf(filter)).filter((i) => !q || ((i.filename || '') + ' ' + i.url + ' ' + (i.note || '')).toLowerCase().includes(q)).sort((a, b) => b.createdAt - a.createdAt);
+    const list = sortList([...items.values()].filter(fOf(filter)).filter((i) => !q || ((i.filename || '') + ' ' + i.url + ' ' + (i.note || '')).toLowerCase().includes(q)));
+    shown = list.map((i) => i.id);
+    // পর্দায় নেই এমন কিছু বাছা থাকে না, যাতে না-দেখা ফাইল মুছে না যায়
+    for (const id of picked) if (!shown.includes(id)) picked.delete(id);
+    if (selected && !shown.includes(selected)) selected = null;
     $('#list').innerHTML = list.map(row).join(''); $('#empty').hidden = list.length > 0;
+    listBar();
     stats();
   });
 }
 $('#navs').onclick = (e) => { const n = e.target.closest('.nav'); if (n) { filter = n.dataset.f; render(); } };
 $('#q').oninput = (e) => { query = e.target.value; render(); };
-const targets = (pred) => (selected && items.get(selected) ? [items.get(selected)] : [...items.values()]).filter(pred);
+// ===== সাজানো =====
+const shownName = (i) => i.filename || urlName(i.url) || i.url || '';
+function sortList(list) {
+  const [key, dir] = sortBy.split('-'), s = dir === 'asc' ? 1 : -1;
+  return list.sort((a, b) => {
+    if (key === 'name') return s * shownName(a).localeCompare(shownName(b), ['bn', 'en'], { numeric: true, sensitivity: 'base' }) || b.createdAt - a.createdAt;
+    if (key === 'size') { if (!a.size !== !b.size) return a.size ? -1 : 1; return s * ((a.size || 0) - (b.size || 0)) || b.createdAt - a.createdAt; } // অজানা সাইজ সবসময় শেষে
+    return s * (a.createdAt - b.createdAt);
+  });
+}
+function setSort(v) {
+  sortBy = v; localStorage.setItem('sort', v); $('#sortBy').value = v;
+  document.querySelectorAll('.grid th.sortable').forEach((th) => { const on = v.startsWith(th.dataset.sort + '-'); th.querySelector('.arrow').textContent = on ? (v.endsWith('asc') ? ' ▲' : ' ▼') : ''; });
+  render();
+}
+$('#sortBy').onchange = (e) => setSort(e.target.value);
+document.querySelectorAll('.grid th.sortable').forEach((th) => (th.onclick = (e) => {
+  if (e.target.id === 'pickAll') return;
+  const k = th.dataset.sort, first = k === 'name' ? 'asc' : 'desc';
+  setSort(k + '-' + (sortBy === k + '-' + first ? (first === 'asc' ? 'desc' : 'asc') : first));
+}));
+
+// ===== একসাথে বাছা =====
+const doneShown = () => shown.filter((id) => items.get(id) && items.get(id).status === 'done');
+function listBar() {
+  $('#selbar').hidden = picked.size === 0; $('#selCount').textContent = `${picked.size}টা বাছা`;
+  $('#btnClearDone').disabled = doneShown().length === 0;
+  $('#pickAll').checked = shown.length > 0 && picked.size === shown.length;
+  $('#pickAll').indeterminate = picked.size > 0 && picked.size < shown.length;
+}
+function pick(id, { toggle, range }) {
+  const a = shown.indexOf(selected), b = shown.indexOf(id);
+  if (range && a >= 0 && b >= 0) { if (!toggle) picked.clear(); for (let k = Math.min(a, b); k <= Math.max(a, b); k++) picked.add(shown[k]); }
+  else if (toggle) { if (picked.has(id)) picked.delete(id); else picked.add(id); selected = id; }
+  else { picked.clear(); picked.add(id); selected = id; }
+  render();
+}
+function pickNone() { picked.clear(); selected = null; render(); }
+function pickAll() { shown.forEach((id) => picked.add(id)); render(); }
+$('#pickAll').onclick = (e) => (e.target.checked ? pickAll() : pickNone());
+$('#selNone').onclick = pickNone;
+$('#selDel').onclick = () => removePicked();
+// যা বাছা আছে সেগুলো; কিছু বাছা না থাকলে সব
+const targets = (pred) => (picked.size ? [...picked].map((id) => items.get(id)).filter(Boolean) : [...items.values()]).filter(pred);
+const removePicked = () => (picked.size > 1 ? askDeleteMany([...picked]) : picked.size ? askDelete([...picked][0]) : undefined);
+
+// একসাথে কয়েকটা সরানো। আগে যেগুলো চলছে না সেগুলো, যাতে মোছার মাঝে অপেক্ষার কোনোটা চালু না হয়ে যায়
+async function removeMany(ids, del) {
+  const running = (id) => (items.get(id) && items.get(id).status === 'downloading' ? 1 : 0);
+  let failed = 0;
+  for (const id of [...ids].sort((a, b) => running(a) - running(b))) {
+    const r = await dm.remove(id, del);
+    if (r && !r.ok) failed++; else picked.delete(id);
+  }
+  render();
+  if (failed) alert(T(`${failed}টা ফাইল মোছা গেল না। অন্য কোনো প্রোগ্রামে খোলা থাকলে বন্ধ করে আবার চেষ্টা করুন।`));
+}
+async function askDeleteMany(ids) {
+  const list = ids.map((id) => items.get(id)).filter(Boolean); if (!list.length) return;
+  if (!confirm(T(`${list.length}টা ডাউনলোড তালিকা থেকে সরাবেন?`))) return;
+  const del = confirm(T('ফাইলগুলোও কম্পিউটার থেকে মুছে ফেলবেন? OK: শেষ হওয়া ফাইল Recycle Bin-এ যাবে; অসম্পূর্ণ, টরেন্ট ও FTP ফাইল স্থায়ীভাবে মুছে যাবে। Cancel: ফাইল থাকবে।'));
+  await removeMany(list.map((i) => i.id), del);
+}
+$('#btnClearDone').onclick = async () => {
+  const ids = doneShown(); if (!ids.length) return;
+  if (confirm(T(`সম্পন্ন ${ids.length}টা তালিকা থেকে সরাবেন? ফাইলগুলো কম্পিউটারে থাকবে।`))) await removeMany(ids, false);
+};
 $('#btnPauseAll').onclick = () => targets((i) => ['downloading', 'queued', 'waiting'].includes(i.status)).forEach((i) => dm.pause(i.id));
 $('#btnResumeAll').onclick = () => targets((i) => ['paused', 'error', 'scheduled'].includes(i.status)).forEach((i) => dm.resume(i.id));
-$('#btnRemove').onclick = () => { if (selected && items.get(selected)) askDelete(selected); };
+$('#btnRemove').onclick = () => removePicked();
 $('#btnOpenDir').onclick = () => (selected && items.get(selected) ? dm.openFolder(selected) : dm.openDir());
 
-$('#list').addEventListener('click', (e) => { const c = e.target.closest('tr.row'); if (!c) return; selected = c.dataset.id; render(); });
-$('#list').addEventListener('dblclick', (e) => { const c = e.target.closest('tr.row'); if (!c || e.target.closest('button')) return; const i = items.get(c.dataset.id); if (i.status === 'done') dm.openFile(i.id); else dm.popup(i.id); });
-document.addEventListener('keydown', (e) => { if (e.key === 'Delete' && selected && !document.querySelector('dialog[open]') && document.activeElement.tagName !== 'INPUT') askDelete(selected); });
+$('#list').addEventListener('click', (e) => { const c = e.target.closest('tr.row'); if (!c || e.target.closest('button, input.pick')) return; pick(c.dataset.id, { toggle: e.ctrlKey || e.metaKey, range: e.shiftKey }); });
+// টিক-ঘর: তালিকা ঘনঘন নতুন করে আঁকা হয় বলে mousedown-এ ধরা
+$('#list').addEventListener('mousedown', (e) => { const x = e.target.closest('input.pick'); if (!x || e.button !== 0) return; e.preventDefault(); pick(x.closest('tr.row').dataset.id, { toggle: true, range: e.shiftKey }); });
+$('#list').addEventListener('click', (e) => { const x = e.target.closest('input.pick'); if (!x) return; e.preventDefault(); if (e.detail === 0) pick(x.closest('tr.row').dataset.id, { toggle: true }); });
+$('#list').addEventListener('dblclick', (e) => { const c = e.target.closest('tr.row'); if (!c || e.target.closest('button, input')) return; const i = items.get(c.dataset.id); if (i.status === 'done') dm.openFile(i.id); else dm.popup(i.id); });
+document.addEventListener('keydown', (e) => {
+  const t = document.activeElement;
+  if (document.querySelector('dialog[open]') || (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && t.type !== 'checkbox')) return;
+  if (e.key === 'Delete') removePicked();
+  else if (e.key === 'Escape') pickNone();
+  else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyA') { e.preventDefault(); pickAll(); }
+});
 async function askDelete(id) {
   const i = items.get(id); if (!i) return;
   if (!confirm(T('তালিকা থেকে সরাবেন?'))) return;
@@ -107,7 +192,7 @@ async function askDelete(id) {
   const del = confirm(T(!done ? 'অসম্পূর্ণ ফাইলটিও মুছে ফেলবেন?' : torrent ? 'ফাইলটিও কম্পিউটার থেকে স্থায়ীভাবে মুছে ফেলবেন?' : 'ফাইলটিও কম্পিউটার থেকে মুছে ফেলবেন? (Recycle Bin-এ যাবে)'));
   const r = await dm.remove(id, del);
   if (r && !r.ok) alert(r.error);
-  else if (selected === id) selected = null;
+  else { picked.delete(id); if (selected === id) selected = null; }
 }
 
 // সারির বোতাম। চলার সময় তালিকা ঘনঘন নতুন করে আঁকা হয় বলে click হারিয়ে যেতে পারে, তাই mousedown
@@ -124,15 +209,23 @@ function rowAct(b) {
 
 // রাইট-ক্লিক মেনু
 $('#list').addEventListener('contextmenu', (e) => {
-  const c = e.target.closest('tr.row'); if (!c) return; e.preventDefault(); selected = c.dataset.id; render();
+  const c = e.target.closest('tr.row'); if (!c) return; e.preventDefault();
+  const many = picked.size > 1 && picked.has(c.dataset.id);
+  if (!many) pick(c.dataset.id, {}); else selected = c.dataset.id;
   const i = items.get(selected), done = i.status === 'done', run = ['downloading', 'queued', 'waiting'].includes(i.status);
   const m = (a, t, dis) => `<div data-a="${a}"${dis ? ' class="dis"' : ''}>${t}</div>`;
   const x = $('#ctx'); x.innerHTML = m('open', 'খুলুন', !done) + m('folder', 'ফোল্ডার খুলুন') + m('detail', 'বিস্তারিত দেখুন', done) + '<hr>' + m('resume', 'চালু করুন', run || done) + m('pause', i.type === 'live' ? 'রেকর্ড থামান' : 'বিরতি', !run) + '<hr>' + m('redo', 'আবার ডাউনলোড') + m('url', 'লিংক বদলান (মেয়াদ শেষ হলে)', done || i.type !== 'file') + m('headers', 'Header বদলান', done || (i.type !== 'file' && i.type !== 'video')) + m('queue', i.inQueue ? 'কিউ থেকে সরান' : 'কিউতে যোগ করুন', done) + m('copy', 'লিংক কপি') + m('hash', 'হ্যাশ যাচাই', !done) + '<hr>' + m('del', 'মুছুন') + m('prop', 'প্রপার্টিজ');
+  if (i.unzip && i.unzip.state === 'done') x.innerHTML = m('unzipped', 'খোলা ZIP-এর ফোল্ডার') + x.innerHTML;
+  if (many) x.innerHTML = m('resumeMany', 'বাছাইগুলো চালু করুন') + m('pauseMany', 'বাছাইগুলো বিরতি') + '<hr>' + m('delMany', 'বাছাইগুলো সরান');
   x.hidden = false; x.style.left = Math.min(e.clientX, innerWidth - 240) + 'px'; x.style.top = Math.min(e.clientY, innerHeight - 400) + 'px';
 });
 document.addEventListener('click', (e) => {
   const x = $('#ctx'); const d = e.target.closest('#ctx [data-a]'); if (!d) { x.hidden = true; return; } x.hidden = true;
   const id = selected, a = d.dataset.a, i = items.get(id); if (!i) return;
+  if (a === 'resumeMany') return $('#btnResumeAll').click();
+  if (a === 'pauseMany') return $('#btnPauseAll').click();
+  if (a === 'delMany') return removePicked();
+  if (a === 'unzipped') return dm.openUnzipped(id);
   if (a === 'open') dm.openFile(id); else if (a === 'folder') dm.openFolder(id); else if (a === 'detail') dm.popup(id); else if (a === 'resume') dm.resume(id); else if (a === 'pause') dm.pause(id);
   else if (a === 'redo') dm.redownload(id); else if (a === 'url') openUrlDlg(id); else if (a === 'headers') openHdrDlg(id); else if (a === 'queue') dm.setQueue(id, !i.inQueue); else if (a === 'copy') dm.copy(i.url); else if (a === 'del') askDelete(id); else if (a === 'hash') openHash(id);
   else if (a === 'prop') { $('#propTxt').textContent = `${T('নাম')}: ${i.filename}\n${i.note ? T('বিবরণ') + ': ' + i.note + '\n' : ''}${T('লিংক')}: ${i.url}\n${T('ফোল্ডার')}: ${i.dir}\n${T('সাইজ')}: ${fmt(i.size)}\n${T('ধরন')}: ${T({ video: 'ভিডিও (yt-dlp)', torrent: 'টরেন্ট', ftp: 'FTP', zip: 'ZIP-এর ভেতরের ফাইল', live: 'লাইভ রেকর্ড' }[i.type] || 'ফাইল')}\n${T('রিজিউম সুবিধা')}: ${i.resumable ? T('হ্যাঁ') : T('না/জানা নেই')}\n${T('অবস্থা')}: ${T(ST[i.status])}`; $('#dlgProp').showModal(); }
@@ -189,7 +282,8 @@ $('#btnAdd2').onclick = () => $('#btnAdd').click();
 $('#btnSet2').onclick = () => $('#btnSet').click();
 
 dm.onUpdate((v) => { items.set(v.id, v); render(); });
-dm.onRemoved((id) => { items.delete(id); if (selected === id) selected = null; render(); });
+dm.onRemoved((id) => { items.delete(id); picked.delete(id); if (selected === id) selected = null; render(); });
+setSort(/^(date|name|size)-(asc|desc)$/.test(sortBy) ? sortBy : 'date-desc');
 dm.list().then((l) => { l.forEach((v) => items.set(v.id, v)); render(); });
 
 // নতুন টাস্ক
@@ -257,7 +351,7 @@ $('#doAdd').onclick = async () => {
 
 // সেটিংস
 $('#btnSet').onclick = async () => { const s = await dm.settings(); $('#sDir').value = s.defaultDir; $('#sMax').value = s.maxActive; $('#sSeg').value = s.maxSegments; $('#sLim').value = Math.round((s.speedLimit || 0) / 1024); $('#ytHint').textContent = s.ytdlpFound ? 'ভিডিও ডাউনলোড: yt-dlp পাওয়া গেছে ✔' : 'ভিডিও ডাউনলোডের জন্য bin ফোল্ডারে yt-dlp.exe দিন।'; $('#sAuto').checked = await dm.getAutostart(); const ev = await dm.engineVersion(); $('#ytVer').textContent = ev ? '(' + ev + ')' : '';
-  const o = s.opt; $('#sAsk').checked = o.askFirst !== false; $('#sTheme').value = o.theme; $('#sClip').checked = o.clipboard; $('#sNotify').checked = o.notify; if ($('#sDoneDlg')) $('#sDoneDlg').checked = o.doneDialog !== false; $('#sStats').checked = o.stats !== false; $('#sAv').checked = o.avScan; $('#sAvPath').value = o.avPath || '';
+  const o = s.opt; $('#sAsk').checked = o.askFirst !== false; $('#sTheme').value = o.theme; $('#sClip').checked = o.clipboard; $('#sNotify').checked = o.notify; if ($('#sDoneDlg')) $('#sDoneDlg').checked = o.doneDialog !== false; $('#sStats').checked = o.stats !== false; $('#sUnzip').checked = o.unzip !== false; $('#sAv').checked = o.avScan; $('#sAvPath').value = o.avPath || '';
   $('#pxOn').checked = o.proxy.enabled; $('#pxHost').value = o.proxy.host; $('#pxPort').value = o.proxy.port; $('#pxUser').value = o.proxy.user; $('#pxPass').value = o.proxy.pass;
   $('#mirGit').value = (o.mirrors && o.mirrors.github) || ''; $('#mirHf').value = (o.mirrors && o.mirrors.hf) || '';
   $('#sProfile').value = o.profile || ''; $('#sDns').value = o.dns || ''; $('#sHdrSets').value = o.headerSets || ''; $('#sSound').checked = o.sound !== false; $('#sKeepDate').checked = !!o.keepDate;
@@ -268,7 +362,7 @@ $('#sAvClr').onclick = () => { $('#sAvPath').value = ''; };
 $('#sPick').onclick = async () => { const d = await dm.chooseDir(); if (d) $('#sDir').value = d; };
 $('#cancelSet').onclick = () => $('#dlgSet').close();
 $('#saveSet').onclick = async () => { await dm.setSettings({ defaultDir: $('#sDir').value, maxActive: $('#sMax').value, maxSegments: $('#sSeg').value, speedLimit: $('#sLim').value }); await dm.setAutostart($('#sAuto').checked);
-  const o = await dm.setOpt({ askFirst: $('#sAsk').checked, theme: $('#sTheme').value, clipboard: $('#sClip').checked, notify: $('#sNotify').checked, doneDialog: $('#sDoneDlg') ? $('#sDoneDlg').checked : true, stats: $('#sStats').checked, avScan: $('#sAv').checked, avPath: $('#sAvPath').value,
+  const o = await dm.setOpt({ askFirst: $('#sAsk').checked, theme: $('#sTheme').value, clipboard: $('#sClip').checked, notify: $('#sNotify').checked, doneDialog: $('#sDoneDlg') ? $('#sDoneDlg').checked : true, stats: $('#sStats').checked, unzip: $('#sUnzip').checked, avScan: $('#sAv').checked, avPath: $('#sAvPath').value,
     proxy: { enabled: $('#pxOn').checked, host: $('#pxHost').value, port: $('#pxPort').value, user: $('#pxUser').value, pass: $('#pxPass').value },
     mirrors: { github: $('#mirGit').value, hf: $('#mirHf').value },
     profile: $('#sProfile').value, dns: $('#sDns').value, headerSets: $('#sHdrSets').value, sound: $('#sSound').checked, keepDate: $('#sKeepDate').checked, rpc: $('#sRpc').checked });

@@ -30,10 +30,13 @@ for (const f of fs.readdirSync(SRC).filter((x) => x.endsWith('.html'))) {
   // ট্রে আর নোটিফিকেশন
   'খুলুন', 'কিউ চালু করুন', 'কিউ থামান', 'আপডেট দেখুন', 'বন্ধ করুন', 'ডাউনলোড সম্পন্ন', '⚠ ভাইরাস পাওয়া গেছে', 'Windows Defender ব্যবস্থা নিয়েছে',
   'আজকের ডেটা সীমা শেষ',
+  '3টা বাছা', '2টা ফাইল মোছা গেল না। অন্য কোনো প্রোগ্রামে খোলা থাকলে বন্ধ করে আবার চেষ্টা করুন।', '3টা ডাউনলোড তালিকা থেকে সরাবেন?', 'সম্পন্ন 2টা তালিকা থেকে সরাবেন? ফাইলগুলো কম্পিউটারে থাকবে।',
+  'ফাইলগুলোও কম্পিউটার থেকে মুছে ফেলবেন? OK: শেষ হওয়া ফাইল Recycle Bin-এ যাবে; অসম্পূর্ণ, টরেন্ট ও FTP ফাইল স্থায়ীভাবে মুছে যাবে। Cancel: ফাইল থাকবে।',
+  'ZIP খোলা হচ্ছে…', 'ZIP খোলা হয়েছে', 'ZIP খোলা যায়নি', 'ZIP-এর ভেতরে অনিরাপদ পথ আছে, তাই খোলা হয়নি', 'পাসওয়ার্ড দেওয়া বা অচেনা ধরনের ZIP, তাই খোলা হয়নি', 'ডিস্কে জায়গা কম, তাই ZIP খোলা হয়নি', 'ZIP-এ অনেক বেশি ফাইল, তাই খোলা হয়নি',
   'রেকর্ড হচ্ছে 00:01:05', 'টরেন্ট • 3 কানেকশন', '2টা বাছাই • 1.0 MB', 'টরেন্ট ডাউনলোড ব্যর্থ (কোড 1)', 'টরেন্ট ডাউনলোড ব্যর্থ: no peers',
 ].forEach((s) => check(s, 'runtime'));
 // বাকি সব স্ক্রিপ্টে থাকা পুরো বাক্য (দাঁড়ি দিয়ে শেষ হওয়া লেখা, ভুল-বার্তা)
-for (const f of ['engine.js', 'zip.js', 'hash.js', 'torrent.js', 'live.js', 'addextras.js', 'chromium-net.js', 'extras.js', 'extras-main.js', 'renderer.js', 'popup.js', 'add.js', 'addform.js']) {
+for (const f of ['engine.js', 'zip.js', 'hash.js', 'torrent.js', 'live.js', 'unzip.js', 'addextras.js', 'chromium-net.js', 'extras.js', 'extras-main.js', 'renderer.js', 'popup.js', 'add.js', 'addform.js']) {
   const s = fs.readFileSync(path.join(SRC, f), 'utf8');
   for (const m of s.matchAll(/(?:new Error\(|textContent = |T\()'([^'\n]*)'\)?/g)) if (!/[:(]\s*$/.test(m[1])) check(m[1], f);
 }
