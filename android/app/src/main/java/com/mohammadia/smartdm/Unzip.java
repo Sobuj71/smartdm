@@ -60,10 +60,16 @@ final class Unzip {
     private static ZipFile open(File f) throws IOException {
         try { return check(new ZipFile(f, StandardCharsets.UTF_8)); }
         catch (IllegalArgumentException | ZipException e) {
+            unsafe(e);
             // পুরনো ZIP-এর নাম UTF-8 না হলে
             try { return check(new ZipFile(f, Charset.forName("ISO-8859-1"))); }
-            catch (IllegalArgumentException | ZipException again) { throw new Fail(BAD); }
+            catch (IllegalArgumentException | ZipException again) { unsafe(again); throw new Fail(BAD); }
         }
+    }
+
+    /** Android 14+ নিজেই ".." বা "/" দিয়ে শুরু নাম দেখলে ZIP খুলতে দেয় না */
+    private static void unsafe(Exception e) throws Fail {
+        if (String.valueOf(e.getMessage()).contains("zip entry path")) throw new Fail(UNSAFE);
     }
 
     private static ZipFile check(ZipFile z) throws IOException {
