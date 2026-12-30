@@ -20,7 +20,21 @@ const H = { 'Content-Type': 'application/json', 'X-SmartDM': '1', 'X-SmartDM-Ver
 const VIDEO_SITES = /^https?:\/\/([^/]*\.)?(youtube\.com|youtu\.be|facebook\.com|fb\.watch|vimeo\.com|dailymotion\.com|twitter\.com|x\.com|instagram\.com|tiktok\.com)\//i;
 const SKIP_EXT = /\.(html?|php|aspx?)(\?|$)/i;
 
-async function alive() { try { const r = await fetch(API + '/ping?v=' + chrome.runtime.getManifest().version, { headers: H }); return r.ok; } catch (e) { return false; } }
+async function alive() { try { const r = await fetch(API + '/ping?v=' + chrome.runtime.getManifest().version, { headers: H }); if (r.ok) selfReload(r); return r.ok; } catch (e) { return false; } }
+// অ্যাপ আপডেট হলে "Load unpacked" ফোল্ডারে নতুন ফাইল বসে, কিন্তু Chrome পুরনোটাই চালাতে থাকে। তাই একবার নিজে Reload।
+// একই ভার্সনের জন্য দ্বিতীয়বার নয় (অন্য ফোল্ডার থেকে বসানো থাকলে বারবার Reload হতো)। স্টোর থেকে বসানোটা স্টোরই আপডেট করে।
+function newerVer(a, b) { const x = String(a || '').split('.').map(Number), y = String(b || '').split('.').map(Number); for (let k = 0; k < 3; k++) { if ((x[k] || 0) !== (y[k] || 0)) return (x[k] || 0) > (y[k] || 0); } return false; }
+async function selfReload(r) {
+  if (STORE_BUILD) return;
+  try {
+    const { ext } = await r.clone().json();
+    if (!ext || !newerVer(ext, chrome.runtime.getManifest().version)) return;
+    const { reloadedFor } = await chrome.storage.local.get({ reloadedFor: '' });
+    if (reloadedFor === ext) return;
+    await chrome.storage.local.set({ reloadedFor: ext });
+    chrome.runtime.reload();
+  } catch (e) { /* পুরনো অ্যাপ ভার্সন পাঠায় না */ }
+}
 async function cookieFor(url) { try { const cs = await chrome.cookies.getAll({ url }); return cs.map((c) => c.name + '=' + c.value).join('; '); } catch (e) { return ''; } }
 async function send(payload) {
   if (blockedUrl(payload.url)) return { ok: false, error: NO_SITE };

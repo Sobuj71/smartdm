@@ -1270,7 +1270,7 @@ function expandBatch(text, max = 5000) {
 }
 
 // ব্রাউজার এক্সটেনশনের জন্য লোকাল API (শুধু chrome-extension:// অরিজিন)
-function startApi(manager, { port = 6800, onShow, onExtension, onBatch, onAsk, rpcSecret } = {}) {
+function startApi(manager, { port = 6800, onShow, onExtension, onBatch, onAsk, rpcSecret, bundledExt } = {}) {
   const server = http.createServer((req, res) => {
     if (/^\/jsonrpc(\?|$)/.test(req.url)) { // aria2-এর মতো API (rpc.js): চালু থাকলেই, আর গোপন কোড ছাড়া কিছু হয় না
       const secret = rpcSecret ? rpcSecret() : '';
@@ -1301,7 +1301,7 @@ function startApi(manager, { port = 6800, onShow, onExtension, onBatch, onAsk, r
     const fromExt = allowed || !origin;
     if (fromExt && req.headers['x-smartdm-ua']) setBrowserUA(req.headers['x-smartdm-ua']);
     if (fromExt && onExtension) { const m = /[?&]v=([\d.]{1,20})/.exec(req.url) || /^([\d.]{1,20})$/.exec(req.headers['x-smartdm-ver'] || ''); onExtension(m ? m[1] : (req.url === '/ping' ? '1.0.0' : null)); } // পুরনো এক্সটেনশন ভার্সন পাঠায় না
-    if (req.method === 'GET' && /^\/ping(\?|$)/.test(req.url)) return json(200, { ok: true, app: 'SmartDM' });
+    if (req.method === 'GET' && /^\/ping(\?|$)/.test(req.url)) return json(200, { ok: true, app: 'SmartDM', ext: (bundledExt && bundledExt()) || '' });
     if (req.method === 'POST' && req.url === '/batch') { // পেজের সব লিংক (IDM-এর "Download All")
       let body = '';
       req.on('data', (d) => { body += d; if (body.length > 4e6) req.destroy(); });

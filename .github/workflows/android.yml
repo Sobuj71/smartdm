@@ -93,7 +93,6 @@ jobs:
       - name: Cloudflare R2-তে তোলা, পুরনো APK মুছে (main বা tag হলে)
         if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         shell: bash
-        continue-on-error: true
         env:
           R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}

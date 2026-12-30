@@ -441,7 +441,8 @@ $('#hdCancel').onclick = () => $('#dlgHdr').close();
 $('#hdOk').onclick = async () => { const r = await dm.updateHeaders(hdId, $('#hdText').value); if (!r.ok) { $('#hdErr').textContent = r.error; return; } $('#dlgHdr').close(); };
 
 // ===== নতুন ভার্সন =====
-function showUpd(v) { if (!v || sessionStorage.getItem('updX') === v) return; $('#updTxt').textContent = `SmartDM-এর নতুন ভার্সন ${v} এসেছে।`; $('#btnUpd').hidden = false; $('#btnUpd').disabled = false; $('#upd').hidden = false; }
+let updVer = '';
+function showUpd(v) { if (!v || sessionStorage.getItem('updX') === v) return; updVer = v; $('#updTxt').textContent = `SmartDM-এর নতুন ভার্সন ${v} এসেছে।`; $('#btnUpd').hidden = false; $('#btnUpd').disabled = false; $('#upd').hidden = false; }
 dm.latest().then(showUpd); dm.onNewVersion(showUpd);
 $('#btnUpd').onclick = () => { $('#btnUpd').disabled = true; $('#updTxt').textContent = 'নতুন ভার্সন নামানো হচ্ছে…'; dm.openReleases(); };
 dm.onUpdProgress((p) => {
@@ -465,4 +466,4 @@ async function checkNow() {
 }
 $('#btnChkUpd').onclick = checkNow;
 dm.onCheckNow(checkNow);
-$('#btnUpdX').onclick = () => { sessionStorage.setItem('updX', $('#updTxt').textContent); $('#upd').hidden = true; };
+$('#btnUpdX').onclick = () => { sessionStorage.setItem('updX', updVer); $('#upd').hidden = true; };
