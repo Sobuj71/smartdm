@@ -1,0 +1,19 @@
+name: Windows restart-resume and engine update test
+on:
+  push:
+    branches: [pc-auto-resume-engine-update]
+  workflow_dispatch:
+jobs:
+  e2e:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test
+      - name: ইচ্ছা করে পুরনো yt-dlp বসানো
+        shell: bash
+        run: mkdir -p bin && curl -sSfL -o bin/yt-dlp.exe https://github.com/yt-dlp/yt-dlp/releases/download/2025.12.08/yt-dlp.exe
+      - run: node test/win/boot-engine.js

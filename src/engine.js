@@ -200,7 +200,8 @@ class DownloadManager extends EventEmitter {
     try {
       const arr = JSON.parse(fs.readFileSync(this.stateFile, 'utf8'));
       for (const it of arr) {
-        if (it.status === 'downloading' || it.status === 'queued') it.status = 'paused';
+        // অ্যাপ বা PC বন্ধের সময় চলছিল/লাইনে ছিল: চিহ্ন থাকে, resumeInterrupted() আবার চালায়
+        if (it.status === 'downloading' || it.status === 'queued') { if (it.type !== 'live') it.autoResume = true; it.status = 'paused'; }
         if (it.status === 'waiting') it.retryAt = 0; // অপেক্ষার ডাউনলোড চালুর পর আবার দেখা হবে
         it.speed = 0;
         // অ্যাপ বন্ধ হওয়ার সময় চলতে থাকা লাইভ রেকর্ড: যতটুকু ধরা হয়েছিল সেটাই ফাইল
@@ -613,7 +614,21 @@ class DownloadManager extends EventEmitter {
 
   _activeCount() { return [...this.items.values()].filter((i) => i.status === 'downloading').length; }
 
+  // PC রিস্টার্ট বা অ্যাপ বন্ধে থেমে যাওয়া ডাউনলোড আবার চালু (নিজে "বিরতি" দেওয়াগুলো নয়)
+  resumeInterrupted() {
+    let n = 0;
+    for (const it of this.items.values()) {
+      if (!it.autoResume) continue;
+      delete it.autoResume;
+      if (it.status === 'paused') { it.status = 'queued'; it.error = null; n++; this._emit(it); }
+    }
+    this._saveSoon();
+    if (n) this._pump();
+    return n;
+  }
+
   _pump() {
+    if (this.stopped) return; // বন্ধ হওয়ার সময় নতুন কিছু শুরু নয়
     if (this.capReached()) { if ([...this.items.values()].some((i) => i.status === 'queued')) this._holdForCap(); return; }
     for (const it of this.items.values()) {
       if (this._activeCount() >= this.settings.maxActive) break;
@@ -1181,9 +1196,10 @@ class DownloadManager extends EventEmitter {
   }
 
   shutdown() {
+    this.stopped = true;
     for (const c of this.ctl.values()) this._abort(c);
     // লাইভ রেকর্ডের ফাইল পরের বার চালুতে গোছানো হবে (it.recording থেকেই যায়)
-    for (const it of this.items.values()) if (it.status === 'downloading') it.status = 'paused';
+    for (const it of this.items.values()) if (it.status === 'downloading' || it.status === 'queued') { if (it.type !== 'live') it.autoResume = true; it.status = 'paused'; it.speed = 0; }
     clearInterval(this._tick); clearInterval(this._sched);
     this.saveNow();
   }

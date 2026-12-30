@@ -25,6 +25,7 @@ contextBridge.exposeInMainWorld('dm', {
   setAutostart: (on) => ipcRenderer.invoke('dm:setAutostart', on),
   pause: (id) => ipcRenderer.invoke('dm:pause', id),
   resume: (id) => ipcRenderer.invoke('dm:resume', id),
+  engineVersion: () => ipcRenderer.invoke('dm:engineVersion'),
   remove: (id, del) => ipcRenderer.invoke('dm:remove', id, del),
   openFile: (id) => ipcRenderer.invoke('dm:openFile', id),
   openFolder: (id) => ipcRenderer.invoke('dm:openFolder', id),
