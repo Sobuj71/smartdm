@@ -25,6 +25,8 @@ public class ItemRow {
     final ImageView actionIcon;
     int lastIconType = -1;
     private int lastLook = -1;
+    private boolean zipShown;
+    private int lastPick = -1;
     /** ডাউনলোড ট্যাবের সারি হলে: একসাথে বাছার অবস্থা এখান থেকে */
     TabDownloads tab;
 
@@ -167,14 +169,20 @@ public class ItemRow {
         }
         String zip = it.status == Item.DONE ? ZipOpen.line(it.id) : "";
         info.setText(zip.isEmpty() ? statusLine(it) : statusLine(it) + " • " + zip);
-        info.setSingleLine(zip.isEmpty());
-        info.setMaxLines(zip.isEmpty() ? 1 : 3);
+        // প্রতি আধ সেকেন্ডে নতুন করে না বসিয়ে শুধু বদলালে (নাহলে পর্দা বারবার নতুন করে সাজে)
+        if (zip.isEmpty() == zipShown) {
+            zipShown = !zip.isEmpty();
+            info.setSingleLine(!zipShown);
+            info.setMaxLines(zipShown ? 3 : 1);
+        }
         info.setTextColor(it.status == Item.ERROR ? Pal.red : it.status == Item.DONE ? Pal.green : it.isActive() ? Pal.accent : Pal.sub);
         bar.setVisibility(it.status == Item.DONE ? View.GONE : View.VISIBLE);
         bar.set(it.frac(), it.status == Item.PAUSED ? Pal.amber : it.status == Item.ERROR ? Pal.red : 0);
         int type = it.status == Item.DONE ? Icon.OPEN : (it.isActive() || it.status == Item.QUEUED) ? Icon.PAUSE : Icon.PLAY;
         if (tab != null && tab.selecting) {
             boolean on = tab.picked.contains(id);
+            if (lastPick == (on ? 1 : 0)) return;
+            lastPick = on ? 1 : 0;
             actionIcon.setImageDrawable(on ? new Icon(Icon.CHECK, Pal.onAccent) : null);
             action.setBackground(on ? Ui.round(Pal.accent, 20) : Ui.round(Pal.card2, 20, Pal.stroke, 2));
             action.setContentDescription(T.s("sel_start"));
