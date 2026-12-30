@@ -74,7 +74,7 @@ function row(i) {
     + (i.unzip && UNZIP[i.unzip.state] ? `<span class="tag ${UNZIP[i.unzip.state][0]}" title="${esc(i.unzip.error || i.unzip.dir || '')}">${UNZIP[i.unzip.state][1]}</span>` : '')
     + (i.check ? `<span class="tag ${i.check.ok ? 'ok' : 'bad'}">${i.check.ok ? 'হ্যাশ মিলেছে' : 'হ্যাশ মেলেনি'}</span>` : '');
   return `<tr class="row st-${i.status}${picked.has(i.id) ? ' sel' : ''}" data-id="${i.id}"${i.status === 'done' ? ' draggable="true"' : ''}>
-  <td><div class="fname"><input type="checkbox" class="pick" aria-label="বাছুন"${picked.has(i.id) ? ' checked' : ''}>${(window.SDMX && SDMX.icon(i, render)) || `<div class="ft c-${c}">${esc(ext)}</div>`}<span class="nm" title="${esc(i.note ? name + ' — ' + i.note : name)}">${esc(name)}${i.note ? `<small class="note">${esc(i.note)}</small>` : ''}</span>${tag}${rowBtns(i)}</div></td>
+  <td><div class="fname"><input type="checkbox" class="pick" aria-label="বাছুন"${picked.has(i.id) ? ' checked' : ''}>${(window.SDMX && SDMX.icon(i, render)) || `<div class="ft c-${c}">${esc(ext)}</div>`}<div class="nmbox"><span class="nm" title="${esc(i.note ? name + ' — ' + i.note : name)}">${esc(name)}${i.note ? `<small class="note">${esc(i.note)}</small>` : ''}</span>${tag ? `<div class="tags">${tag}</div>` : ''}</div>${rowBtns(i)}</div></td>
   <td>${i.size ? fmt(i.size) : '—'}</td>
   <td${i.status === 'error' ? ' class="bad"' : ''}><div class="st2"><span>${st}</span>${sub ? `<small title="${esc(sub)}">${esc(sub)}</small>` : ''}</div></td>
   <td>${prog}<div class="psub">${psub}</div></td>
