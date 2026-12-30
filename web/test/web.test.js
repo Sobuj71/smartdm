@@ -54,25 +54,22 @@ const { SegDownload } = require('../public/dl.js');
   await d.start(); assert.strictEqual(d.status, 'done'); assert.ok(closed);
   assert.ok(out.equals(data), 'file identical'); assert.strictEqual(d.segs.length, 8);
   console.log('PASS multi-segment + pause/resume, paused at', mid);
-  // Android APK route: GitHub Release-এর ফাইল নিজের সাইট দিয়ে
-  let apkMissing = false;
-  const prevFetch = global.fetch;
-  global.fetch = (u, init) => { const x = new URL(u); if (x.hostname === 'github.com') { if (apkMissing) return Promise.resolve(new Response('nf', { status: 404 })); return realFetch(`http://127.0.0.1:${upPort}/apk`, init); } return prevFetch(u, init); };
-  const ar = await call('/api/android');
-  assert.strictEqual(ar.status, 200);
-  assert.strictEqual(ar.headers.get('content-type'), 'application/vnd.android.package-archive');
-  assert.match(ar.headers.get('content-disposition'), /SmartDM-Android\.apk/);
-  assert.ok(Buffer.from(await ar.arrayBuffer()).equals(data));
-  const a32 = await call('/api/android32', { headers: { Range: 'bytes=0-9' } });
-  assert.strictEqual(a32.status, 206); assert.match(a32.headers.get('content-disposition'), /SmartDM-Android-32bit\.apk/); await a32.arrayBuffer();
-  const chk = await (await call('/api/android?check=1')).json();
-  assert.strictEqual(chk.ok, true);
-  apkMissing = true;
-  const miss = await call('/api/android');
-  assert.strictEqual(miss.status, 302); assert.strictEqual(miss.headers.get('location'), '/#android');
-  assert.strictEqual((await (await call('/api/android?check=1')).json()).ok, false);
+  // ফাইল-স্টোর না পেলে GitHub-এর পুরনো ফাইল নয়, পরিষ্কার "পাওয়া যাচ্ছে না"
+  const asked = []; const prevFetch = global.fetch;
+  global.fetch = (u, init) => { asked.push(String(u)); return prevFetch(u, init); };
+  const broken = { FILES: { async head() { throw new Error('r2 down'); }, async get() { return null; } } };
+  for (const env0 of [undefined, broken, { FILES: { async head() { return null; } } }]) {
+    for (const p of ['/api/windows', '/api/android', '/api/android32']) {
+      const r = await worker.fetch(new Request('https://smartdm.test' + p), env0);
+      assert.strictEqual(r.status, 503); assert.strictEqual(r.headers.get('location'), null); await r.arrayBuffer();
+      const c = await (await worker.fetch(new Request('https://smartdm.test' + p + '?check'), env0)).json();
+      assert.strictEqual(c.ok, false);
+    }
+  }
+  assert.deepStrictEqual(asked, [], 'কোনো বাইরের ঠিকানায় যাওয়া হয়নি');
   assert.strictEqual((await call('/api/android', { method: 'POST' })).status, 405);
-  console.log('PASS android apk route');
+  global.fetch = prevFetch;
+  console.log('PASS no stale fallback');
   // Cloudflare R2: ফাইল থাকলে R2 থেকে (Range সহ), না থাকলে GitHub
   const blob = Buffer.from('MZ' + 'x'.repeat(5000));
   const store = { 'SmartDM-Setup.exe': { data: blob, meta: { version: '1.2.0' } } };
@@ -94,10 +91,7 @@ const { SegDownload } = require('../public/dl.js');
   const wc = await (await callE('/api/windows?check=1')).json();
   assert.deepStrictEqual([wc.ok, wc.size, wc.version, wc.from], [true, blob.length, '1.2.0', 'r2']);
   const wh = await callE('/api/windows', { method: 'HEAD' }); assert.strictEqual(wh.headers.get('content-length'), String(blob.length));
-  // R2-তে নেই: Windows ইনস্টলার GitHub Release-এ পাঠায়, APK পুরনো পথে
-  const g1 = await call('/api/windows');
-  assert.strictEqual(g1.status, 302); assert.match(g1.headers.get('location'), /releases\/latest\/download\/SmartDM-Setup\.exe$/);
-  const ga = await callE('/api/android?check=1'); assert.strictEqual((await ga.json()).ok, false); // R2-তে নেই + GitHub-এও নেই (apkMissing)
+  const ga = await callE('/api/android?check=1'); assert.strictEqual((await ga.json()).ok, false); // R2-তে এই ফাইল নেই
   console.log('PASS r2 downloads');
   // হিসাব: অ্যাপের সংকেত যাচাই, কোন ডাউনলোড গোনা হবে, হিসাব চালু না থাকলে কিছু ভাঙে না
   const { validPing, today } = await import('../src/stats.js');
