@@ -74,6 +74,7 @@ public class TabSettings {
         LinearLayout done = section(T.s("s_done"));
         done.addView(sw(T.s("s_notify"), null, Prefs.notifyWhenDone(), Prefs::notifyWhenDone));
         done.addView(sw(T.s("s_open"), null, Prefs.openWhenDone(), Prefs::openWhenDone));
+        done.addView(sw(T.s("zip_set"), T.s("zip_set_hint"), PrefsX.autoUnzip(), PrefsX::autoUnzip));
         done.addView(sw(T.s("s_vibrate"), null, Prefs.vibrate(), Prefs::vibrate));
         done.addView(sw(T.s("s_stats"), T.s("s_stats_hint"), Prefs.stats(), Prefs::stats));
 

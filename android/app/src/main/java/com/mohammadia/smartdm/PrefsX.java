@@ -32,6 +32,11 @@ final class PrefsX {
     static int typeFilter() { return sp().getInt("type_filter", 0); }
     static void typeFilter(int v) { sp().edit().putInt("type_filter", v).apply(); }
 
+    static String sort() { return sp().getString("sort", "date-desc"); }
+    static void sort(String v) { sp().edit().putString("sort", v).apply(); }
+    static boolean autoUnzip() { return sp().getBoolean("auto_unzip", true); }
+    static void autoUnzip(boolean v) { sp().edit().putBoolean("auto_unzip", v).apply(); }
+
     // যুক্ত পিসি
     static final String[] PROFILES = {"", "chrome", "firefox", "safari"};
     static String profile() { return sp().getString("ua_profile", ""); }

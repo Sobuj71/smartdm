@@ -25,8 +25,13 @@ public class ItemRow {
     final ImageView actionIcon;
     int lastIconType = -1;
     private int lastLook = -1;
+    /** ডাউনলোড ট্যাবের সারি হলে: একসাথে বাছার অবস্থা এখান থেকে */
+    TabDownloads tab;
 
-    public ItemRow(Activity a, Item it) {
+    public ItemRow(Activity a, Item it) { this(a, it, null); }
+
+    ItemRow(Activity a, Item it, TabDownloads tab) {
+        this.tab = tab;
         this.a = a;
         this.id = it.id;
         view = Ui.row(a);
@@ -52,14 +57,18 @@ public class ItemRow {
         Ui.press(action, 20);
         view.addView(action, Ui.lp(Ui.dp(40), Ui.dp(40)));
         action.setOnClickListener(v -> onAction());
-        view.setOnClickListener(v -> a.startActivity(new Intent(a, DetailActivity.class).putExtra("id", id)));
-        view.setOnLongClickListener(v -> { menu(v); return true; });
+        view.setOnClickListener(v -> {
+            if (tab != null && tab.selecting) tab.toggle(id);
+            else a.startActivity(new Intent(a, DetailActivity.class).putExtra("id", id));
+        });
+        view.setOnLongClickListener(v -> { if (tab != null && tab.selecting) tab.toggle(id); else menu(v); return true; });
         update(it);
     }
 
     void onAction() {
         Item it = Hub.get(id);
         if (it == null) return;
+        if (tab != null && tab.selecting) { tab.toggle(id); return; }
         if (it.status == Item.DONE) { if (!PlayerActivity.play(a, it)) open(a, it); }
         else if (it.isActive() || it.status == Item.QUEUED) Hub.pause(id);
         else Hub.resume(id);
@@ -85,6 +94,9 @@ public class ItemRow {
         Item it = Hub.get(id);
         if (it == null) return;
         PopupMenu pm = new PopupMenu(a, anchor);
+        if (tab != null) pm.getMenu().add(0, 10, 0, T.s("sel_start"));
+        if (Rename.can(it)) pm.getMenu().add(0, 11, 0, T.s("rn_menu"));
+        if (ZipOpen.isZip(it)) pm.getMenu().add(0, 12, 0, T.s("zip_menu"));
         if (it.status == Item.DONE && PlayerActivity.playable(it)) pm.getMenu().add(0, 6, 0, T.s("play"));
         boolean inVault = Vault.has(it);
         if (it.status == Item.DONE && !inVault) pm.getMenu().add(0, 1, 0, PlayerActivity.playable(it) ? T.s("open_other") : T.s("open_file"));
@@ -105,6 +117,9 @@ public class ItemRow {
                 case 4: Hub.remove(id, false); break;
                 case 5: Hub.remove(id, true); break;
                 case 6: PlayerActivity.play(a, it); break;
+                case 10: if (tab != null) tab.startSelect(id); break;
+                case 11: Rename.ask(a, it, () -> { if (tab != null) tab.rebuild(); }); break;
+                case 12: ZipOpen.start(a, it); break;
                 case 7: PcLink.sendAsync(a, it.url, it.name, it.kind == Item.KIND_VIDEO); break;
                 case 8: { Runnable r = () -> { if (a instanceof MainActivity && ((MainActivity) a).tDl != null) ((MainActivity) a).tDl.rebuild(); };
                     if (Vault.has(it)) Vault.moveOut(a, it, r); else Vault.moveIn(a, it, r); break; }
@@ -150,12 +165,25 @@ public class ItemRow {
             view.setBackground(look == 1 ? Ui.round(Pal.dark ? 0xFF10283A : 0xFFE6F7FB, 16, Pal.accent, 1.6f) : Ui.round(Pal.card, 16, Pal.stroke, 1));
             Ui.press(view, 16);
         }
-        info.setText(statusLine(it));
+        String zip = it.status == Item.DONE ? ZipOpen.line(it.id) : "";
+        info.setText(zip.isEmpty() ? statusLine(it) : statusLine(it) + " • " + zip);
+        info.setSingleLine(zip.isEmpty());
+        info.setMaxLines(zip.isEmpty() ? 1 : 3);
         info.setTextColor(it.status == Item.ERROR ? Pal.red : it.status == Item.DONE ? Pal.green : it.isActive() ? Pal.accent : Pal.sub);
         bar.setVisibility(it.status == Item.DONE ? View.GONE : View.VISIBLE);
         bar.set(it.frac(), it.status == Item.PAUSED ? Pal.amber : it.status == Item.ERROR ? Pal.red : 0);
         int type = it.status == Item.DONE ? Icon.OPEN : (it.isActive() || it.status == Item.QUEUED) ? Icon.PAUSE : Icon.PLAY;
+        if (tab != null && tab.selecting) {
+            boolean on = tab.picked.contains(id);
+            actionIcon.setImageDrawable(on ? new Icon(Icon.CHECK, Pal.onAccent) : null);
+            action.setBackground(on ? Ui.round(Pal.accent, 20) : Ui.round(Pal.card2, 20, Pal.stroke, 2));
+            action.setContentDescription(T.s("sel_start"));
+            lastIconType = -1;
+            return;
+        }
         if (type != lastIconType) {
+            action.setBackground(Ui.round(Pal.card2, 20));
+            Ui.press(action, 20);
             lastIconType = type;
             actionIcon.setImageDrawable(new Icon(type, type == Icon.PLAY ? Pal.accent : Pal.text));
         }
