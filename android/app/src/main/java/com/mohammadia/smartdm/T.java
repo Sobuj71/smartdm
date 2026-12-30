@@ -20,10 +20,10 @@ public final class T {
 
     static {
         p("sel_start", "বাছুন", "Select");
-        p("sel_count", "%d টা বাছা", "%d selected");
-        p("sel_all", "সব", "All");
+        p("sel_count", "%dটা বাছা", "%d selected");
+        p("sel_all", "সব বাছুন", "Select all");
         p("sel_remove", "সরান", "Remove");
-        p("sel_q", "%d টা ডাউনলোড সরাবেন?", "Remove %d downloads?");
+        p("sel_q", "%dটা ডাউনলোড সরাবেন?", "Remove %d downloads?");
         p("sel_q_hint", "\"ফাইলসহ মুছুন\" বাছলে ফাইলগুলো ফোন থেকে স্থায়ীভাবে মুছে যাবে।", "\"Delete files too\" permanently deletes the files from the phone.");
         p("sel_list_only", "শুধু তালিকা থেকে", "List only");
         p("sel_with_files", "ফাইলসহ মুছুন", "Delete files too");
@@ -35,7 +35,7 @@ public final class T {
         p("sort_size-desc", "বড় আগে", "Largest first");
         p("sort_size-asc", "ছোট আগে", "Smallest first");
         p("clear_done", "সম্পন্ন পরিষ্কার", "Clear completed");
-        p("clear_q", "সম্পন্ন %d টা তালিকা থেকে সরাবেন? ফাইল ফোনেই থাকবে।", "Remove %d completed downloads from the list? Files stay on the phone.");
+        p("clear_q", "সম্পন্ন %dটা তালিকা থেকে সরাবেন? ফাইল ফোনেই থাকবে।", "Remove %d completed downloads from the list? Files stay on the phone.");
         p("rn_menu", "নাম বদলান", "Rename");
         p("rn_title", "নতুন নাম", "New name");
         p("rn_taken", "এই নামে ফাইল আগে থেকেই আছে", "A file with this name already exists");

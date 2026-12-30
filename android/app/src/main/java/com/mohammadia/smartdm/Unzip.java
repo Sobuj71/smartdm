@@ -4,6 +4,9 @@ import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.io.RandomAccessFile;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
@@ -57,19 +60,44 @@ final class Unzip {
         return s.isEmpty() ? "_" : s;
     }
 
-    private static ZipFile open(File f) throws IOException {
-        try { return check(new ZipFile(f, StandardCharsets.UTF_8)); }
-        catch (IllegalArgumentException | ZipException e) {
-            unsafe(e);
-            // পুরনো ZIP-এর নাম UTF-8 না হলে
-            try { return check(new ZipFile(f, Charset.forName("ISO-8859-1"))); }
-            catch (IllegalArgumentException | ZipException again) { unsafe(again); throw new Fail(BAD); }
+    /**
+     * ZIP-এর সূচি নিজে পড়ে নামগুলো আগে যাচাই: Android 14+ অনিরাপদ নাম দেখলে ZipFile খুলতেই দেয় না,
+     * তখন কারণটা আলাদা করে জানা যায় না। সূচি পড়া না গেলে ZipFile-ই ত্রুটি দেবে।
+     */
+    static void checkNames(File f) throws IOException {
+        try (RandomAccessFile r = new RandomAccessFile(f, "r")) {
+            long size = r.length();
+            if (size < 22) return;
+            byte[] tail = new byte[(int) Math.min(size, 65557)];
+            r.seek(size - tail.length);
+            r.readFully(tail);
+            ByteBuffer t = ByteBuffer.wrap(tail).order(ByteOrder.LITTLE_ENDIAN);
+            int p = tail.length - 22;
+            while (p >= 0 && t.getInt(p) != 0x06054b50) p--;
+            if (p < 0) return;
+            long len = t.getInt(p + 12) & 0xffffffffL, at = t.getInt(p + 16) & 0xffffffffL;
+            if (len > 16 * 1024 * 1024 || at + len > size) return;
+            byte[] dir = new byte[(int) len];
+            r.seek(at);
+            r.readFully(dir);
+            ByteBuffer d = ByteBuffer.wrap(dir).order(ByteOrder.LITTLE_ENDIAN);
+            for (int q = 0; q + 46 <= dir.length && d.getInt(q) == 0x02014b50; ) {
+                int n = d.getShort(q + 28) & 0xffff;
+                if (q + 46 + n > dir.length) return;
+                safeParts(new String(dir, q + 46, n, StandardCharsets.UTF_8));
+                q += 46 + n + (d.getShort(q + 30) & 0xffff) + (d.getShort(q + 32) & 0xffff);
+            }
         }
     }
 
-    /** Android 14+ নিজেই ".." বা "/" দিয়ে শুরু নাম দেখলে ZIP খুলতে দেয় না */
-    private static void unsafe(Exception e) throws Fail {
-        if (String.valueOf(e.getMessage()).contains("zip entry path")) throw new Fail(UNSAFE);
+    private static ZipFile open(File f) throws IOException {
+        checkNames(f);
+        try { return check(new ZipFile(f, StandardCharsets.UTF_8)); }
+        catch (IllegalArgumentException | ZipException e) {
+            // পুরনো ZIP-এর নাম UTF-8 না হলে
+            try { return check(new ZipFile(f, Charset.forName("ISO-8859-1"))); }
+            catch (IllegalArgumentException | ZipException again) { throw new Fail(BAD); }
+        }
     }
 
     private static ZipFile check(ZipFile z) throws IOException {
