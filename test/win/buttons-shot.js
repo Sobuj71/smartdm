@@ -11,6 +11,7 @@ require('../../src/main.js');
 app.whenReady().then(() => setTimeout(async () => {
   const w = BrowserWindow.getAllWindows()[0];
   w.show(); w.focus(); w.setAlwaysOnTop(true);
+  await w.webContents.executeJavaScript("document.querySelectorAll('dialog[open]').forEach((d) => d.close()); 1");
   await new Promise((r) => setTimeout(r, 2000));
   const left = await w.webContents.executeJavaScript("document.querySelectorAll('.tlights').length + ':' + document.body.className");
   console.log('tlights:theme', left);
