@@ -69,6 +69,7 @@ async function connect() {
     console.log('name boxes', JSON.stringify(box));
     assert(box.every((b) => b[1] > 90), 'name column too narrow');
     await shot('3-long-name.png');
+    assert(await run(`(() => { const x = [...document.querySelectorAll('tr.row .nm')].find((e) => e.textContent === '${LONG}'); return x.getBoundingClientRect().height > 30; })()`), 'long name should wrap');
     await run(`(() => { const s = document.querySelector('#sortBy'); s.value = 'name-asc'; s.onchange({ target: s }); })()`); await sleep(500);
     const n = await run(names); assert(n.indexOf('file2-small.bin') < n.indexOf('file10.bin'), n.join());
     console.log('PASS sorted by name');

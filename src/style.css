@@ -460,7 +460,7 @@ html[lang=en] .c-name{width:26%}html[lang=en] .c-cat{width:11%}html[lang=en] .c-
 
 /* লম্বা ফাইলের নাম: দুই লাইনে ভাঙে, পুরোটা মাউস রাখলে দেখা যায় */
 .fname .nmbox{flex:1;min-width:0}
-.fname .nm{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;overflow-wrap:anywhere;line-height:1.35}
+.fname .nm{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;overflow-wrap:anywhere;line-height:1.35}
 .fname .note{display:block}
 .fname .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
 .fname .tag{margin-left:0;white-space:nowrap;text-overflow:ellipsis;max-width:100%}
