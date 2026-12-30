@@ -1,0 +1,64 @@
+UNZIP OK
+UNZIP FILES OK
+UNZIP SECOND OK
+UNZIP NEW FOLDER OK
+UNSAFE ZIP REFUSED OK
+NOTHING WRITTEN OUTSIDE OK
+FILE ONE OK
+FILE TWO OK
+RENAME OK
+RENAME REFUSES EXISTING OK
+shot 80-six-list
+tapped '^সাজান'
+shot 81-six-sort-menu
+tapped '^নাম: ক থেকে'
+shot 82-six-sorted-name
+tapped '^বাছুন$'
+tapped '^সব বাছুন$'
+shot 83-six-selected
+tapped '^বাতিল$'
+tapped '^সম্পন্ন পরিষ্কার'
+shot 84-six-clear-ask
+tapped '^(ঠিক আছে|ওকে|OK)$'
+shot 85-six-cleared
+FILES KEPT AFTER CLEAR OK
+/sdcard/Download/SmartDM:
+evil.zip
+file10.bin
+pack
+pack (1)
+pack (1).zip
+pack.zip
+renamed.bin
+
+/sdcard/Download/SmartDM/pack:
+a.txt
+sub
+
+/sdcard/Download/SmartDM/pack/sub:
+b.txt
+
+/sdcard/Download/SmartDM/pack (1):
+a.txt
+sub
+
+/sdcard/Download/SmartDM/pack (1)/sub:
+b.txt
+---- SmartDM log ----
+--------- beginning of main
+12-30 12:39:45.717  3540  3540 I SmartDM : HUB loaded items=0 done=0
+12-30 12:39:45.783  3540  3589 I SmartDM : GATE open
+12-30 12:39:57.611  3540  3591 I SmartDM : YT ready
+12-30 12:39:58.352  3540  3591 I SmartDM : YT update DONE yt-dlp 2026.12.12
+12-30 12:40:10.864  3540  4814 I SmartDM : DONE id=1 kind=0 size=216 name=pack.zip uri=content://media/external/downloads/1000000019
+12-30 12:40:12.335  3540  4875 I SmartDM : UNZIP ok id=1 ok|Download/SmartDM/pack
+12-30 12:40:19.309  3540  5019 I SmartDM : DONE id=2 kind=0 size=216 name=pack.zip uri=content://media/external/downloads/1000000024
+12-30 12:40:20.301  3540  4875 I SmartDM : UNZIP ok id=2 ok|Download/SmartDM/pack (1)
+12-30 12:40:25.089  3540  5109 I SmartDM : DONE id=3 kind=0 size=214 name=evil.zip uri=content://media/external/downloads/1000000029
+12-30 12:40:25.612  3540  4875 W SmartDM : UNZIP failed id=3 why=1
+12-30 12:40:29.664  3540  5189 I SmartDM : DONE id=4 kind=0 size=2000 name=file2.bin uri=content://media/external/downloads/1000000030
+12-30 12:40:37.251  3540  5295 I SmartDM : DONE id=5 kind=0 size=10000 name=file10.bin uri=content://media/external/downloads/1000000031
+12-30 12:40:40.226  3540  5355 I SmartDM : RENAMED id=4 name=renamed.bin
+12-30 12:40:42.095  3540  5398 I SmartDM : RENAME refused, name taken id=4
+---- SmartDM log (music) ----
+result FAIL=0
