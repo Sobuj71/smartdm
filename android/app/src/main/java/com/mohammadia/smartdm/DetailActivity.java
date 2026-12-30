@@ -307,6 +307,8 @@ public class DetailActivity extends Activity {
         pm.getMenu().add(0, 2, 0, T.s("open_folder"));
         if (hasUrl) pm.getMenu().add(0, 3, 0, T.s("restart"));
         if (hasUrl && it.kind == Item.KIND_FILE && it.status != Item.DONE) pm.getMenu().add(0, 7, 0, T.s("gd_relink"));
+        if (Rename.can(it)) pm.getMenu().add(0, 8, 0, T.s("rn_menu"));
+        if (ZipOpen.isZip(it)) pm.getMenu().add(0, 9, 0, T.s("zip_menu"));
         pm.getMenu().add(0, 4, 0, T.s("remove_list"));
         if (it.status == Item.DONE) pm.getMenu().add(0, 5, 0, T.s("delete_file"));
         if (it.status == Item.DONE && it.finalUri != null) pm.getMenu().add(0, 6, 0, T.s("gd_hash"));
@@ -319,6 +321,8 @@ public class DetailActivity extends Activity {
                 case 5: Hub.remove(id, true); finish(); break;
                 case 6: GdUi.verify(this, it); break;
                 case 7: GdUi.relink(this, it); break;
+                case 8: Rename.ask(this, it, this::refresh); break;
+                case 9: ZipOpen.start(this, it); break;
             }
             return true;
         });
@@ -360,7 +364,8 @@ public class DetailActivity extends Activity {
         if (it == null) { finish(); return; }
         name.setText(it.name.isEmpty() ? T.s("st_preparing") : it.name);
         thumb.bind(it);
-        savedAt.setText(Vault.has(it) ? "" : T.f(it.status == Item.DONE ? "sv_at" : "sv_to", SaveDir.label(it.saveDir)));
+        String zip = it.status == Item.DONE ? ZipOpen.line(it.id) : "";
+        savedAt.setText(Vault.has(it) ? "" : T.f(it.status == Item.DONE ? "sv_at" : "sv_to", SaveDir.label(it.saveDir)) + (zip.isEmpty() ? "" : "\n" + zip));
         String[] p = Fmt.speedParts(it.isActive() ? it.speed : 0);
         speedNum.setText(p[0]);
         speedUnit.setText(p[1]);

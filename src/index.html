@@ -154,6 +154,9 @@
   <div class="frow"><span class="lbl">ফাইলের তারিখ</span><label class="chk"><input type="checkbox" id="sKeepDate"> সার্ভারের দেওয়া তারিখ রাখুন</label></div>
   <div class="frow"><span class="lbl">স্টার্টআপ</span><label class="chk"><input type="checkbox" id="sAuto"> Windows চালু হলে SmartDM নিজে চালু হোক</label></div>
   <div class="frow"><span class="lbl">ব্যবহারের হিসাব</span><label class="chk"><input type="checkbox" id="sStats"> দিনে একবার নামহীন সংকেত পাঠাবে (শুধু ভার্সন, কোনো ব্যক্তিগত তথ্য নয়)</label></div>
+  <div class="sgroup">ব্যাকআপ</div>
+  <div class="frow"><span class="lbl">তালিকা ও সেটিংস</span><button class="btn ghost" id="sBkSave" type="button">ব্যাকআপ রাখুন</button><button class="btn ghost" id="sBkLoad" type="button">ব্যাকআপ থেকে ফেরান</button></div>
+  <div class="muted" id="bkMsg">SmartDM আবার বসানোর আগে ব্যাকআপ রাখুন। পাসওয়ার্ড, কুকি আর Header ফাইলে থাকে না।</div>
   <div class="muted"><span id="ytHint"></span> <span id="ytVer"></span></div>
   <div class="dfoot"><div class="grow"></div><button class="btn ghost" id="cancelSet">বন্ধ</button><button class="btn green" id="saveSet">সেভ</button></div>
 </dialog>
@@ -220,6 +223,11 @@
   <div class="frow"><span class="lbl">KB/s</span><input id="limVal" class="in" type="number" min="0"></div>
   <div class="dfoot"><div class="grow"></div><button class="btn" id="limCancel">বাতিল</button><button class="btn primary" id="limOk">ঠিক আছে</button></div></dialog>
 <div id="dropHint" class="drop" hidden>এখানে লিংক ছেড়ে দিন</div>
+<dialog id="dlgName" class="glass"><div class="dhead">নাম বদলান</div>
+  <div class="frow"><span class="lbl">নতুন নাম</span><input id="nmNew" class="in" spellcheck="false" autocomplete="off"></div>
+  <div class="muted" id="nmErr"></div>
+  <div class="dfoot"><div class="grow"></div><button class="btn ghost" id="nmCancel">বাতিল</button><button class="btn green" id="nmOk">সেভ</button></div>
+</dialog>
 <dialog id="dlgProp" class="glass"><div class="dhead">প্রপার্টিজ</div><pre id="propTxt"></pre><div class="dfoot"><div class="grow"></div><button class="btn green" id="closeProp">ঠিক আছে</button></div></dialog>
 <script src="extguide.js"></script>
 <script src="vendor/qrcode.js"></script>

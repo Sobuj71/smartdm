@@ -19,6 +19,38 @@ public final class T {
     static void p(String k, String b, String e) { M.put(k, new String[]{b, e}); }
 
     static {
+        p("sel_start", "বাছুন", "Select");
+        p("sel_count", "%dটা বাছা", "%d selected");
+        p("sel_all", "সব বাছুন", "Select all");
+        p("sel_remove", "সরান", "Remove");
+        p("sel_q", "%dটা ডাউনলোড সরাবেন?", "Remove %d downloads?");
+        p("sel_q_hint", "\"ফাইলসহ মুছুন\" বাছলে ফাইলগুলো ফোন থেকে স্থায়ীভাবে মুছে যাবে।", "\"Delete files too\" permanently deletes the files from the phone.");
+        p("sel_list_only", "শুধু তালিকা থেকে", "List only");
+        p("sel_with_files", "ফাইলসহ মুছুন", "Delete files too");
+        p("sort_by", "সাজান: %s", "Sort: %s");
+        p("sort_date-desc", "নতুন আগে", "Newest first");
+        p("sort_date-asc", "পুরনো আগে", "Oldest first");
+        p("sort_name-asc", "নাম: ক থেকে", "Name A to Z");
+        p("sort_name-desc", "নাম: উল্টো", "Name Z to A");
+        p("sort_size-desc", "বড় আগে", "Largest first");
+        p("sort_size-asc", "ছোট আগে", "Smallest first");
+        p("clear_done", "সম্পন্ন পরিষ্কার", "Clear completed");
+        p("clear_q", "সম্পন্ন %dটা তালিকা থেকে সরাবেন? ফাইল ফোনেই থাকবে।", "Remove %d completed downloads from the list? Files stay on the phone.");
+        p("rn_menu", "নাম বদলান", "Rename");
+        p("rn_title", "নতুন নাম", "New name");
+        p("rn_taken", "এই নামে ফাইল আগে থেকেই আছে", "A file with this name already exists");
+        p("rn_fail", "নাম বদলানো গেল না", "Could not rename the file");
+        p("zip_menu", "ZIP খুলুন", "Extract ZIP");
+        p("zip_set", "ZIP নিজে খুলবে", "Extract ZIP files automatically");
+        p("zip_set_hint", "ডাউনলোড শেষ হলে নতুন ফোল্ডারে খুলবে; ZIP ফাইলটাও থাকবে", "Into a new folder when the download finishes; the ZIP stays too");
+        p("zip_busy", "ZIP খোলা হচ্ছে…", "Extracting ZIP…");
+        p("zip_cut", "ZIP পুরোটা খোলা হয়নি", "ZIP was not fully extracted");
+        p("zip_ok", "খোলা হয়েছে: %s", "Extracted to: %s");
+        p("zip_why1", "ZIP-এ অনিরাপদ পথ, খোলা হয়নি", "Unsafe path in ZIP, not extracted");
+        p("zip_why2", "পাসওয়ার্ড দেওয়া বা ভাঙা ZIP, খোলা হয়নি", "Password protected or damaged ZIP");
+        p("zip_why3", "জায়গা কম, ZIP খোলা হয়নি", "Not enough space to extract");
+        p("zip_why4", "ZIP-এ অনেক বেশি ফাইল, খোলা হয়নি", "Too many files in the ZIP");
+        p("zip_why5", "ZIP খোলা যায়নি", "Could not extract the ZIP");
         p("mu_hi_morning", "সুপ্রভাত", "Good morning");
         p("mu_hi_day", "শুভ দিন", "Good afternoon");
         p("mu_hi_evening", "শুভ সন্ধ্যা", "Good evening");

@@ -1,7 +1,7 @@
 name: Windows list, multi-select and ZIP test
 on:
   push:
-    branches: [pc-multiselect-sort-unzip]
+    branches: [pc-multiselect-sort-unzip, six-features]
   workflow_dispatch:
 permissions:
   contents: write

@@ -5,6 +5,13 @@
   const page = typeof document !== 'undefined'; // main process থেকেও require করা হয় (ট্রে, নোটিফিকেশন)
   const D = {
     'অডিওর ভাষা': 'Audio language',
+    'নাম বদলান': 'Rename', 'নতুন নাম': 'New name', 'নতুন নাম দিন': 'Enter a new name',
+    'এই নামে ফাইল আগে থেকেই আছে': 'A file with this name already exists',
+    'এই ফাইলের নাম এখন বদলানো যাবে না': 'This file cannot be renamed right now',
+    'নাম বদলানো গেল না। ফাইলটা অন্য কোনো প্রোগ্রামে খোলা থাকলে বন্ধ করে আবার চেষ্টা করুন।': 'Could not rename. If the file is open in another program, close it and try again.',
+    'ব্যাকআপ': 'Backup', 'তালিকা ও সেটিংস': 'List and settings', 'ব্যাকআপ রাখুন': 'Save a backup', 'ব্যাকআপ থেকে ফেরান': 'Restore from backup',
+    'SmartDM আবার বসানোর আগে ব্যাকআপ রাখুন। পাসওয়ার্ড, কুকি আর Header ফাইলে থাকে না।': 'Save a backup before reinstalling SmartDM. Passwords, cookies and headers are not stored in the file.',
+    'এটা SmartDM-এর ব্যাকআপ ফাইল নয়': 'This is not a SmartDM backup file',
     'সাজান': 'Sort',
     'তারিখ: নতুন আগে': 'Date: newest first',
     'তারিখ: পুরনো আগে': 'Date: oldest first',
@@ -288,6 +295,9 @@
     [/^নতুন লিংকের ফাইল সাইজ \((\d+)\) আগের \((\d+)\) সাথে মেলে না$/, (m) => `The file size at the new link (${m[1]}) does not match the old one (${m[2]})`],
     [/^পোর্ট (\d+) অন্য প্রোগ্রাম ব্যবহার করছে$/, (m) => `Port ${m[1]} is being used by another program`],
     [/^সম্পন্ন — (.*)$/, (m) => `Completed — ${m[1]}`],
+    [/^(\d+)টা চলছে$/, (m) => `${m[1]} running`],
+    [/^(\d+)টা ডাউনলোডের ব্যাকআপ রাখা হয়েছে$/, (m) => `Backed up ${s1(m[1], 'download', 'downloads')}`],
+    [/^(\d+)টা ডাউনলোড আর সেটিংস ফিরেছে$/, (m) => `Restored ${s1(m[1], 'download', 'downloads')} and the settings`],
     [/^([\d.]+%) — SmartDM — (.+)$/, (m) => { const t = one(m[2]); return `${m[1]} — SmartDM — ${t == null ? m[2] : t}`; }],
     [/^SmartDM — (.+)$/, (m) => { const t = one(m[1]); return t == null ? null : `SmartDM — ${t}`; }],
   ];

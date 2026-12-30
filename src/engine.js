@@ -1018,6 +1018,70 @@ class DownloadManager extends EventEmitter {
     try { const size = fs.statSync(path.join(it.dir, it.filename)).size; if (size > 0) { it.status = 'done'; it.size = it.downloaded = size; it.percent = 100; it.finishedAt = Date.now(); } } catch (e) { /* ফাইল নেই */ }
   }
 
+  // ===== নাম বদলানো =====
+  // শেষ হওয়া ডাউনলোডের ফাইল; আগে থেকে থাকা কোনো ফাইলের ওপর কখনো লেখা হয় না
+  rename(id, name) {
+    const it = this.items.get(id);
+    if (!it || it.status !== 'done' || it.type === 'torrent' || (it.type === 'ftp' && (it.tfiles || []).length > 1) || (it.unzip && it.unzip.state === 'busy') || it.scan === 'scanning') throw new Error('এই ফাইলের নাম এখন বদলানো যাবে না');
+    const old = it.filename && this.resolveFile(it);
+    if (!old || !fs.statSync(old).isFile()) throw new Error('ফাইলটা পাওয়া যায়নি');
+    const typed = String(name || '').trim();
+    if (!typed.replace(/\./g, '').trim()) throw new Error('নতুন নাম দিন');
+    let next = sanitize(typed);
+    if (!next) throw new Error('নতুন নাম দিন');
+    const ext = path.extname(it.filename);
+    if (ext && ext.length <= 8 && !path.extname(next)) next += ext; // এক্সটেনশন না লিখলে আগেরটা থাকে
+    if (next === it.filename) return this._view(it);
+    const to = path.join(it.dir, next), taken = 'এই নামে ফাইল আগে থেকেই আছে';
+    const onlyCase = next.toLowerCase() === it.filename.toLowerCase();
+    if (!onlyCase) {
+      const reserved = [...this.items.values()].some((o) => o !== it && o.status !== 'done' && o.dir === it.dir && String(o.filename).toLowerCase() === next.toLowerCase());
+      if (reserved || fs.existsSync(to) || fs.existsSync(to + '.sdm')) throw new Error(taken);
+    }
+    try {
+      if (onlyCase) fs.renameSync(old, to);
+      else {
+        // link() আগে থেকে থাকা ফাইলের ওপর লেখে না (rename() লিখত)
+        let linked = false;
+        try { fs.linkSync(old, to); linked = true; } catch (e) { if (e.code === 'EEXIST') throw new Error(taken); }
+        if (linked) { try { fs.unlinkSync(old); } catch (e) { fs.unlinkSync(to); throw e; } }
+        else { if (fs.existsSync(to)) throw new Error(taken); fs.renameSync(old, to); } // FAT32/exFAT-এ link হয় না
+      }
+    } catch (e) {
+      if (e.message === taken) throw e;
+      throw new Error('নাম বদলানো গেল না। ফাইলটা অন্য কোনো প্রোগ্রামে খোলা থাকলে বন্ধ করে আবার চেষ্টা করুন।');
+    }
+    it.filename = next;
+    if (it.tfiles && it.type === 'ftp') it.tfiles = [next];
+    delete it.vstem; // পুরনো নামের টুকরো-ফাইলের হিসাব আর লাগে না
+    this._emit(it); this.saveNow();
+    return this._view(it);
+  }
+
+  // ===== ব্যাকআপ থেকে তালিকা ফেরানো =====
+  // আগের কোনো ডাউনলোড বদলায় না বা মোছে না; অসমাপ্তগুলো বিরতিতে থাকে, নিজে চালু হয় না
+  importItems(list) {
+    let added = 0;
+    const same = (a, b) => a.url === b.url && a.dir === b.dir && a.filename === b.filename;
+    for (const raw of list) {
+      const it = { ...raw };
+      if (this.items.has(it.id) || [...this.items.values()].some((o) => same(o, it))) continue;
+      it.headers = {}; it.speed = 0; it.createdAt = +it.createdAt || Date.now(); it.size = +it.size || 0;
+      it.filename = sanitize(it.filename || '') || '';
+      if (it.status !== 'done') {
+        it.status = 'paused';
+        it.scheduledAt = null; it.inQueue = false;
+        // একই নামের ফাইল থাকলে (অন্য কিছু হতে পারে) নতুন নামে শুরু, যাতে কিছু চাপা না পড়ে
+        if (it.filename && (it.type === 'file' || it.type === 'zip') && fs.existsSync(path.join(it.dir, it.filename))) { it.filename = this._freeName(it.dir, it.filename); it.segments = null; it.downloaded = 0; it.percent = 0; }
+        else if (it.filename && it.segments && !fs.existsSync(path.join(it.dir, it.filename + '.sdm'))) { it.segments = null; it.downloaded = 0; it.percent = 0; }
+      }
+      this.items.set(it.id, it);
+      this._emit(it); added++;
+    }
+    this.saveNow();
+    return added;
+  }
+
   // ===== ফাইল যাচাই (হ্যাশ) =====
   // নামানো শেষ হওয়া .zip পাশের ফোল্ডারে খোলা; অন্য কিছু হলে কিছুই করে না
   canUnzip(id) {

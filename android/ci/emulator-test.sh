@@ -204,6 +204,53 @@ if [ "$SUITE" = "gd" ]; then
   finish
 fi
 
+# একসাথে বাছা, সাজানো, সম্পন্ন পরিষ্কার, নাম বদলানো আর ZIP নিজে খোলা
+if [ "$SUITE" = "six" ]; then
+  python3 android/ci/six-files.py /tmp/six
+  python3 -m http.server 8098 --directory /tmp/six > /tmp/six.log 2>&1 &
+  SRV=$!
+  adb shell settings put global hide_error_dialogs 1
+  # পুরনো XML থেকে ভুল জায়গায় চাপ না পড়ে: প্রতিবার মুছে নতুন করে নেওয়া
+  dump() { rm -f /tmp/ui.xml; adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml 2>&1 | grep -v "dumped to" | tee -a "$REPORT"; adb pull /sdcard/ui.xml /tmp/ui.xml > /dev/null 2>&1; }
+  tap_text() {
+    for i in $(seq 1 30); do
+      dump
+      XY=$(python3 -I android/ci/find-text.py "$1" /tmp/ui.xml)
+      if [ -n "$XY" ]; then adb shell input tap $XY; log "tapped '$1'"; sleep 1; return 0; fi
+      sleep 1
+    done
+    log "NOT FOUND on screen: $1"; FAIL=1; return 1
+  }
+  check() { if eval "$2"; then log "$1 OK"; else log "$1 FAILED"; FAIL=1; fi; }
+  D=/sdcard/Download/SmartDM
+  count() { adb logcat -d -s SmartDM:* | grep -cE "$1"; }
+  wait_count() { for i in $(seq 1 "$3"); do [ "$(count "$1")" -ge "$2" ] && return 0; sleep 1; done; return 1; }
+  start_main --es test_theme dark --es test_lang bn --ei tab 0; sleep 20
+  get() { share "http://10.0.2.2:8098/$1" --ez test_autostart true; }
+  get pack.zip; check "UNZIP" 'wait_log "UNZIP ok" 90'
+  check "UNZIP FILES" '[ "$(adb shell cat $D/pack/a.txt)" = hello ] && [ "$(adb shell cat $D/pack/sub/b.txt)" = world ]'
+  get pack.zip; check "UNZIP SECOND" 'wait_count "UNZIP ok" 2 90'
+  check "UNZIP NEW FOLDER" 'adb shell ls "\"$D/pack (1)/a.txt\""'
+  get evil.zip; check "UNSAFE ZIP REFUSED" 'wait_log "UNZIP failed id=[0-9]+ why=1" 90'
+  check "NOTHING WRITTEN OUTSIDE" '! adb shell ls /sdcard/Download/evil.txt $D/evil.txt $D/evil/ok.txt 2>/dev/null | grep -q .'
+  get file2.bin; check "FILE ONE" 'wait_count "DONE id=" 4 90'; sleep 3; get file10.bin; check "FILE TWO" 'wait_count "DONE id=" 5 90'
+  start_main --es test_rename "'file2.bin|renamed.bin'"
+  check "RENAME" 'wait_log "RENAMED id=[0-9]+ name=renamed.bin" 30 && adb shell ls $D/renamed.bin && ! adb shell ls $D/file2.bin 2>/dev/null | grep -q .'
+  S10=$(adb shell stat -c %s $D/file10.bin | tr -d "\r")
+  start_main --es test_rename "'renamed.bin|file10.bin'"
+  check "RENAME REFUSES EXISTING" 'wait_log "RENAME refused" 30 && adb shell ls $D/renamed.bin && [ "$(adb shell stat -c %s $D/file10.bin | tr -d "\r")" = "$S10" ]'
+  start_main --ei tab 0; shot 80-six-list 3
+  tap_text "^সাজান"; shot 81-six-sort-menu 2; tap_text "^নাম: ক থেকে"; shot 82-six-sorted-name 3
+  tap_text "^বাছুন$"; tap_text "^সব বাছুন$"; shot 83-six-selected 2
+  tap_text "^বাতিল$"; tap_text "^সম্পন্ন পরিষ্কার"; shot 84-six-clear-ask 2; tap_text "^(ঠিক আছে|ওকে|OK)$"; shot 85-six-cleared 3
+  check "FILES KEPT AFTER CLEAR" 'adb shell ls $D/renamed.bin $D/file10.bin $D/pack.zip'
+  adb shell ls -R $D | tee -a "$REPORT"
+  log "---- SmartDM log ----"
+  adb logcat -d -s SmartDM:* | cut -c1-300 | tee -a "$REPORT"
+  kill $SRV 2>/dev/null
+  finish
+fi
+
 if [ "$SUITE" = "orb" ]; then
   adb shell settings put global hide_error_dialogs 1   # ইমুলেটরের নিজের "isn't responding" জানালা যেন ছবি না ঢাকে
   adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1

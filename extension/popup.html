@@ -1,11 +1,14 @@
 <!doctype html><meta charset="utf-8"><style>
 body{width:280px;font-family:"Segoe UI","Nirmala UI",sans-serif;margin:0;padding:14px;color:#1d2433}h3{margin:0 0 8px;color:#1a56db}
 button{width:100%;padding:8px;margin-top:8px;border:0;border-radius:6px;background:#1a56db;color:#fff;font:inherit;cursor:pointer}button:disabled{background:#aab}
-.m{display:block;width:100%;text-align:left;background:#eef3ff;color:#1d2433;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}label{display:flex;gap:8px;align-items:center;margin-top:8px}.s{font-size:13px}.ok{color:#16a34a}.no{color:#dc2626}</style>
+.m{display:block;width:100%;text-align:left;background:#eef3ff;color:#1d2433;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}label{display:flex;gap:8px;align-items:center;margin-top:8px}.s{font-size:13px}.ok{color:#16a34a}.no{color:#dc2626}
+details{margin-top:8px}.sk{display:flex;justify-content:space-between;align-items:center;margin-top:4px;overflow-wrap:anywhere}.sk button{width:auto;padding:2px 8px;margin:0 0 0 8px}form{display:flex;gap:6px;margin-top:6px}form input{flex:1;min-width:0;padding:6px;font:inherit}form button{width:auto;margin:0;padding:6px 10px}</style>
 <h3>SmartDM</h3><div class="s" id="st">যাচাই হচ্ছে…</div>
 <label><input type="checkbox" id="cap"> ব্রাউজারের ডাউনলোড SmartDM ধরবে</label>
 <label><input type="checkbox" id="fbtn"> ভিডিওর ভাসমান বোতাম দেখাও</label>
 <label id="sitebox" hidden><input type="checkbox" id="fsite"> এই সাইটেও দেখাও</label>
+<label id="skipbox" hidden><input type="checkbox" id="skip"> এই সাইটে ব্রাউজারই নামাবে</label>
+<details class="s" id="skipList"><summary>বাদ রাখা সাইট (<span id="skipN">0</span>)</summary><div id="skips"></div><form id="skipAdd"><input id="skipHost" placeholder="example.com" autocomplete="off"><button>যোগ</button></form></details>
 <div class="s"><a href="#" id="freset">বোতামের জায়গা আগের মতো করুন</a></div>
 <button id="vid" disabled>এই পেজের ভিডিও ডাউনলোড</button><button id="all" disabled>এই পেজের সব লিংক নামান</button><div id="media"></div><div class="s" id="msg"></div>
 <script src="popup.js"></script>

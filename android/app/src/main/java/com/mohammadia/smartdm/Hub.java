@@ -171,6 +171,7 @@ public final class Hub {
         if (j != null) j.cancel();
         synchronized (items) { items.remove(it); }
         db.delete(id);
+        ZipOpen.forget(id);
         new Thread(() -> {
             try { Thread.sleep(800); } catch (InterruptedException ignored) { }
             Store.deleteTemp(it);
@@ -216,7 +217,7 @@ public final class Hub {
     public static int countQueued() { int n = 0; for (Item it : snapshot()) if (it.status == Item.QUEUED) n++; return n; }
     /** এখন কাজ আছে কিনা (অপেক্ষার ডাউনলোড চলতে না পারলে নেই, তখন নোটিফিকেশন সরে যায় আর ফোন পরে জাগায়) */
     public static boolean busy() {
-        if (countActive() > 0) return true;
+        if (countActive() > 0 || ZipOpen.busy.get() > 0) return true;
         if (countQueued() == 0) return false;
         if (Gate.reason() != null) return false;
         long now = System.currentTimeMillis();
@@ -355,6 +356,7 @@ public final class Hub {
         android.util.Log.i("SmartDM", "DONE id=" + it.id + " kind=" + it.kind + " size=" + it.total + " name=" + it.name + " uri=" + it.finalUri);
         if (h != null) h.post(Hub::schedule);
         DownloadService.notifyDone(app, it);
+        if (PrefsX.autoUnzip()) ZipOpen.start(app, it);
         if (Prefs.vibrate()) {
             try {
                 Vibrator v = (Vibrator) app.getSystemService(Context.VIBRATOR_SERVICE);

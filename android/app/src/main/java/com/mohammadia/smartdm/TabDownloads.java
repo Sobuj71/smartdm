@@ -33,6 +33,11 @@ public class TabDownloads {
     View restoreBtn;
     final LinearLayout notifCard;
     private String shownShape = "";
+    // একসাথে বাছা
+    boolean selecting;
+    final java.util.HashSet<Long> picked = new java.util.HashSet<>();
+    final LinearLayout toolRow, selRow;
+    final TextView sortChip, clearChip, selCount;
 
     public TabDownloads(Activity a) {
         this.a = a;
@@ -127,6 +132,26 @@ public class TabDownloads {
         types = new ListFilter(a, this::rebuild);
         root.addView(types.view, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 10));
 
+        // সাজানো, সম্পন্ন পরিষ্কার, একসাথে বাছা
+        toolRow = Ui.row(a);
+        sortChip = Ui.chip(a, "", false, this::sortMenu);
+        clearChip = Ui.chip(a, T.s("clear_done"), false, v -> clearDone());
+        toolRow.addView(Ui.chip(a, T.s("sel_start"), false, v -> startSelect(-1)), Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 0, 8, 0));
+        toolRow.addView(sortChip, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 0, 8, 0));
+        toolRow.addView(clearChip);
+        android.widget.HorizontalScrollView th = new android.widget.HorizontalScrollView(a);
+        th.setHorizontalScrollBarEnabled(false);
+        th.addView(toolRow);
+        root.addView(th, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 10));
+        selRow = Ui.row(a);
+        selCount = Ui.one(a, "", 14, Pal.text, true);
+        selRow.addView(selCount, Ui.lpw(1));
+        selRow.addView(Ui.chip(a, T.s("sel_all"), false, v -> pickAll()), Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 0, 8, 0));
+        selRow.addView(Ui.chip(a, T.s("sel_remove"), false, v -> removePicked()), Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 0, 8, 0));
+        selRow.addView(Ui.chip(a, T.s("cancel"), false, v -> stopSelect()));
+        selRow.setVisibility(View.GONE);
+        root.addView(selRow, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 10));
+
         list = Ui.col(a);
         root.addView(list);
 
@@ -169,7 +194,10 @@ public class TabDownloads {
         java.util.Collections.sort(out, (x, y) -> {
             int g = group(x) - group(y);
             if (g != 0) return g;
-            return group(x) == 2 ? Long.compare(y.finished, x.finished) : 0;
+            String key = PrefsX.sort();
+            if (key.equals("date-desc")) return group(x) == 2 ? Long.compare(y.finished, x.finished) : 0;
+            return ListSort.compare(key, x.name.isEmpty() ? x.url : x.name, x.total, group(x) == 2 ? x.finished : x.created,
+                    y.name.isEmpty() ? y.url : y.name, y.total, group(y) == 2 ? y.finished : y.created);
         });
         return out;
     }
@@ -194,6 +222,11 @@ public class TabDownloads {
         rows.clear();
         List<Item> vis = visible();
         shownShape = shape(vis);
+        // পর্দায় নেই এমন কিছু বাছা থাকে না, যাতে না-দেখা ফাইল মুছে না যায়
+        java.util.HashSet<Long> here = new java.util.HashSet<>();
+        for (Item it : vis) here.add(it.id);
+        picked.retainAll(here);
+        toolbar(vis);
         int[] n = new int[3];
         for (Item it : vis) n[group(it)]++;
         int last = -1;
@@ -204,13 +237,91 @@ public class TabDownloads {
                 String head = T.f(g == 0 ? "x_sec_active" : g == 1 ? "x_sec_wait" : "x_sec_done", n[g]);
                 list.addView(Ui.one(a, head, 13, g == 0 ? Pal.accent : g == 2 ? Pal.green : Pal.sub, true), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 4, 2, 0, 8));
             }
-            ItemRow r = new ItemRow(a, it);
+            ItemRow r = new ItemRow(a, it, this);
             rows.put(it.id, r);
             list.addView(r.view, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 10));
         }
         empty.setVisibility(rows.isEmpty() && types.idle() ? View.VISIBLE : View.GONE);
         if (restoreBtn != null) restoreBtn.setVisibility(Restore.noneDone() ? View.VISIBLE : View.GONE);
         types.noMatch(rows.isEmpty() && !types.idle());
+    }
+
+    // ---------------- একসাথে বাছা, সাজানো ----------------
+    void toolbar(List<Item> vis) {
+        sortChip.setText(T.f("sort_by", T.s("sort_" + PrefsX.sort())));
+        boolean anyDone = false;
+        for (Item it : vis) if (it.status == Item.DONE && !Vault.has(it)) anyDone = true;
+        clearChip.setVisibility(anyDone ? View.VISIBLE : View.GONE);
+        ((View) toolRow.getParent()).setVisibility(!selecting && !vis.isEmpty() ? View.VISIBLE : View.GONE);
+        selRow.setVisibility(selecting ? View.VISIBLE : View.GONE);
+        selCount.setText(T.f("sel_count", picked.size()));
+    }
+
+    void startSelect(long id) {
+        selecting = true;
+        picked.clear();
+        if (id >= 0) picked.add(id);
+        rebuild();
+    }
+
+    void stopSelect() {
+        selecting = false;
+        picked.clear();
+        rebuild();
+    }
+
+    void toggle(long id) {
+        if (!picked.remove(id)) picked.add(id);
+        selCount.setText(T.f("sel_count", picked.size()));
+        ItemRow r = rows.get(id);
+        Item it = Hub.get(id);
+        if (r != null && it != null) r.update(it);
+    }
+
+    void pickAll() {
+        picked.addAll(rows.keySet());
+        rebuild();
+    }
+
+    void sortMenu(View anchor) {
+        android.widget.PopupMenu pm = new android.widget.PopupMenu(a, anchor);
+        for (int i = 0; i < ListSort.KEYS.length; i++) pm.getMenu().add(0, i, i, T.s("sort_" + ListSort.KEYS[i]));
+        pm.setOnMenuItemClickListener(m -> { PrefsX.sort(ListSort.KEYS[m.getItemId()]); rebuild(); return true; });
+        pm.show();
+    }
+
+    void removePicked() {
+        if (picked.isEmpty()) return;
+        java.util.ArrayList<Long> ids = new java.util.ArrayList<>(picked);
+        new android.app.AlertDialog.Builder(a)
+                .setTitle(T.f("sel_q", ids.size()))
+                .setMessage(T.s("sel_q_hint"))
+                .setPositiveButton(T.s("sel_list_only"), (d, w) -> removeMany(ids, false))
+                .setNegativeButton(T.s("sel_with_files"), (d, w) -> removeMany(ids, true))
+                .setNeutralButton(T.s("cancel"), null)
+                .show();
+    }
+
+    void clearDone() {
+        java.util.ArrayList<Long> ids = new java.util.ArrayList<>();
+        for (Item it : visible()) if (it.status == Item.DONE && !Vault.has(it)) ids.add(it.id);
+        if (ids.isEmpty()) return;
+        new android.app.AlertDialog.Builder(a)
+                .setMessage(T.f("clear_q", ids.size()))
+                .setPositiveButton(T.s("ok"), (d, w) -> removeMany(ids, false))
+                .setNegativeButton(T.s("cancel"), null)
+                .show();
+    }
+
+    void removeMany(List<Long> ids, boolean files) {
+        // আগে যেগুলো চলছে না, যাতে মাঝে অপেক্ষার কোনোটা চালু না হয়ে যায়
+        for (int pass = 0; pass < 2; pass++) for (long id : ids) {
+            Item it = Hub.get(id);
+            if (it == null || it.isActive() != (pass == 1)) continue;
+            if (!files && Vault.has(it)) continue;   // গোপন ফাইল তালিকা থেকে সরালে আর পাওয়া যেত না
+            Hub.remove(id, files);
+        }
+        stopSelect();
     }
 
     public void showClip(String link) {

@@ -127,6 +127,10 @@ public class MainActivity extends Activity {
                 android.util.Log.i("SmartDM", "READ name=" + it.name + " bytes=" + n + " size=" + it.total);
             }
         }).start();
+        if (i.hasExtra("test_rename")) {   // "পুরনো নাম|নতুন নাম"
+            String[] r = i.getStringExtra("test_rename").split("\\|");
+            h.postDelayed(() -> { for (Item x : Hub.snapshot()) if (r.length == 2 && x.name.equals(r[0])) { Rename.run(this, x, r[1], () -> { if (tDl != null) tDl.rebuild(); }); break; } }, 600);
+        }
         if (i.getBooleanExtra("test_open_detail", false)) {
             java.util.List<Item> all = Hub.snapshot();
             if (!all.isEmpty()) h.postDelayed(() -> startActivity(new Intent(this, DetailActivity.class).putExtra("id", all.get(0).id)), 400);
@@ -326,6 +330,7 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if (tab == 0 && tDl != null && tDl.selecting) { tDl.stopSelect(); return; }
         if (tab == 1 && tBr != null && tBr.back()) return;
         if (tab == 4 && tMu != null && tMu.back()) return;
         if (tab != 0) { select(0); return; }

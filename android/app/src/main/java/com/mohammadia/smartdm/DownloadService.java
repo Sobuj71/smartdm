@@ -69,7 +69,7 @@ public class DownloadService extends Service {
                 .setContentIntent(pi)
                 .setShowWhen(false);
         if (active == 0) {
-            b.setContentTitle("SmartDM").setContentText(queued > 0 ? T.f("n_waiting", queued) : T.s("n_ready"));
+            b.setContentTitle("SmartDM").setContentText(ZipOpen.busy.get() > 0 ? T.s("zip_busy") : queued > 0 ? T.f("n_waiting", queued) : T.s("n_ready"));
         } else {
             String title = active == 1 && first != null ? first.name : T.f("n_running", active);
             String txt = Fmt.speed(Hub.totalSpeed);
