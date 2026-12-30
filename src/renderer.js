@@ -256,7 +256,7 @@ $('#doAdd').onclick = async () => {
 };
 
 // সেটিংস
-$('#btnSet').onclick = async () => { const s = await dm.settings(); $('#sDir').value = s.defaultDir; $('#sMax').value = s.maxActive; $('#sSeg').value = s.maxSegments; $('#sLim').value = Math.round((s.speedLimit || 0) / 1024); $('#ytHint').textContent = s.ytdlpFound ? 'ভিডিও ডাউনলোড: yt-dlp পাওয়া গেছে ✔' : 'ভিডিও ডাউনলোডের জন্য bin ফোল্ডারে yt-dlp.exe দিন।'; $('#sAuto').checked = await dm.getAutostart();
+$('#btnSet').onclick = async () => { const s = await dm.settings(); $('#sDir').value = s.defaultDir; $('#sMax').value = s.maxActive; $('#sSeg').value = s.maxSegments; $('#sLim').value = Math.round((s.speedLimit || 0) / 1024); $('#ytHint').textContent = s.ytdlpFound ? 'ভিডিও ডাউনলোড: yt-dlp পাওয়া গেছে ✔' : 'ভিডিও ডাউনলোডের জন্য bin ফোল্ডারে yt-dlp.exe দিন।'; $('#sAuto').checked = await dm.getAutostart(); const ev = await dm.engineVersion(); $('#ytVer').textContent = ev ? '(' + ev + ')' : '';
   const o = s.opt; $('#sAsk').checked = o.askFirst !== false; $('#sTheme').value = o.theme; $('#sClip').checked = o.clipboard; $('#sNotify').checked = o.notify; if ($('#sDoneDlg')) $('#sDoneDlg').checked = o.doneDialog !== false; $('#sStats').checked = o.stats !== false; $('#sAv').checked = o.avScan; $('#sAvPath').value = o.avPath || '';
   $('#pxOn').checked = o.proxy.enabled; $('#pxHost').value = o.proxy.host; $('#pxPort').value = o.proxy.port; $('#pxUser').value = o.proxy.user; $('#pxPass').value = o.proxy.pass;
   $('#mirGit').value = (o.mirrors && o.mirrors.github) || ''; $('#mirHf').value = (o.mirrors && o.mirrors.hf) || '';

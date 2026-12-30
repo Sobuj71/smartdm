@@ -2,10 +2,11 @@
 const { app, BrowserWindow, ipcMain, dialog, shell, Tray, Menu, nativeImage, clipboard, Notification, net, powerSaveBlocker } = require('electron');
 const path = require('path');
 const fs = require('fs');
-const { DownloadManager, startApi, setProxy, expandBatch, setAltOpener, setMirrors, setProfile, setDns } = require('./engine');
+const { DownloadManager, open: openUrl, startApi, setProxy, expandBatch, setAltOpener, setMirrors, setProfile, setDns } = require('./engine');
 const { makeChromiumOpener } = require('./chromium-net');
 const { execFile, spawn } = require('child_process');
 const cfgExt = require('./config');
+const { createEngineUpdater } = require('./ytupdate');
 const { SIZES, POPUP_SHORT, fitSize } = require('./win-size');
 const I18N = require('./i18n');
 const STATS_URL = 'https://smartdm.sksobuj7171.workers.dev/api/ping';
@@ -70,6 +71,8 @@ function createWindow() {
   win.loadFile(path.join(__dirname, 'index.html'));
   win.on('close', (e) => { if (!quitting) { e.preventDefault(); win.hide(); } });
   win.on('closed', () => { win = null; });
+  // Windows বন্ধ বা রিস্টার্টে before-quit আসে না; এখানেই অবস্থা সেভ, যাতে পরের বার ডাউনলোড নিজে চলে
+  win.on('session-end', () => { if (manager) manager.shutdown(); });
 }
 
 app.on('second-instance', showWin);
@@ -282,6 +285,18 @@ app.whenReady().then(async () => {
       if (it.scan === 'threat' && Notification.isSupported()) new Notification({ title: L('⚠ ভাইরাস পাওয়া গেছে'), body: (v.filename || '') + ' — ' + L('Windows Defender ব্যবস্থা নিয়েছে'), icon: nativeImage.createFromPath(APP_PNG) }).show();
     });
   });
+
+  // ভিডিও ইঞ্জিন নিজে হালনাগাদ (শুধু Windows; পরীক্ষার জন্য SMARTDM_YTDLP দিলে বন্ধ)
+  let engineUp = null;
+  if (process.platform === 'win32' && !process.env.SMARTDM_YTDLP) {
+    engineUp = createEngineUpdater({ dir: path.join(dataDir, 'engine'), bundled: binPath('yt-dlp.exe'), open: openUrl,
+      onUse: (file) => { if (file) manager.settings.ytdlpPath = file; }, allowed: () => !manager.capReached(), count: (n) => manager._count(n) });
+    setTimeout(() => engineUp.check(), 45000).unref();
+    setInterval(() => engineUp.check(), 6 * 60 * 60 * 1000).unref();
+  }
+  ipcMain.handle('dm:engineVersion', () => (engineUp ? engineUp.version() : null));
+  // থেমে যাওয়া ডাউনলোড আবার চালু, আগে নতুন ভিডিও ইঞ্জিনটা বেছে নিয়ে
+  Promise.resolve(engineUp && engineUp.activate()).then(() => manager.resumeInterrupted());
 
   // ক্লিপবোর্ড মনিটর
   lastClip = clipboard.readText();
