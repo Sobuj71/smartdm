@@ -50,6 +50,12 @@ function cellsHtml(i) {
   } else { const p = i.percent / 100 * N; for (let k = 0; k < N; k++) fill[k] = Math.max(0, Math.min(1, p - k)); }
   return '<div class="cells">' + fill.map((f) => `<i><b style="width:${Math.min(100, f * 100).toFixed(0)}%"></b></i>`).join('') + '</div>';
 }
+function rowBtns(i) {
+  const run = ['downloading', 'queued', 'waiting'].includes(i.status);
+  const b = (a, t, d) => `<button type="button" data-r="${a}" title="${t}" aria-label="${t}">${SVG(d)}</button>`;
+  const main = i.status === 'done' ? '' : run ? b('pause', i.type === 'live' ? 'রেকর্ড থামান' : 'বিরতি', '<path d="M8 5v14M16 5v14"/>') : b('resume', 'আবার চালু', '<path d="M7 5l12 7-12 7z"/>');
+  return `<span class="ract">${main}${b('del', 'মুছুন', '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>')}</span>`;
+}
 function row(i) {
   const c = catOf(i), ext = (extOf(i.filename || urlName(i.url)) || (i.type === 'video' ? 'vid' : '')).toUpperCase().slice(0, 4);
   const name = i.filename || (i.type !== 'video' && urlName(i.url)) || '(নাম নির্ধারণ হচ্ছে…)';
@@ -63,7 +69,7 @@ function row(i) {
   const tag = (i.scan && SCAN[i.scan] ? `<span class="tag ${SCAN[i.scan][0]}">${SCAN[i.scan][1]}</span>` : '')
     + (i.check ? `<span class="tag ${i.check.ok ? 'ok' : 'bad'}">${i.check.ok ? 'হ্যাশ মিলেছে' : 'হ্যাশ মেলেনি'}</span>` : '');
   return `<tr class="row st-${i.status}${selected === i.id ? ' sel' : ''}" data-id="${i.id}"${i.status === 'done' ? ' draggable="true"' : ''}>
-  <td><div class="fname">${(window.SDMX && SDMX.icon(i, render)) || `<div class="ft c-${c}">${esc(ext)}</div>`}<span class="nm" title="${esc(i.note ? name + ' — ' + i.note : name)}">${esc(name)}${i.note ? `<small class="note">${esc(i.note)}</small>` : ''}</span>${tag}</div></td>
+  <td><div class="fname">${(window.SDMX && SDMX.icon(i, render)) || `<div class="ft c-${c}">${esc(ext)}</div>`}<span class="nm" title="${esc(i.note ? name + ' — ' + i.note : name)}">${esc(name)}${i.note ? `<small class="note">${esc(i.note)}</small>` : ''}</span>${tag}${rowBtns(i)}</div></td>
   <td>${i.size ? fmt(i.size) : '—'}</td>
   <td${i.status === 'error' ? ' class="bad"' : ''}><div class="st2"><span>${st}</span>${sub ? `<small title="${esc(sub)}">${esc(sub)}</small>` : ''}</div></td>
   <td>${prog}<div class="psub">${psub}</div></td>
@@ -92,9 +98,29 @@ $('#btnRemove').onclick = () => { if (selected && items.get(selected)) askDelete
 $('#btnOpenDir').onclick = () => (selected && items.get(selected) ? dm.openFolder(selected) : dm.openDir());
 
 $('#list').addEventListener('click', (e) => { const c = e.target.closest('tr.row'); if (!c) return; selected = c.dataset.id; render(); });
-$('#list').addEventListener('dblclick', (e) => { const c = e.target.closest('tr.row'); if (!c) return; const i = items.get(c.dataset.id); if (i.status === 'done') dm.openFile(i.id); else dm.popup(i.id); });
+$('#list').addEventListener('dblclick', (e) => { const c = e.target.closest('tr.row'); if (!c || e.target.closest('button')) return; const i = items.get(c.dataset.id); if (i.status === 'done') dm.openFile(i.id); else dm.popup(i.id); });
 document.addEventListener('keydown', (e) => { if (e.key === 'Delete' && selected && !document.querySelector('dialog[open]') && document.activeElement.tagName !== 'INPUT') askDelete(selected); });
-function askDelete(id) { const i = items.get(id); if (!i) return; if (!confirm(T('তালিকা থেকে সরাবেন?'))) return; dm.remove(id, i.status !== 'done' && confirm(T('অসম্পূর্ণ ফাইলটিও মুছে ফেলবেন?'))); if (selected === id) selected = null; }
+async function askDelete(id) {
+  const i = items.get(id); if (!i) return;
+  if (!confirm(T('তালিকা থেকে সরাবেন?'))) return;
+  const done = i.status === 'done', torrent = i.type === 'torrent' || i.type === 'ftp';
+  const del = confirm(T(!done ? 'অসম্পূর্ণ ফাইলটিও মুছে ফেলবেন?' : torrent ? 'ফাইলটিও কম্পিউটার থেকে স্থায়ীভাবে মুছে ফেলবেন?' : 'ফাইলটিও কম্পিউটার থেকে মুছে ফেলবেন? (Recycle Bin-এ যাবে)'));
+  const r = await dm.remove(id, del);
+  if (r && !r.ok) alert(r.error);
+  else if (selected === id) selected = null;
+}
+
+// সারির বোতাম। চলার সময় তালিকা ঘনঘন নতুন করে আঁকা হয় বলে click হারিয়ে যেতে পারে, তাই mousedown
+$('#list').addEventListener('mousedown', (e) => {
+  const b = e.target.closest('button[data-r]'); if (!b || e.button !== 0) return;
+  e.preventDefault(); rowAct(b);
+});
+// কিবোর্ডে (Enter/Space) চাপলে
+$('#list').addEventListener('click', (e) => { const b = e.target.closest('button[data-r]'); if (b && e.detail === 0) rowAct(b); });
+function rowAct(b) {
+  const id = b.closest('tr.row').dataset.id, a = b.dataset.r;
+  if (a === 'del') setTimeout(() => askDelete(id)); else if (a === 'pause') dm.pause(id); else dm.resume(id);
+}
 
 // রাইট-ক্লিক মেনু
 $('#list').addEventListener('contextmenu', (e) => {

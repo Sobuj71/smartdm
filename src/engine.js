@@ -292,7 +292,8 @@ class DownloadManager extends EventEmitter {
       segs: !own && i.segments && i.size > 0 ? i.segments.map((g) => [g.start / i.size, (g.end - g.start + 1) / i.size, Math.min(1, g.downloaded / (g.end - g.start + 1))]) : null };
   }
 
-  _emit(i) { this.emit('update', this._view(i)); this._saveSoon(); }
+  // মুছে ফেলা ডাউনলোডের পেছনের কাজ পরে শেষ হলেও তাকে আর তালিকায় ফেরত পাঠানো হয় না
+  _emit(i) { if (this.items.get(i.id) !== i) return; this.emit('update', this._view(i)); this._saveSoon(); }
 
   async add({ url, filename, dir, headers = {}, video = false, scheduledAt = null, referrer, cookie, format, user, pass, queue = false, subs = false, note = '', category = '', maxSegments = 0, limit = 0, paused = false, hash = '', record = false, zipEntry = null, subLangs: wantSubs = null, audioLang = '', cut = null, headerText = '', insecure = false }) {
     url = (url || '').trim();
@@ -638,15 +639,36 @@ class DownloadManager extends EventEmitter {
   }
 
   remove(id, deleteFile = false) {
-    const it = this.items.get(id); if (!it) return;
+    const it = this.items.get(id);
+    if (!it) { this.emit('removed', id); return; } // পর্দায় থেকে যাওয়া পুরনো সারিও সরে যায়
     const c = this.ctl.get(id);
     if (c) this._abort(c);
     this.items.delete(id); this.ctl.delete(id);
-    if (deleteFile && (it.type === 'torrent' || it.type === 'ftp')) torrent.removeFiles(it.dir, it.tfiles);
-    else if (deleteFile && it.filename) {
-      for (const p of [path.join(it.dir, it.filename), path.join(it.dir, it.filename + '.sdm')]) { try { fs.unlinkSync(p); } catch (e) { /* ignore */ } }
+    if (deleteFile) {
+      // চলতে থাকা ডাউনলোডের ফাইল তখনও খোলা থাকে (বিশেষ করে Windows-এ), তাই কাজ থামার পরে মোছা
+      if (c && c.finished) {
+        let wiped = false; const once = () => { if (wiped) return; wiped = true; clearTimeout(t); this._deleteFiles(it); };
+        const t = setTimeout(once, 5000); c.finished.then(once);
+      } else this._deleteFiles(it);
     }
     this.emit('removed', id); this.saveNow();
+  }
+
+  _deleteFiles(it, tries = 0) {
+    if (it.type === 'torrent' || it.type === 'ftp') return torrent.removeFiles(it.dir, it.tfiles);
+    const paths = it.filename ? [path.join(it.dir, it.filename), path.join(it.dir, it.filename + '.sdm')] : [];
+    if (it.type === 'zip' && it.filename) paths.push(path.join(it.dir, it.filename + '.part'));
+    // yt-dlp-র অর্ধেক নামা টুকরো (.part, .ytdl, .f137.mp4); একই নামের অন্য ডাউনলোড থাকলে হাত দেওয়া হয় না
+    if (it.type === 'video' && it.vstem && ![...this.items.values()].some((o) => o.vstem === it.vstem && o.dir === it.dir)) {
+      try {
+        for (const n of fs.readdirSync(it.dir)) {
+          if (n.startsWith(it.vstem + '.') && /^\.(f[\w-]+\.|temp\.)\w+|\.(part|ytdl)$|\.part-Frag\d+/.test(n.slice(it.vstem.length))) paths.push(path.join(it.dir, n));
+        }
+      } catch (e) { /* ফোল্ডার নেই */ }
+    }
+    let busy = false;
+    for (const p of paths) try { fs.unlinkSync(p); } catch (e) { if (e.code !== 'ENOENT') busy = true; }
+    if (busy && tries < 5) setTimeout(() => this._deleteFiles(it, tries + 1), 700);
   }
 
   _abort(c) {
@@ -659,6 +681,7 @@ class DownloadManager extends EventEmitter {
   async _start(it) {
     const c = { aborted: false, reqs: new Set(), bytesTick: 0, fd: null, proc: null };
     this.ctl.set(it.id, c);
+    let finished; c.finished = new Promise((r) => (finished = r));
     it.status = 'downloading'; it.error = null; this._emit(it);
     try {
       // ব্রাউজার থেকে সরাসরি আসা লাইভ .m3u8: সাধারণ ভিডিওর বদলে রেকর্ড
@@ -677,6 +700,7 @@ class DownloadManager extends EventEmitter {
       }
     } finally {
       if (c.fd) { try { await c.fd.close(); } catch (e) { /* ignore */ } }
+      finished();
       this.ctl.delete(it.id);
       this._emit(it); this.saveNow();
       if (it.status === 'done' && !c.aborted && it.expect) { try { await this.verify(it.id, it.expect); } catch (e) { /* ফোল্ডার হলে যাচাই হয় না */ } }
@@ -1087,7 +1111,7 @@ class DownloadManager extends EventEmitter {
       const range = it.cut ? ` ${it.cut[0]}s-${it.cut[1]}s` : ''; // অংশের নাম আলাদা, যাতে পুরো ভিডিওর ফাইলের ওপর না পড়ে
       const tpl = 'download:SDM %(progress._percent_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s';
       const args = ['--no-playlist', '--newline', '--no-colors', '--no-simulate', '-P', it.dir, '-o', `%(title).150B [%(id)s]${range}.%(ext)s`,
-        '--progress-template', tpl, '--print', 'after_move:SDMFILE %(filepath)s', '--print', 'pre_process:SDMTITLE %(title)s', '--print', 'pre_process:SDMID %(id)s', '--continue', '--progress'];  // --print চুপ করিয়ে দেয়, --progress দিলে স্পিড/শতাংশ আসে
+        '--progress-template', tpl, '--print', 'after_move:SDMFILE %(filepath)s', '--print', 'pre_process:SDMTITLE %(title)s', '--print', 'pre_process:SDMID %(id)s', '--print', 'before_dl:SDMDEST %(filename)s', '--continue', '--progress'];  // --print চুপ করিয়ে দেয়, --progress দিলে স্পিড/শতাংশ আসে
       const yb = this._ytBase(); args.push(...yb.args);
       const hq = /^h(\d{3,4})$/.exec(it.format || ''); if (hq) it.format = this._ytFormat(+hq[1]); // প্লেলিস্টে বাছাই করা মান (h720 ইত্যাদি)
       const mp3 = it.format === 'mp3';
@@ -1121,6 +1145,7 @@ class DownloadManager extends EventEmitter {
           const d = num(dl); this._count(d >= (c.lastDl || 0) ? d - (c.lastDl || 0) : d); c.lastDl = d; // ভিডিও আর অডিও আলাদা নামলে দ্বিতীয়টা শূন্য থেকে শুরু হয়
           it.percent = num(pct); it.downloaded = d; it.size = num(tb) || num(te) || it.size; it.speed = num(sp); c.bytesTick = 0;
         } else if (line.startsWith('SDMFILE ')) { const f = line.slice(8).trim(); it.filename = path.basename(f); it.dir = path.dirname(f); }
+        else if (line.startsWith('SDMDEST ')) { const f = path.basename(line.slice(8).trim()); it.vstem = f.slice(0, f.length - path.extname(f).length); this._saveSoon(); }
         else if (line.startsWith('SDMID ')) { c.vid = line.slice(6).trim(); }
         else if (line.startsWith('SDMTITLE ')) { if (!it.filename) it.filename = line.slice(9).trim(); }
       };

@@ -64,7 +64,7 @@
     'পিয়ার খোঁজা হচ্ছে…': 'Looking for peers…', 'সিডার': 'seeds',
     'অগ্রগতি (কানেকশন অনুযায়ী)': 'Progress (per connection)', 'অজানা': 'Unknown', 'অন্ধকার (ডার্ক)': 'Dark',
     'অন্য স্ক্যানার': 'Other scanner', 'অন্যান্য': 'Other', 'অপেক্ষায়': 'Queued', 'অপেক্ষায়…': 'Waiting…',
-    'অবস্থা': 'Status', 'অবস্থা / তথ্য': 'Status / info', 'অসম্পূর্ণ ফাইলটিও মুছে ফেলবেন?': 'Also delete the incomplete file?',
+    'অবস্থা': 'Status', 'অবস্থা / তথ্য': 'Status / info', 'অসম্পূর্ণ ফাইলটিও মুছে ফেলবেন?': 'Also delete the incomplete file?', 'ফাইলটিও কম্পিউটার থেকে স্থায়ীভাবে মুছে ফেলবেন?': 'Also permanently delete the file from this computer?', 'ফাইলটিও কম্পিউটার থেকে মুছে ফেলবেন? (Recycle Bin-এ যাবে)': 'Also delete the file from this computer? (it goes to the Recycle Bin)', 'ফাইলটা মোছা গেল না। অন্য কোনো প্রোগ্রামে খোলা থাকলে বন্ধ করে আবার চেষ্টা করুন।': 'Could not delete the file. If it is open in another program, close it and try again.',
     'অ্যান্টিভাইরাস': 'Antivirus', 'আবার চালু (resume)': 'Resume', 'আবার ডাউনলোড': 'Download again', 'আলো (লাইট)': 'Light',
     'ইউজার নাম': 'User name', 'এই ডাউনলোডের স্পিড সীমিত করুন': 'Limit the speed of this download',
     'একবার করলেই হবে। চালু হলে এই বার্তা নিজে সরে যাবে।': 'You only need to do this once. This message goes away when it is on.',

@@ -450,3 +450,10 @@ html[lang=en] .c-name{width:19%}html[lang=en] .c-cat{width:12%}html[lang=en] .c-
 
 /* ভিডিওর সাবটাইটেল বাছাই */
 .sdmx-subs { display: flex; flex-wrap: wrap; gap: 6px 14px; max-height: 96px; overflow: auto; margin-top: 4px; }
+
+/* তালিকার প্রতিটা সারির বিরতি / আবার চালু / মুছুন বোতাম */
+.fname .ract{margin-left:auto;display:flex;gap:2px;flex:none;overflow:visible}
+.ract button{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit;cursor:pointer}
+.ract button:hover{background:var(--accent-soft);border-color:var(--accent)}
+.ract .i{width:14px;height:14px}
+.ract button[data-r=resume]{color:var(--ok)}.ract button[data-r=del]:hover{color:var(--danger)}

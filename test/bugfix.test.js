@@ -78,5 +78,40 @@ const read = (dir, m, id) => fs.readFileSync(path.join(dir, m.items.get(id).file
   assert.strictEqual(m.items.get(v.id).status, 'done', m.items.get(v.id).error); assert(read(dir, m, v.id).equals(data));
   console.log('PASS expired redirect link is fetched again on resume'); m.shutdown();
 
+  // চলতে থাকা ডাউনলোড মুছলে সেটা আর তালিকায় ফেরে না, ফাইলও থাকে না
+  slow = true;
+  ({ m, dir } = make());
+  const seen = []; m.on('update', (x) => seen.push('update ' + x.id)); m.on('removed', (id) => seen.push('removed ' + id));
+  v = await m.add({ url: base + '/redir' });
+  await until(() => (m.items.get(v.id).segments || []).some((s) => s.downloaded > 0));
+  m.remove(v.id, true); await sleep(800);
+  assert.strictEqual(seen[seen.length - 1], 'removed ' + v.id, 'মোছার পরেও update এসেছে');
+  assert.deepStrictEqual(fs.readdirSync(dir), []);
+  m.remove(v.id); assert.strictEqual(seen[seen.length - 1], 'removed ' + v.id);
+  console.log('PASS delete while downloading -> row stays gone, file removed'); m.shutdown();
+
+  // ভিডিওর অর্ধেক নামা টুকরোও মোছে, অন্য ফাইল থাকে
+  if (process.platform !== 'win32') {
+    ({ m, dir } = make());
+    const fake = path.join(path.dirname(dir), 'yt-dlp');
+    fs.writeFileSync(fake, `#!/bin/sh
+echo "SDMID abc123xyz"
+echo "SDMTITLE My Video"
+echo "SDMDEST ${dir}/My Video [abc123xyz].mp4"
+touch "${dir}/My Video [abc123xyz].f137.mp4.part" "${dir}/My Video [abc123xyz].f140.m4a" "${dir}/My Video [abc123xyz].mp4.ytdl"
+exec sleep 30
+`, { mode: 0o755 });
+    m.settings.ytdlpPath = fake;
+    fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'other.mp4'), 'x');
+    v = await m.add({ url: base + '/v', video: true });
+    await until(() => fs.readdirSync(dir).length === 4);
+    await sleep(200); m.pause(v.id); await sleep(300);
+    assert.strictEqual(m.items.get(v.id).status, 'paused'); m.resume(v.id);
+    await until(() => m.items.get(v.id).status === 'downloading');
+    m.remove(v.id, true); await until(() => fs.readdirSync(dir).length === 1, 8000);
+    assert.deepStrictEqual(fs.readdirSync(dir), ['other.mp4']);
+    console.log('PASS delete paused/resumed video -> partial pieces removed'); m.shutdown();
+  }
+
   console.log('ALL BUGFIX TESTS PASSED'); process.exit(0);
 })().catch((e) => { console.error('FAIL', e.message); process.exit(1); });
