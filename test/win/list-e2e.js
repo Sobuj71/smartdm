@@ -83,9 +83,23 @@ async function connect() {
     assert(!fs.existsSync(path.join(dl, 'pack.zip')) && !fs.existsSync(path.join(dl, 'file10.bin')), 'files should be gone');
     assert(fs.existsSync(path.join(dl, 'pack')), 'extracted folder stays');
     console.log('PASS several removed with their files (Recycle Bin)');
+    // নাম বদলানো (আসল Windows ফাইল সিস্টেমে): থাকা নামের ওপর লেখে না
+    const rowId = `(await dm.list()).find((i) => i.filename === 'file2-small.bin').id`;
+    const no = await run(`(async () => dm.rename(${rowId}, ${JSON.stringify(LONG)}))()`);
+    assert(!no.ok, 'must refuse an existing name');
+    await run(`(async () => { const id = ${rowId}; const tr = document.querySelector('tr.row[data-id="' + id + '"]'); tr.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 300, clientY: 300 })); document.querySelector('#ctx [data-a="rename"]').click(); })()`);
+    await sleep(300); await run(`document.querySelector('#nmNew').value = 'নতুন নাম'`); await shot('4-rename.png');
+    await run(`document.querySelector('#nmOk').click()`);
+    await until(`dm.list().then((l) => l.some((i) => i.filename === 'নতুন নাম.bin'))`, 'rename');
+    assert(fs.existsSync(path.join(dl, 'নতুন নাম.bin')) && !fs.existsSync(path.join(dl, 'file2-small.bin')));
+    assert.strictEqual(fs.statSync(path.join(dl, LONG)).size, 300000);
+    console.log('PASS renamed on real Windows, existing name refused');
+    await run(`document.querySelector('#btnSet').click()`); await sleep(800);
+    await run(`document.querySelector('#sBkSave').scrollIntoView({ block: 'center' })`); await sleep(300); await shot('5-backup-settings.png');
+    await run(`document.querySelector('#dlgSet').close()`);
     await sleep(500); await run(`document.querySelector('#btnClearDone').click()`);
     await until(`dm.list().then((l) => l.length === 0)`, 'clear completed');
-    assert(fs.existsSync(path.join(dl, LONG)) && fs.existsSync(path.join(dl, 'file2-small.bin')), 'files stay');
+    assert(fs.existsSync(path.join(dl, LONG)) && fs.existsSync(path.join(dl, 'নতুন নাম.bin')), 'files stay');
     console.log('PASS clear completed keeps the files');
   } finally { spawnSync('taskkill', ['/pid', String(app.pid), '/T', '/F']); }
   process.exit(0);

@@ -182,6 +182,7 @@ document.addEventListener('keydown', (e) => {
   const t = document.activeElement;
   if (document.querySelector('dialog[open]') || (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && t.type !== 'checkbox')) return;
   if (e.key === 'Delete') removePicked();
+  else if (e.key === 'F2') { if (selected) openRename(selected); }
   else if (e.key === 'Escape') pickNone();
   else if ((e.ctrlKey || e.metaKey) && e.code === 'KeyA') { e.preventDefault(); pickAll(); }
 });
@@ -214,7 +215,7 @@ $('#list').addEventListener('contextmenu', (e) => {
   if (!many) pick(c.dataset.id, {}); else selected = c.dataset.id;
   const i = items.get(selected), done = i.status === 'done', run = ['downloading', 'queued', 'waiting'].includes(i.status);
   const m = (a, t, dis) => `<div data-a="${a}"${dis ? ' class="dis"' : ''}>${t}</div>`;
-  const x = $('#ctx'); x.innerHTML = m('open', 'খুলুন', !done) + m('folder', 'ফোল্ডার খুলুন') + m('detail', 'বিস্তারিত দেখুন', done) + '<hr>' + m('resume', 'চালু করুন', run || done) + m('pause', i.type === 'live' ? 'রেকর্ড থামান' : 'বিরতি', !run) + '<hr>' + m('redo', 'আবার ডাউনলোড') + m('url', 'লিংক বদলান (মেয়াদ শেষ হলে)', done || i.type !== 'file') + m('headers', 'Header বদলান', done || (i.type !== 'file' && i.type !== 'video')) + m('queue', i.inQueue ? 'কিউ থেকে সরান' : 'কিউতে যোগ করুন', done) + m('copy', 'লিংক কপি') + m('hash', 'হ্যাশ যাচাই', !done) + '<hr>' + m('del', 'মুছুন') + m('prop', 'প্রপার্টিজ');
+  const x = $('#ctx'); x.innerHTML = m('open', 'খুলুন', !done) + m('folder', 'ফোল্ডার খুলুন') + m('detail', 'বিস্তারিত দেখুন', done) + '<hr>' + m('resume', 'চালু করুন', run || done) + m('pause', i.type === 'live' ? 'রেকর্ড থামান' : 'বিরতি', !run) + '<hr>' + m('redo', 'আবার ডাউনলোড') + m('url', 'লিংক বদলান (মেয়াদ শেষ হলে)', done || i.type !== 'file') + m('headers', 'Header বদলান', done || (i.type !== 'file' && i.type !== 'video')) + m('queue', i.inQueue ? 'কিউ থেকে সরান' : 'কিউতে যোগ করুন', done) + m('copy', 'লিংক কপি') + m('rename', 'নাম বদলান', !done || i.type === 'torrent') + m('hash', 'হ্যাশ যাচাই', !done) + '<hr>' + m('del', 'মুছুন') + m('prop', 'প্রপার্টিজ');
   if (i.unzip && i.unzip.state === 'done') x.innerHTML = m('unzipped', 'খোলা ZIP-এর ফোল্ডার') + x.innerHTML;
   if (many) x.innerHTML = m('resumeMany', 'বাছাইগুলো চালু করুন') + m('pauseMany', 'বাছাইগুলো বিরতি') + '<hr>' + m('delMany', 'বাছাইগুলো সরান');
   x.hidden = false; x.style.left = Math.min(e.clientX, innerWidth - 240) + 'px'; x.style.top = Math.min(e.clientY, innerHeight - 400) + 'px';
@@ -227,10 +228,25 @@ document.addEventListener('click', (e) => {
   if (a === 'delMany') return removePicked();
   if (a === 'unzipped') return dm.openUnzipped(id);
   if (a === 'open') dm.openFile(id); else if (a === 'folder') dm.openFolder(id); else if (a === 'detail') dm.popup(id); else if (a === 'resume') dm.resume(id); else if (a === 'pause') dm.pause(id);
-  else if (a === 'redo') dm.redownload(id); else if (a === 'url') openUrlDlg(id); else if (a === 'headers') openHdrDlg(id); else if (a === 'queue') dm.setQueue(id, !i.inQueue); else if (a === 'copy') dm.copy(i.url); else if (a === 'del') askDelete(id); else if (a === 'hash') openHash(id);
+  else if (a === 'redo') dm.redownload(id); else if (a === 'url') openUrlDlg(id); else if (a === 'headers') openHdrDlg(id); else if (a === 'queue') dm.setQueue(id, !i.inQueue); else if (a === 'copy') dm.copy(i.url); else if (a === 'del') askDelete(id); else if (a === 'hash') openHash(id); else if (a === 'rename') openRename(id);
   else if (a === 'prop') { $('#propTxt').textContent = `${T('নাম')}: ${i.filename}\n${i.note ? T('বিবরণ') + ': ' + i.note + '\n' : ''}${T('লিংক')}: ${i.url}\n${T('ফোল্ডার')}: ${i.dir}\n${T('সাইজ')}: ${fmt(i.size)}\n${T('ধরন')}: ${T({ video: 'ভিডিও (yt-dlp)', torrent: 'টরেন্ট', ftp: 'FTP', zip: 'ZIP-এর ভেতরের ফাইল', live: 'লাইভ রেকর্ড' }[i.type] || 'ফাইল')}\n${T('রিজিউম সুবিধা')}: ${i.resumable ? T('হ্যাঁ') : T('না/জানা নেই')}\n${T('অবস্থা')}: ${T(ST[i.status])}`; $('#dlgProp').showModal(); }
 });
 $('#closeProp').onclick = () => $('#dlgProp').close();
+
+// ===== নাম বদলানো =====
+let nameId = null;
+function openRename(id) {
+  const i = items.get(id); if (!i || i.status !== 'done' || i.type === 'torrent') return;
+  nameId = id; $('#nmNew').value = i.filename || ''; $('#nmErr').textContent = ''; $('#dlgName').showModal();
+  const dot = (i.filename || '').lastIndexOf('.'); $('#nmNew').focus(); $('#nmNew').setSelectionRange(0, dot > 0 ? dot : (i.filename || '').length);
+}
+async function saveName() {
+  const r = await dm.rename(nameId, $('#nmNew').value);
+  if (r.ok) $('#dlgName').close(); else $('#nmErr').textContent = r.error;
+}
+$('#nmOk').onclick = saveName;
+$('#nmNew').onkeydown = (e) => { if (e.key === 'Enter') { e.preventDefault(); saveName(); } };
+$('#nmCancel').onclick = () => $('#dlgName').close();
 
 // ===== হ্যাশ যাচাই =====
 let hashId = null;
@@ -361,6 +377,15 @@ $('#sAvPick').onclick = async () => { const f = await dm.pickFile(); if (f) $('#
 $('#sAvClr').onclick = () => { $('#sAvPath').value = ''; };
 $('#sPick').onclick = async () => { const d = await dm.chooseDir(); if (d) $('#sDir').value = d; };
 $('#cancelSet').onclick = () => $('#dlgSet').close();
+$('#sBkSave').onclick = async () => { const r = await dm.backupSave(); if (r) $('#bkMsg').textContent = r.ok ? T(`${r.n}টা ডাউনলোডের ব্যাকআপ রাখা হয়েছে`) + ': ' + r.file : r.error; };
+$('#sBkLoad').onclick = async () => {
+  const r = await dm.backupRestore(); if (!r) return;
+  if (!r.ok) { $('#bkMsg').textContent = r.error; return; }
+  (await dm.list()).forEach((v) => items.set(v.id, v)); render(); refreshCats(); refreshLimit();
+  $('#dlgSet').close(); // জানালার পুরনো মান যেন আবার সেভ না হয়
+  const s = await dm.settings(); applyLang(s.opt.lang); applyTheme(s.opt.theme);
+  alert(T(`${r.n}টা ডাউনলোড আর সেটিংস ফিরেছে`));
+};
 $('#saveSet').onclick = async () => { await dm.setSettings({ defaultDir: $('#sDir').value, maxActive: $('#sMax').value, maxSegments: $('#sSeg').value, speedLimit: $('#sLim').value }); await dm.setAutostart($('#sAuto').checked);
   const o = await dm.setOpt({ askFirst: $('#sAsk').checked, theme: $('#sTheme').value, clipboard: $('#sClip').checked, notify: $('#sNotify').checked, doneDialog: $('#sDoneDlg') ? $('#sDoneDlg').checked : true, stats: $('#sStats').checked, unzip: $('#sUnzip').checked, avScan: $('#sAv').checked, avPath: $('#sAvPath').value,
     proxy: { enabled: $('#pxOn').checked, host: $('#pxHost').value, port: $('#pxPort').value, user: $('#pxUser').value, pass: $('#pxPass').value },

@@ -102,6 +102,27 @@ app.whenReady().then(async () => {
   manager.on('update', (v) => BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('dm:update', v)));
   manager.on('removed', (id) => BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('dm:removed', id)));
 
+  // টাস্কবারের আইকনে অগ্রগতি: মূল জানালায় সব মিলিয়ে, ছোট প্রোগ্রেস জানালায় ওই একটার
+  const { progressOf } = require('./taskbar');
+  const bars = new Map(); // জানালা -> আগে যা বসানো হয়েছে
+  let tip = '';
+  setInterval(() => {
+    const list = manager.list();
+    const set = (w, p) => {
+      if (!w || w.isDestroyed()) return;
+      const key = p.mode + ':' + p.value.toFixed(3);
+      if (bars.get(w) === key) return;
+      if (!bars.has(w)) w.once('closed', () => bars.delete(w));
+      bars.set(w, key);
+      try { w.setProgressBar(p.value, { mode: p.mode }); } catch (e) { /* ignore */ }
+    };
+    const all = progressOf(list);
+    set(win, all);
+    for (const [id, w] of popups) set(w, progressOf(list.filter((i) => i.id === id)));
+    const t = !all.count ? 'SmartDM' : `SmartDM — ${all.mode === 'normal' ? Math.floor(all.value * 100) + '% • ' : ''}${L(all.count + 'টা চলছে')}`;
+    if (tray && t !== tip) { tip = t; tray.setToolTip(t); }
+  }, 1000).unref();
+
   ipcMain.handle('dm:list', () => manager.list());
   ipcMain.handle('dm:add', (e, o) => manager.add(o).then((v) => ({ ok: true, v }), (err) => ({ ok: false, error: err.message })));
   ipcMain.handle('dm:popup', (e, id) => openPopup(id));
@@ -147,11 +168,43 @@ app.whenReady().then(async () => {
     } else manager.remove(id, del);
     return { ok: true };
   });
+  ipcMain.handle('dm:rename', (e, id, name) => { try { return { ok: true, v: manager.rename(String(id), name) }; } catch (err) { return { ok: false, error: L(err.message) }; } });
+  // ===== ব্যাকআপ =====
+  const backup = require('./backup');
+  const backupFilter = [{ name: 'SmartDM Backup', extensions: ['json'] }];
+  ipcMain.handle('dm:backupSave', async (e) => {
+    const day = new Date().toISOString().slice(0, 10);
+    const r = await dialog.showSaveDialog(BrowserWindow.fromWebContents(e.sender), { defaultPath: path.join(app.getPath('documents'), 'SmartDM-backup-' + day + '.json'), filters: backupFilter });
+    if (r.canceled || !r.filePath) return null;
+    try {
+      manager.saveNow(); saveCfg();
+      fs.writeFileSync(r.filePath, backup.make({ version: app.getVersion(), items: [...manager.items.values()], settings: { ...manager.settings, autostart: cfg.autostart !== false, opt } }));
+      return { ok: true, n: manager.items.size, file: r.filePath };
+    } catch (err) { return { ok: false, error: err.message }; }
+  });
+  ipcMain.handle('dm:backupRestore', async (e) => {
+    const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { properties: ['openFile'], filters: backupFilter, defaultPath: app.getPath('documents') });
+    if (r.canceled || !r.filePaths[0]) return null;
+    try {
+      if (fs.statSync(r.filePaths[0]).size > 50 * 1024 * 1024) throw new Error('এটা SmartDM-এর ব্যাকআপ ফাইল নয়');
+      const data = backup.read(fs.readFileSync(r.filePaths[0], 'utf8'));
+      const s = data.settings;
+      for (const k of ['maxActive', 'maxSegments', 'speedLimit']) if (s[k] !== undefined) manager.settings[k] = k === 'speedLimit' ? s[k] : Math.max(1, Math.min(k === 'maxActive' ? 10 : 16, Math.round(s[k])));
+      if (s.defaultDir && fs.existsSync(s.defaultDir)) manager.settings.defaultDir = s.defaultDir; // অন্য PC-র পথ হলে এখনকারটাই থাকে
+      if (s.autostart !== undefined) { autostart = s.autostart; cfg.autostart = autostart; setAutostart(autostart); }
+      // প্রক্সির ইউজার/পাসওয়ার্ড ব্যাকআপে থাকে না; একই প্রক্সি হলে এখনকারটা থাকে
+      const o = { ...s.opt };
+      if (s.scheduler) o.scheduler = s.scheduler;
+      if (o.proxy) { const same = o.proxy.host === opt.proxy.host && o.proxy.port === opt.proxy.port; o.proxy = { ...o.proxy, user: same ? opt.proxy.user : '', pass: same ? opt.proxy.pass : '' }; }
+      applyOpt(o);
+      return { ok: true, n: manager.importItems(data.items), total: data.items.length };
+    } catch (err) { return { ok: false, error: L(err.message) }; }
+  });
   ipcMain.handle('dm:openFile', (e, id) => { const i = manager.items.get(id); if (i) shell.openPath(manager.resolveFile(i) || path.join(i.dir, i.filename)); });
   ipcMain.handle('dm:openFolder', (e, id) => { const i = manager.items.get(id); if (!i) return; const f = manager.resolveFile(i) || path.join(i.dir, i.filename); fs.existsSync(f) ? shell.showItemInFolder(f) : shell.openPath(i.dir); });
   ipcMain.handle('dm:openUnzipped', (e, id) => { const i = manager.items.get(id); if (i && i.unzip && i.unzip.dir && fs.existsSync(i.unzip.dir)) shell.openPath(i.unzip.dir); });
   ipcMain.handle('dm:settings', () => ({ ...manager.settings, opt, version: app.getVersion(), ytdlpFound: !!binPath('yt-dlp.exe') || !!binPath('yt-dlp') }));
-  ipcMain.handle('dm:setOpt', (e, o) => {
+  const applyOpt = (o) => {
     const netWas = { proxy: { ...opt.proxy }, dns: opt.dns };
     if (!o || typeof o !== 'object') return opt;
     for (const k of ['askFirst', 'clipboard', 'avScan', 'notify', 'stats', 'doneDialog', 'unzip']) if (k in o) opt[k] = !!o[k];
@@ -176,7 +229,8 @@ app.whenReady().then(async () => {
     if (netBefore !== JSON.stringify([opt.proxy, opt.dns])) manager.restartActive();
     BrowserWindow.getAllWindows().forEach((w) => { if (w.isDestroyed()) return; w.webContents.send('dm:theme', opt.theme); w.webContents.send('dm:lang', opt.lang); try { w.setTitleBarOverlay(overlay(w === win ? 48 : 34)); } catch (e) { /* ignore */ } });
     return opt;
-  });
+  };
+  ipcMain.handle('dm:setOpt', (e, o) => applyOpt(o));
   ipcMain.handle('dm:findUrl', (e, url) => manager.findByUrl(url));
   ipcMain.handle('dm:headersOf', (e, id) => manager.headersOf(id));
   ipcMain.handle('dm:updateHeaders', (e, id, t) => { try { return { ok: true, v: manager.updateHeaders(id, String(t || '')) }; } catch (err) { return { ok: false, error: err.message }; } });
