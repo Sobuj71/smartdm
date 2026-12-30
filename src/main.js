@@ -88,7 +88,7 @@ app.whenReady().then(async () => {
   for (const i of manager.items.values()) if (i.type === 'video' && i.status === 'done') manager.resolveFile(i); // পুরনো সম্পন্ন ভিডিওর নাম/সাইজ ঠিক করা
   let extSeenAt = cfg.extSeenAt || 0;
   // অতিরিক্ত সেটিংস: প্রক্সি, ক্লিপবোর্ড, অ্যান্টিভাইরাস, থিম, সম্পন্ন হলে নোটিফিকেশন
-  const opt = { askFirst: true, clipboard: true, avScan: false, avPath: '', theme: 'dark', lang: 'bn', notify: true, stats: true, proxy: { enabled: false, host: '', port: 8080, user: '', pass: '' }, mirrors: { github: '', hf: '' }, profile: '', dns: '', headerSets: '', sound: true, keepDate: false, rpc: false, rpcSecret: '', ...(cfg.opt || {}) };
+  const opt = { askFirst: true, unzip: true, clipboard: true, avScan: false, avPath: '', theme: 'dark', lang: 'bn', notify: true, stats: true, proxy: { enabled: false, host: '', port: 8080, user: '', pass: '' }, mirrors: { github: '', hf: '' }, profile: '', dns: '', headerSets: '', sound: true, keepDate: false, rpc: false, rpcSecret: '', ...(cfg.opt || {}) };
   if (!opt.rpcSecret) opt.rpcSecret = require('crypto').randomBytes(16).toString('hex'); // aria2 API-র গোপন কোড; API চালু না করলে কাজে লাগে না
   setMirrors(opt.mirrors); setProfile(opt.profile); setDns(opt.dns); manager.settings.keepDate = !!opt.keepDate;
   // সাইট Node-এর সংযোগ আটকালে (লগইন/Cloudflare-সুরক্ষিত ফাইল) অ্যাপের Chromium নেটওয়ার্ক দিয়ে আবার চাওয়া
@@ -149,11 +149,12 @@ app.whenReady().then(async () => {
   });
   ipcMain.handle('dm:openFile', (e, id) => { const i = manager.items.get(id); if (i) shell.openPath(manager.resolveFile(i) || path.join(i.dir, i.filename)); });
   ipcMain.handle('dm:openFolder', (e, id) => { const i = manager.items.get(id); if (!i) return; const f = manager.resolveFile(i) || path.join(i.dir, i.filename); fs.existsSync(f) ? shell.showItemInFolder(f) : shell.openPath(i.dir); });
+  ipcMain.handle('dm:openUnzipped', (e, id) => { const i = manager.items.get(id); if (i && i.unzip && i.unzip.dir && fs.existsSync(i.unzip.dir)) shell.openPath(i.unzip.dir); });
   ipcMain.handle('dm:settings', () => ({ ...manager.settings, opt, version: app.getVersion(), ytdlpFound: !!binPath('yt-dlp.exe') || !!binPath('yt-dlp') }));
   ipcMain.handle('dm:setOpt', (e, o) => {
     const netWas = { proxy: { ...opt.proxy }, dns: opt.dns };
     if (!o || typeof o !== 'object') return opt;
-    for (const k of ['askFirst', 'clipboard', 'avScan', 'notify', 'stats', 'doneDialog']) if (k in o) opt[k] = !!o[k];
+    for (const k of ['askFirst', 'clipboard', 'avScan', 'notify', 'stats', 'doneDialog', 'unzip']) if (k in o) opt[k] = !!o[k];
     if (typeof o.avPath === 'string') opt.avPath = o.avPath.trim();
     if (['light', 'dark', 'brutal', 'mac'].includes(o.theme)) opt.theme = o.theme;
     if (['bn', 'en'].includes(o.lang)) { opt.lang = o.lang; if (trayMenu) trayMenu(); }
@@ -260,7 +261,9 @@ app.whenReady().then(async () => {
     else if (a === 'shutdown' && process.platform === 'win32') { manager.shutdown(); execFile('shutdown', ['/s', '/t', '0'], () => {}); }
     return true;
   }
-  const askAfter = (a, why) => { if (a && a !== 'none') toMain('dm:afterAction', { action: a, why }); };
+  let zipJobs = Promise.resolve(); // ZIP একটা একটা করে খোলে
+  // ZIP খোলা শেষ না হওয়া পর্যন্ত কম্পিউটার বন্ধ/স্লিপের প্রশ্ন আসে না
+  const askAfter = (a, why) => { if (a && a !== 'none') zipJobs.then(() => toMain('dm:afterAction', { action: a, why })); };
   manager.on('queueDone', () => askAfter(manager.settings.scheduler.afterDone, 'queue'));
   manager.on('idle', () => { if (afterAll !== 'none') { const a = afterAll; afterAll = 'none'; askAfter(a, 'all'); } });
 
@@ -273,15 +276,20 @@ app.whenReady().then(async () => {
   manager.on('completed', (v, file) => {
     if (opt.notify && Notification.isSupported()) { const n = new Notification({ title: L('ডাউনলোড সম্পন্ন'), body: v.filename || '', silent: !opt.sound, icon: nativeImage.createFromPath(APP_PNG) }); n.on('click', () => shell.showItemInFolder(file)); n.show(); }
     else if (opt.sound) shell.beep(); // নোটিফিকেশন বন্ধ থাকলেও আওয়াজ
-    if (!opt.avScan || !fs.existsSync(file)) return;
-    const it = manager.items.get(v.id); if (!it) return;
+    // ভাইরাস স্ক্যান চালু থাকলে স্ক্যান ভালো হলে তবেই ZIP খোলা হয়
+    let scanned = () => {};
+    const scan = new Promise((res) => { scanned = res; });
+    if (opt.unzip && manager.canUnzip(v.id)) zipJobs = zipJobs.then(() => scan).then((safe) => safe && manager.unzip(v.id)).catch((e) => console.error('unzip', e));
+    if (!opt.avScan || !fs.existsSync(file)) return scanned(true);
+    const it = manager.items.get(v.id); if (!it) return scanned(false);
     const custom = opt.avPath && fs.existsSync(opt.avPath) ? opt.avPath : null;
-    const exe = custom || defender(); if (!exe) { it.scan = 'error'; manager._emit(it); return; }
+    const exe = custom || defender(); if (!exe) { it.scan = 'error'; manager._emit(it); return scanned(false); }
     const args = custom ? [file] : ['-Scan', '-ScanType', '3', '-File', file];
     it.scan = 'scanning'; manager._emit(it);
     execFile(exe, args, { windowsHide: true, timeout: 10 * 60 * 1000 }, (err) => {
       const code = err ? (typeof err.code === 'number' ? err.code : -1) : 0;
       it.scan = code === 0 ? 'clean' : (!custom && code === 2) ? 'threat' : custom ? 'done' : 'error'; manager._emit(it);
+      scanned(it.scan === 'clean' || it.scan === 'done');
       if (it.scan === 'threat' && Notification.isSupported()) new Notification({ title: L('⚠ ভাইরাস পাওয়া গেছে'), body: (v.filename || '') + ' — ' + L('Windows Defender ব্যবস্থা নিয়েছে'), icon: nativeImage.createFromPath(APP_PNG) }).show();
     });
   });

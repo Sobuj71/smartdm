@@ -47,8 +47,14 @@
     </div>
     <div id="banner" class="banner" hidden><span id="bannerTxt">ব্রাউজার ইন্টিগ্রেশন চালু নেই — চালু করলে Chrome/Edge-এর ডাউনলোড নিজে থেকে SmartDM-এ আসবে।</span><button class="btn primary sm" id="btnEnable">এখনই চালু করুন</button><button class="x" id="btnBannerX" title="বন্ধ">✕</button></div>
     <div id="upd" class="banner info" hidden><span id="updTxt"></span><button class="btn primary sm" id="btnUpd">নামান</button><button class="x" id="btnUpdX" title="বন্ধ">✕</button></div>
+    <div class="listbar">
+      <label class="lsort">সাজান <select id="sortBy"><option value="date-desc">তারিখ: নতুন আগে</option><option value="date-asc">তারিখ: পুরনো আগে</option><option value="name-asc">নাম: ক থেকে</option><option value="name-desc">নাম: উল্টো দিকে</option><option value="size-desc">সাইজ: বড় আগে</option><option value="size-asc">সাইজ: ছোট আগে</option></select></label>
+      <div class="selbar" id="selbar" hidden><b id="selCount"></b><button type="button" class="btn sm danger" id="selDel">বাছাইগুলো সরান</button><button type="button" class="btn sm" id="selNone">বাছাই বাতিল</button></div>
+      <div class="grow"></div>
+      <button type="button" class="btn sm" id="btnClearDone" title="শেষ হওয়াগুলো তালিকা থেকে সরান; ফাইল কম্পিউটারে থাকবে">সম্পন্নগুলো পরিষ্কার</button>
+    </div>
     <div class="tablewrap">
-      <table class="grid"><thead><tr><th class="c-name">ফাইলের নাম</th><th class="c-size">সাইজ</th><th class="c-st">অবস্থা</th><th class="c-prog">অগ্রগতি (কানেকশন অনুযায়ী)</th><th class="c-spd">স্পিড</th><th class="c-eta">বাকি সময়</th><th class="c-cat">ক্যাটাগরি</th><th class="c-q">কিউ</th></tr></thead>
+      <table class="grid"><thead><tr><th class="c-name sortable" data-sort="name"><input type="checkbox" id="pickAll" title="সব বাছুন" aria-label="সব বাছুন">ফাইলের নাম<i class="arrow"></i></th><th class="c-size sortable" data-sort="size">সাইজ<i class="arrow"></i></th><th class="c-st">অবস্থা</th><th class="c-prog">অগ্রগতি (কানেকশন অনুযায়ী)</th><th class="c-spd">স্পিড</th><th class="c-eta">বাকি সময়</th><th class="c-cat">ক্যাটাগরি</th><th class="c-q">কিউ</th></tr></thead>
       <tbody id="list"></tbody></table>
       <div class="empty" id="empty" hidden>এখানে কোনো ডাউনলোড নেই।<br>“লিংক যোগ” চাপুন বা ব্রাউজার এক্সটেনশন ব্যবহার করুন।</div>
     </div>
@@ -123,6 +129,7 @@
   <div class="frow"><span class="lbl">ব্রাউজার থেকে</span><label class="chk"><input type="checkbox" id="sAsk"> ডাউনলোড এলে আগে নাম, ফোল্ডার, কোয়ালিটি বাছাইয়ের জানালা দেখাবে</label></div>
   <div class="frow"><span class="lbl">ক্লিপবোর্ড</span><label class="chk"><input type="checkbox" id="sClip"> ডাউনলোড লিংক কপি করলে নিজে ধরবে</label></div>
   <div class="frow"><span class="lbl">ব্রাউজার</span><button class="btn ghost" id="sEnable">🌐 ব্রাউজারে এক্সটেনশন চালু করুন</button></div>
+  <div class="frow"><span class="lbl">ZIP ফাইল</span><label class="chk"><input type="checkbox" id="sUnzip"> ডাউনলোড শেষ হলে পাশের নতুন ফোল্ডারে নিজে খুলবে</label></div>
   <div class="frow"><span class="lbl">শেষ হলে জানালা</span><label class="chk"><input type="checkbox" id="sDoneDlg"> ডাউনলোড শেষ হলে "ফাইল খুলুন / ফোল্ডার খুলুন" জানালা দেখাবে</label></div>
   <div class="frow"><span class="lbl">নোটিফিকেশন</span><label class="chk"><input type="checkbox" id="sNotify"> ডাউনলোড শেষ হলে জানাবে</label></div>
   <div class="sgroup">নিরাপত্তা</div>

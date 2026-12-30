@@ -253,7 +253,7 @@ body:not(.t-brutal):not(.t-mac) .toolbar .btn:not(.primary):hover{background:var
 .grid th{padding:8px 9px;border-right:1px solid var(--line2)}
 .grid td{padding:7px 9px;border-right:1px solid var(--line2)}
 .grid th:last-child,.grid td:last-child{border-right:0}
-.c-name{width:22%}.c-size{width:12%}.c-st{width:10%}.c-prog{width:17%}.c-spd{width:12%}.c-eta{width:10%}.c-cat{width:10%}.c-q{width:7%}
+.c-name{width:31%}.c-size{width:10%}.c-st{width:10%}.c-prog{width:16%}.c-spd{width:10%}.c-eta{width:9%}.c-cat{width:8%}.c-q{width:6%}
 .fname{gap:8px}
 .ft{width:26px;height:30px}
 .ft.c-video{background:rgba(75,141,240,.16)}.ft.c-music{background:rgba(224,89,122,.16)}.ft.c-program{background:rgba(154,107,234,.18)}.ft.c-compressed{background:rgba(217,154,43,.18)}.ft.c-document{background:rgba(229,128,60,.18)}.ft.c-image{background:rgba(34,169,145,.18)}.ft.c-other{background:transparent}
@@ -439,7 +439,7 @@ body.t-mac dialog.glass .dhead{background:#faf9fb}
 #dlgSched .lbl{width:104px}
 /* ইংরেজি শব্দ লম্বা, তাই একটু বেশি জায়গা */
 html[lang=en] .toolbar .selwrap select{max-width:150px}
-html[lang=en] .c-name{width:19%}html[lang=en] .c-cat{width:12%}html[lang=en] .c-q{width:8%}
+html[lang=en] .c-name{width:29%}html[lang=en] .c-cat{width:9%}html[lang=en] .c-q{width:7%}
 
 /* ZIP-এর ভেতরের ফাইলের তালিকা */
 .ziplist { max-height: 220px; overflow: auto; display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
@@ -457,3 +457,19 @@ html[lang=en] .c-name{width:19%}html[lang=en] .c-cat{width:12%}html[lang=en] .c-
 .ract button:hover{background:var(--accent-soft);border-color:var(--accent)}
 .ract .i{width:14px;height:14px}
 .ract button[data-r=resume]{color:var(--ok)}.ract button[data-r=del]:hover{color:var(--danger)}
+
+/* লম্বা ফাইলের নাম: দুই লাইনে ভাঙে, পুরোটা মাউস রাখলে দেখা যায় */
+.fname .nm{flex:1;min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;overflow-wrap:anywhere;line-height:1.35}
+.fname .note{display:block}
+.fname .tag{flex:none;margin-left:0;white-space:nowrap}
+.fname .pick,#pickAll{flex:none;width:15px;height:15px;margin:0;accent-color:var(--accent);cursor:pointer}
+#pickAll{vertical-align:-3px;margin-right:8px}
+/* সাজানো আর বাছাইয়ের সারি */
+.listbar{display:flex;align-items:center;gap:12px;flex:none;min-height:30px;margin:-4px 0 -6px;font-size:12.5px}
+.listbar .grow{flex:1}
+.lsort{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.lsort select{height:28px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;padding:0 6px}
+.selbar{display:flex;align-items:center;gap:8px}
+.selbar[hidden]{display:none}
+.grid th.sortable{cursor:pointer;user-select:none}
+.grid th.sortable .arrow{font-style:normal;font-size:9px}

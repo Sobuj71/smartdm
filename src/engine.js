@@ -11,6 +11,7 @@ const { spawn, execFile, spawnSync } = require('child_process');
 const crypto = require('crypto');
 const netMod = require('net');
 const zip = require('./zip');
+const { extractZip } = require('./unzip');
 const torrent = require('./torrent');
 const rpc = require('./rpc');
 const links = require('./links');
@@ -204,6 +205,7 @@ class DownloadManager extends EventEmitter {
         if (it.status === 'downloading' || it.status === 'queued') { if (it.type !== 'live') it.autoResume = true; it.status = 'paused'; }
         if (it.status === 'waiting') it.retryAt = 0; // অপেক্ষার ডাউনলোড চালুর পর আবার দেখা হবে
         it.speed = 0;
+        if (it.unzip && it.unzip.state === 'busy') it.unzip = { state: 'fail', error: 'অ্যাপ বন্ধ হওয়ায় ZIP পুরোটা খোলা হয়নি' };
         // অ্যাপ বন্ধ হওয়ার সময় চলতে থাকা লাইভ রেকর্ড: যতটুকু ধরা হয়েছিল সেটাই ফাইল
         if (it.type === 'live' && it.recording) this._salvageLive(it);
         this.items.set(it.id, it);
@@ -285,7 +287,7 @@ class DownloadManager extends EventEmitter {
     return { id: i.id, url: i.url, filename: i.filename, dir: i.dir, size: i.size, type: i.type, status: i.status, error: i.error,
       downloaded: own ? i.downloaded || 0 : done, percent: own ? i.percent || 0 : (i.size > 0 ? Math.min(100, (done / i.size) * 100) : 0),
       speed: i.speed || 0, eta: (i.speed > 0 && i.size > 0) ? Math.max(0, (i.size - (own ? i.downloaded || 0 : done)) / i.speed) : 0, format: i.format || null, scheduledAt: i.scheduledAt || null, createdAt: i.createdAt, resumable: i.resumable,
-      inQueue: !!i.inQueue, scan: i.scan || null, finishedAt: i.finishedAt || null, wait: i.status === 'waiting' ? i.wait || null : null, subs: !!i.subs,
+      inQueue: !!i.inQueue, scan: i.scan || null, unzip: i.unzip || null, finishedAt: i.finishedAt || null, wait: i.status === 'waiting' ? i.wait || null : null, subs: !!i.subs,
       conns: i.status !== 'downloading' ? 0 : i.segments ? i.segments.filter((g) => g.end >= 0 && g.downloaded < g.end - g.start + 1).length : i.conns || 0,
       secs: i.secs || 0, check: i.check || null, seeds: i.status === 'downloading' ? i.seeds || 0 : 0,
       limit: i.limit || 0, note: i.note || '', category: i.category || '', maxSeg: i.maxSeg || 0,
@@ -697,7 +699,7 @@ class DownloadManager extends EventEmitter {
     const c = { aborted: false, reqs: new Set(), bytesTick: 0, fd: null, proc: null };
     this.ctl.set(it.id, c);
     let finished; c.finished = new Promise((r) => (finished = r));
-    it.status = 'downloading'; it.error = null; this._emit(it);
+    it.status = 'downloading'; it.error = null; it.unzip = null; this._emit(it);
     try {
       // ব্রাউজার থেকে সরাসরি আসা লাইভ .m3u8: সাধারণ ভিডিওর বদলে রেকর্ড
       if (it.type === 'video' && this.settings.ffmpegPath && live.isM3u8(it.url) && await live.isLivePlaylist(open, it.url, it.headers).catch(() => false)) it.type = 'live';
@@ -1017,6 +1019,23 @@ class DownloadManager extends EventEmitter {
   }
 
   // ===== ফাইল যাচাই (হ্যাশ) =====
+  // নামানো শেষ হওয়া .zip পাশের ফোল্ডারে খোলা; অন্য কিছু হলে কিছুই করে না
+  canUnzip(id) {
+    const it = this.items.get(id);
+    if (!it || it.status !== 'done' || !/\.zip$/i.test(it.filename || '') || (it.unzip && it.unzip.state === 'busy') || (it.check && !it.check.ok)) return false;
+    try { return fs.statSync(path.join(it.dir, it.filename)).isFile(); } catch (e) { return false; }
+  }
+
+  async unzip(id) {
+    if (!this.canUnzip(id)) return false;
+    const it = this.items.get(id);
+    it.unzip = { state: 'busy' }; this._emit(it);
+    try { it.unzip = { state: 'done', dir: await extractZip(path.join(it.dir, it.filename)) }; }
+    catch (e) { it.unzip = { state: 'fail', error: e.code === 'ENOSPC' ? 'ডিস্কে জায়গা কম, তাই ZIP খোলা হয়নি' : e.message || String(e) }; }
+    this._emit(it); this.saveNow();
+    return it.unzip.state === 'done';
+  }
+
   async hashOf(id, algo = 'sha256') {
     const it = this.items.get(id); if (!it) throw new Error('পাওয়া যায়নি');
     const f = this.resolveFile(it) || path.join(it.dir, it.filename || '');

@@ -94,12 +94,12 @@ function crc32(buf, crc = 0) {
 }
 
 // নামানো সংকুচিত অংশ থেকে আসল ফাইল বানানো, সাইজ আর CRC মিলিয়ে
-async function unpack(packed, out, { method, crc, usize }) {
+async function unpack(packed, out, { method, crc, usize }, outOpts) {
   let sum = 0, n = 0;
   const check = new Transform({ transform(c, _e, cb) { n += c.length; if (n > usize) return cb(new Error(BAD)); sum = crc32(c, sum); cb(null, c); } });
-  const steps = [fs.createReadStream(packed)];
+  const steps = [typeof packed === 'string' ? fs.createReadStream(packed) : packed];
   if (method === 8) steps.push(zlib.createInflateRaw());
-  steps.push(check, fs.createWriteStream(out));
+  steps.push(check, fs.createWriteStream(out, outOpts));
   await pipeline(steps);
   if (n !== usize || sum !== crc) throw new Error('ফাইল যাচাই ব্যর্থ: ZIP-এর হিসাবের সাথে মেলে না');
 }
