@@ -1,0 +1,19 @@
+name: Window buttons screenshot (temporary)
+on:
+  push:
+    branches: [fix-window-buttons]
+permissions:
+  contents: read
+jobs:
+  shot:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npx electron test/win/buttons-shot.js shot
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: shot, path: shot, retention-days: 7 }
