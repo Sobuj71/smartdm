@@ -353,14 +353,6 @@
 /* থিম: dark, light, brutal (মোটা দাগ), mac (নরম কাচ) */
 (function () {
   const ALL = ['dark', 'lite', 't-brutal', 't-mac'];
-  function lights() {
-    const bar = document.querySelector('#titlebar, #tb, #dragbar');
-    if (!bar || bar.querySelector('.tlights')) return;
-    const d = document.createElement('div'); d.className = 'tlights';
-    d.innerHTML = '<i class="tc" data-w="close" title="বন্ধ">×</i><i class="tm" data-w="min" title="ছোট করুন">−</i><i class="tx" data-w="max" title="বড় করুন">+</i>';
-    d.addEventListener('click', (e) => { const w = e.target.dataset && e.target.dataset.w; if (w && window.dm && dm.win) dm.win(w); });
-    bar.prepend(d);
-  }
   if (typeof window !== 'undefined') window.SDMTheme = {
     names: ['dark', 'light', 'brutal', 'mac'],
     norm: (t) => (['dark', 'light', 'brutal', 'mac'].includes(t) ? t : 'dark'),
@@ -368,7 +360,7 @@
       t = this.norm(t); const b = document.body; if (!b) return t;
       ALL.forEach((c) => b.classList.remove(c));
       if (t === 'dark') b.classList.add('dark'); else if (t === 'light') b.classList.add('lite'); else if (t === 'brutal') b.classList.add('t-brutal'); else if (t === 'mac') b.classList.add('t-mac');
-      lights(); return t;
+      return t;
     },
   };
 })();
