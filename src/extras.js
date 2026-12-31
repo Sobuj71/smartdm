@@ -163,10 +163,10 @@
       if (fin) stats.append(pair('সময় লেগেছে', clock(t.elapsed / 1000)), pair('গড় গতি', fmt(t.average) + '/s'));
       else stats.append(pair('গতি', t.speed ? fmt(t.speed) + '/s' : '—'), pair('বাকি সময়', t.speed ? clock(t.eta) : '—'));
       c.append(head, bar(t.percent), stats);
-      const list = node('div', 'sdmx-list');
+      const list = node('div', 'xf-list');
       for (const f of t.files.slice(0, 100)) {
-        const r = node('div', 'sdmx-row ' + f.state), line = node('div', 'sdmx-line');
-        const n = node('span', 'sdmx-name', f.name); n.title = f.name;
+        const r = node('div', 'xf-row ' + f.state), line = node('div', 'xf-line');
+        const n = node('span', 'xf-name', f.name); n.title = f.name;
         const st = f.state === 'done' ? '✔ ' + fmt(f.size) : f.state === 'failed' ? '✖ হয়নি' : f.state === 'waiting' ? 'অপেক্ষায়' : f.size && f.done >= f.size ? 'সেভ হচ্ছে…' : fmt(f.done) + ' / ' + fmt(f.size);
         line.append(n, node('small', '', st)); r.appendChild(line);
         if (f.state === 'running') r.appendChild(bar(f.size ? Math.min(100, f.done / f.size * 100) : 0, 'thin'));
@@ -182,9 +182,9 @@
       const key = JSON.stringify(show.map((t) => [t.id, t.done, t.speed, t.eta, t.finished, t.files.map((f) => f.state)]));
       if (drawn.get(box) === key) return; // শেষ হওয়া কার্ড বারবার না আঁকা, যাতে ক্লিক ফসকে না যায়
       drawn.set(box, key);
-      const top = box.querySelector('.sdmx-list'), y = top ? top.scrollTop : 0;
+      const top = box.querySelector('.xf-list'), y = top ? top.scrollTop : 0;
       box.replaceChildren(...show.map(card));
-      const now = box.querySelector('.sdmx-list'); if (now) now.scrollTop = y;
+      const now = box.querySelector('.xf-list'); if (now) now.scrollTop = y;
     };
     const update = async () => {
       if (!q('#sdmxDlgPhone').open) return;
