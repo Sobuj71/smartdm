@@ -88,8 +88,20 @@
       <div class="frow"><span class="lbl">দৈনিক সীমা (MB)</span><input id="sdmxCapVal" class="in" type="number" min="0" step="100"></div>
       <div class="dfoot"><div class="grow"></div><button class="btn ghost" id="sdmxUClose">বন্ধ</button><button class="btn green" id="sdmxUSave">সেভ</button></div></dialog>`));
     // পপ-আপ নয়, ডাউনলোড তালিকার জায়গায় পুরো পেজ
+    document.body.appendChild(el(`<dialog id="sdmxAsk" class="glass"><div class="dhead">ফোন কানেক্ট করতে চায়</div><div><b id="sdmxAskName"></b></div>
+      <div class="muted" style="margin:10px 0">Accept করলে এই পিসি থেকে ফোনের ছবি, ভিডিও, গান দেখা ও নামানো যাবে, আর ফোনটা বন্ধ না করা পর্যন্ত এখানে ফাইল পাঠাতে পারবে। নিজের ফোন না হলে Refuse করুন।</div>
+      <div class="dfoot"><div class="grow"></div><button class="btn ghost" id="sdmxRefuse">Refuse</button><button class="btn green" id="sdmxAccept">Accept</button></div></dialog>`));
     q('#shell').appendChild(el(`<section id="sdmxPage" hidden><div class="sdmx-wrap"><div class="sdmx-phead"><button class="btn ghost" id="sdmxPhClose">← ডাউনলোড তালিকা</button><h2>পাঠান / নিন</h2></div>
       <div class="muted">একই Wi-Fi বা হটস্পটে থাকা ফোন আর পিসির মধ্যে ফাইল দেওয়া-নেওয়া। ইন্টারনেট বা MB লাগে না।</div>
+      <div id="sdmxLink" hidden>
+        <div class="sdmx-closed"><div><b id="sdmxLinkName"></b><small class="muted">ফোনের ছবি, ভিডিও, গান এখান থেকেই দেখুন আর নামান।</small></div><button class="btn green" id="sdmxLinkSend">ফাইল পাঠান</button><button class="btn ghost" id="sdmxLinkEnd">সংযোগ কাটুন</button></div>
+        <div class="sdmx-linkbar" id="sdmxLinkBar" hidden><div class="sdmx-bar"><i></i></div><small></small></div>
+        <div class="sdmx-modes" id="sdmxKinds"><button class="btn green" data-k="photos">ছবি</button><button class="btn ghost" data-k="videos">ভিডিও</button><button class="btn ghost" data-k="music">গান</button><button class="btn ghost" data-k="apps">অ্যাপ</button><button class="btn ghost" data-k="files">ফাইল</button></div>
+        <div class="frow"><button class="btn ghost" id="sdmxSelAll">সব বাছুন</button><button class="btn ghost" id="sdmxReload">আবার দেখুন</button><span class="grow"></span><span class="muted" id="sdmxSelCount"></span><button class="btn green" id="sdmxGet" disabled>নামান</button></div>
+        <div class="muted" id="sdmxGridNote"></div>
+        <div class="sdmx-grid" id="sdmxGrid"></div>
+        <div class="frow"><span class="grow"></span><button class="btn ghost" id="sdmxMore" hidden>আরও দেখুন</button></div>
+      </div>
       <div class="sdmx-modes"><button class="btn green" id="sdmxModeRecv">নিন</button><button class="btn ghost" id="sdmxModeSend">পাঠান</button></div>
       <div id="sdmxRecv">
         <div class="sdmx-closed" id="sdmxClosed" hidden><div><b>সব ফাইল এসে গেছে। সংযোগ বন্ধ।</b><small class="muted">আবার ফাইল নিতে চাইলে চাপুন। লিংক নেওয়া চালুই আছে।</small></div><button class="btn green" id="sdmxAgain">আবার নিন</button></div>
@@ -131,7 +143,7 @@
     const page = q('#sdmxPage');
     const showPage = (on) => { page.hidden = !on; q('#pane').hidden = on; ph.classList.toggle('on', on); };
     const showPhone = (st) => {
-      q('#sdmxPhOn').checked = st.enabled; q('#sdmxPhoneOn').hidden = !st.running || st.closed; q('#sdmxPhBody').hidden = !st.enabled || st.closed;
+      q('#sdmxPhOn').checked = st.enabled; q('#sdmxPhoneOn').hidden = !st.running || st.closed; q('#sdmxPhBody').hidden = !st.enabled || st.closed || !q('#sdmxLink').hidden;
       q('#sdmxClosed').hidden = !st.closed;
       q('#sdmxPhState').textContent = st.enabled ? (st.running ? (st.closed ? 'ফাইল নেওয়া বন্ধ' : 'চালু আছে') : 'চালু হয়নি') : 'বন্ধ আছে';
       q('#sdmxPhErr').textContent = st.error || (st.enabled && !st.addrs.length ? 'এই পিসি কোনো Wi-Fi বা LAN-এ যুক্ত নেই।' : '');
@@ -200,8 +212,98 @@
       panels(q('#sdmxIn'), l.incoming); panels(q('#sdmxOut'), l.outgoing);
       q('#sdmxCancelRow').hidden = !l.outgoing.some((t) => !t.finished);
       q('#sdmxInDir').textContent = l.dir;
+      // যুক্ত ফোনের সাথে চলতে থাকা বা সদ্য শেষ দেওয়া-নেওয়া, তালিকার ওপরেই
+      const t = [...l.incoming, ...l.outgoing].filter((x) => x.peer && x.peer === phoneName).sort((a, b) => a.finished - b.finished)[0];
+      const lb = q('#sdmxLinkBar'); lb.hidden = !t;
+      if (t) {
+        lb.querySelector('i').style.width = t.percent + '%';
+        const head = t.finished ? (t.failed ? 'কিছু ফাইল হয়নি' : t.dir === 'in' ? 'সব ফাইল এসে গেছে' : 'সব ফাইল গেছে') : t.dir === 'in' ? 'ফাইল নেওয়া হচ্ছে' : 'ফাইল পাঠানো হচ্ছে';
+        const small = lb.querySelector('small');
+        small.replaceChildren(node('span', '', head), node('span', '', ' • ' + t.percent + '% • ' + t.ok + ' / ' + t.files.length));
+      }
     };
     setInterval(update, 500);
+
+    // ===== যুক্ত ফোন =====
+    const chosen = new Map();
+    let kind = 'photos', items = [], total = 0, turn = 0, phoneName = null, running = 0;
+    const waiting = [];
+    const pump = () => {
+      while (running < 4 && waiting.length) {
+        const { box, k, id, t } = waiting.shift();
+        if (t !== turn) continue;
+        running++;
+        dm.linkThumb(k, id).then((src) => { if (src && box.isConnected) { const im = document.createElement('img'); im.alt = ''; im.src = src; box.replaceChildren(im); } }).finally(() => { running--; pump(); });
+      }
+    };
+    const seen = new IntersectionObserver((list) => { for (const e of list) if (e.isIntersecting) { seen.unobserve(e.target); waiting.push(e.target.job); } pump(); });
+    const count = () => {
+      let size = 0; for (const f of chosen.values()) size += f.size;
+      q('#sdmxSelCount').textContent = chosen.size ? chosen.size + 'টা বাছাই • ' + fmt(size) : '';
+      q('#sdmxGet').disabled = !chosen.size;
+    };
+    const tile = (f) => {
+      const b = node('button', 'sdmx-tile' + (chosen.has(f.id) ? ' on' : '')), pic = node('span', 'sdmx-pic', (f.name.split('.').pop() || '?').slice(0, 4).toUpperCase());
+      b.title = f.name;
+      b.append(pic, node('span', 'sdmx-tname', f.name), node('small', '', fmt(f.size)));
+      b.onclick = () => { if (chosen.has(f.id)) chosen.delete(f.id); else chosen.set(f.id, f); b.classList.toggle('on', chosen.has(f.id)); count(); };
+      pic.job = { box: pic, k: kind, id: f.id, t: turn }; if (kind !== 'music') seen.observe(pic);
+      return b;
+    };
+    const load = async (more) => {
+      if (!more) { turn++; items = []; chosen.clear(); waiting.length = 0; q('#sdmxGrid').replaceChildren(); q('#sdmxMore').hidden = true; count(); }
+      const t = turn;
+      q('#sdmxGridNote').textContent = 'আনা হচ্ছে…';
+      const r = await dm.linkList(kind, items.length);
+      if (t !== turn) return;
+      if (!r.ok) { q('#sdmxGridNote').textContent = 'ফোন থেকে তালিকা আসেনি। ফোনে SmartDM খোলা রেখে "আবার দেখুন" চাপুন।'; return; }
+      q('#sdmxGridNote').textContent = r.denied ? 'ফোনে অনুমতি দেওয়া হয়নি। ফোনে অনুমতি দিয়ে "আবার দেখুন" চাপুন।' : r.total ? '' : 'এখানে কিছু নেই।';
+      total = r.total; items = items.concat(r.items);
+      q('#sdmxGrid').append(...r.items.map(tile));
+      q('#sdmxMore').hidden = items.length >= total || !r.items.length;
+    };
+    const showLink = async () => {
+      const st = await dm.linkState(), dlg = q('#sdmxAsk');
+      if (st.ask) {
+        q('#sdmxAskName').textContent = st.ask.name + ' (' + st.ask.ip + ')'; dlg.dataset.id = st.ask.id;
+        if (!dlg.open) dlg.showModal();
+      } else if (dlg.open) dlg.close();
+      const name = st.phone ? st.phone.name : null;
+      q('#sdmxLink').hidden = !name;
+      showPhone(await dm.phone()); // যুক্ত থাকলে QR লুকানো
+      if (name === phoneName) return;
+      phoneName = name;
+      if (!name) { turn++; return; }
+      q('#sdmxLinkName').textContent = '📱 ' + name;
+      if (page.hidden) showPage(true);
+      load(false); await update();
+    };
+    dm.onShareState(showLink); showLink();
+    const answer = (yes) => dm.linkAnswer(q('#sdmxAsk').dataset.id, yes);
+    q('#sdmxAccept').onclick = () => answer(true);
+    q('#sdmxRefuse').onclick = () => answer(false);
+    q('#sdmxKinds').onclick = (e) => {
+      const b = e.target.closest('[data-k]'); if (!b) return;
+      kind = b.dataset.k;
+      for (const x of q('#sdmxKinds').children) x.className = 'btn ' + (x === b ? 'green' : 'ghost');
+      load(false);
+    };
+    q('#sdmxReload').onclick = () => load(false);
+    q('#sdmxMore').onclick = () => load(true);
+    q('#sdmxSelAll').onclick = () => {
+      const all = items.length && items.every((f) => chosen.has(f.id));
+      for (const [n, b] of [...q('#sdmxGrid').children].entries()) { if (all) chosen.delete(items[n].id); else chosen.set(items[n].id, items[n]); b.classList.toggle('on', !all); }
+      count();
+    };
+    q('#sdmxGet').onclick = async () => {
+      const list = [...chosen.values()];
+      chosen.clear(); for (const b of q('#sdmxGrid').children) b.classList.remove('on'); count();
+      q('#sdmxPhErr').textContent = '';
+      const r = await dm.linkGet(kind, list);
+      q('#sdmxPhErr').textContent = r.ok ? '' : (ERR[r.error] || ERR.unreachable);
+    };
+    q('#sdmxLinkSend').onclick = async () => { q('#sdmxPhErr').textContent = ''; mode(true); const r = await dm.linkSend(); q('#sdmxPhErr').textContent = r.ok ? '' : (ERR[r.error] || ERR.unreachable); };
+    q('#sdmxLinkEnd').onclick = () => dm.linkEnd();
     q('#sdmxIn').onclick = (e) => { const r = e.target.closest('[data-path]'); if (r) dm.shareShow(r.dataset.path); };
     q('#sdmxCancel').onclick = () => dm.shareCancel();
     // ফাইল আসা শুরু হলে পর্দাটা নিজে খোলে (অন্য কোনো জানালা খোলা না থাকলে)

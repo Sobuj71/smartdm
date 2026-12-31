@@ -293,6 +293,35 @@ if [ "$SUITE" = "pc" ]; then
   shot 99b-sent-summary 3
   kill $SRV $T2 2>/dev/null
 
+  # ৫) দুই দিকের সংযোগ: ফোন অনুরোধ করে, পিসি (node) মেনে নেয়, তারপর ফোনের ছবি দেখে নামায়
+  adb shell am force-stop $PKG; adb logcat -c
+  python3 android/ci/six-photos.py /tmp/shots
+  adb shell mkdir -p /sdcard/DCIM/Camera
+  for f in /tmp/shots/*.png; do adb push "$f" /sdcard/DCIM/Camera/ > /dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/DCIM/Camera/$(basename "$f")" > /dev/null; done
+  sleep 5
+  start_main --es test_lang bn --es test_theme light --es test_picker photos
+  wait_log "PICK photos count=[1-9]" 40 && log "PICKER PHOTOS OK" || { log "PICKER PHOTOS FAILED"; FAIL=1; }
+  shot 80-picker-photos 3
+  adb shell input tap 200 600; adb shell input tap 540 600
+  shot 81-picker-chosen 2
+  adb shell am force-stop $PKG
+  start_main --es test_picker apps; shot 82-picker-apps 4
+  adb shell am force-stop $PKG; adb logcat -c
+  adb forward tcp:6811 tcp:6801
+  node android/ci/link-pc.js > /tmp/link.log 2>&1 &
+  SRV=$!
+  sleep 2
+  start_main --es test_lang bn --es test_theme light --es test_link "'10.0.2.2:6804|ABCD-2345'" --ei tab 5
+  if wait_log "LINK connected" 60; then log "LINK CONNECT OK"; else log "LINK CONNECT FAILED: $(adb logcat -d -s SmartDM:* | grep LINK | cut -c1-200)"; FAIL=1; fi
+  shot 83-phone-connected 4
+  for i in $(seq 1 90); do grep -q -E "LINK DONE|LINK FAIL" /tmp/link.log && break; sleep 1; done
+  cat /tmp/link.log | tee -a "$REPORT"
+  if grep -q "LINK DONE" /tmp/link.log; then log "PC BROWSES PHONE OK"; else log "PC BROWSE FAILED"; FAIL=1; fi
+  shot 84-phone-after-browse 3
+  wait $SRV 2>/dev/null
+  if wait_log "LINK closed" 20; then log "PC DISCONNECT OK"; else log "PC DISCONNECT FAILED"; FAIL=1; fi
+  shot 85-phone-disconnected 3
+
   # ৩) নেওয়া ফাইল Downloads তালিকায় আছে আর পড়া যায়; ক্যামেরার স্ক্যানার খোলে আর QR পড়ে
   adb shell am force-stop $PKG; adb logcat -c
   start_main --ez test_read_done true --ei tab 0

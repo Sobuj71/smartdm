@@ -4,13 +4,14 @@
 const { ipcMain, net, powerMonitor, Notification, dialog, shell, BrowserWindow } = require('electron');
 const phone = require('./phone');
 const share = require('./share');
+const { createLink } = require('./link');
 const { Session } = require('./transfer');
 const I18N = require('./i18n');
 const { playlistOnly, isPlaylistUrl } = require('./engine');
 
 const VIDEO_SITES = /(youtube\.com|youtu\.be|facebook\.com|fb\.watch|vimeo\.com|dailymotion\.com|tiktok\.com|instagram\.com|twitter\.com|x\.com)\//i;
 
-function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon }) {
+function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon, showWin = () => {} }) {
   // ===== ডেটার হিসাব ও দৈনিক সীমা =====
   ipcMain.handle('dm:usage', () => manager.getUsage());
   ipcMain.handle('dm:setCap', (e, mb) => manager.setCap(mb));
@@ -71,6 +72,19 @@ function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon }) {
       n.on('click', () => shell.showItemInFolder(f.path)); n.show();
     }
   };
+  // যুক্ত ফোন: Accept / Refuse, ফোনের ছবি-ভিডিও দেখা আর নামানো
+  const link = createLink({
+    saveDir: () => manager.settings.defaultDir, onFile,
+    addSession: (s) => { keep(incoming, s); announce(s.id); },
+    onChange: tell,
+    onAsk: () => {
+      showWin(); tell();
+      if (opt.notify !== false && Notification.isSupported()) {
+        const n = new Notification({ title: opt.lang === 'en' ? 'A phone wants to connect' : 'ফোন কানেক্ট করতে চায়', body: 'SmartDM', icon });
+        n.on('click', showWin); n.show();
+      }
+    },
+  });
   const onLink = ({ url, title, video }) => {
     const isVideo = video || VIDEO_SITES.test(url);
     if (opt.askFirst !== false) { openAddWindow({ url, video: isVideo, filename: isVideo ? '' : '' }); return; }
@@ -82,11 +96,24 @@ function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon }) {
   });
   const startServer = async () => {
     await stop(); lastError = '';
-    if (!opt.phone.enabled) return;
-    try { server = await phone.start({ code: () => opt.phone.code, onLink, saveDir: () => manager.settings.defaultDir, onFile, onProgress, onOffer, open: () => !recvClosed }); finder = phone.answerFind(phone.PORT); } catch (e) { lastError = e.code === 'EADDRINUSE' ? 'পোর্ট ' + phone.PORT + ' অন্য প্রোগ্রাম ব্যবহার করছে' : e.message; server = null; }
+    if (!opt.phone.enabled) { await link.end(); return; }
+    try { server = await phone.start({ code: () => opt.phone.code, onLink, saveDir: () => manager.settings.defaultDir, onFile, onProgress, onOffer, open: (ip) => (link.isFrom(ip) ? 'linked' : !recvClosed), onConnect: link.onConnect, onBye: link.onBye }); finder = phone.answerFind(phone.PORT); } catch (e) { lastError = e.code === 'EADDRINUSE' ? 'পোর্ট ' + phone.PORT + ' অন্য প্রোগ্রাম ব্যবহার করছে' : e.message; server = null; }
   };
   const state = () => ({ enabled: opt.phone.enabled, running: !!server, closed: recvClosed && !!server, code: opt.phone.code, addrs: phone.lanAddrs(), port: phone.PORT, pair: phone.pairText(opt.phone.code), error: lastError });
   ipcMain.handle('dm:phone', () => state());
+  ipcMain.handle('dm:linkState', () => link.state());
+  ipcMain.handle('dm:linkAnswer', (e, id, yes) => link.answer(id, yes));
+  ipcMain.handle('dm:linkEnd', () => link.end());
+  ipcMain.handle('dm:linkList', (e, kind, offset) => link.list(kind, offset));
+  ipcMain.handle('dm:linkThumb', (e, kind, id) => link.thumb(kind, String(id)));
+  ipcMain.handle('dm:linkGet', (e, kind, items) => link.get(kind, Array.isArray(items) ? items : []));
+  ipcMain.handle('dm:linkSend', async () => {
+    const to = link.target(); if (!to) return { ok: false, error: 'unreachable' };
+    const testPick = !require('electron').app.isPackaged && process.env.SMARTDM_TEST_PICK;
+    const r = testPick ? { filePaths: [testPick] } : await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'] });
+    if (r.canceled || !r.filePaths.length) return { ok: true };
+    return sendTo(to.addr, to.code, r.filePaths);
+  });
   ipcMain.handle('dm:shareReopen', () => { recvClosed = false; tell(); return state(); });
   ipcMain.handle('dm:phoneSet', async (e, on) => { recvClosed = false; opt.phone.enabled = !!on; saveCfg(); await startServer(); return state(); });
   ipcMain.handle('dm:phoneNewCode', async () => { opt.phone.code = phone.newCode(); saveCfg(); return state(); });
@@ -103,17 +130,21 @@ function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon }) {
     return picked.map((p) => require('path').basename(p));
   });
   let sending = null; // চলতে থাকা পাঠানোর AbortController
-  ipcMain.handle('dm:shareCancel', () => { if (sending) sending.abort(); });
+  ipcMain.handle('dm:shareCancel', () => { if (sending) sending.abort(); link.cancel(); });
   ipcMain.handle('dm:shareSend', async (e, addr, code) => {
-    if (sending) return { ok: false, error: 'busy' };
     if (!picked.length) return { ok: false, error: 'nofile' };
+    const r = await sendTo(addr, code, picked.slice());
+    if (r.ok) picked.length = 0;
+    return r;
+  });
+  async function sendTo(addr, code, files) {
+    if (sending) return { ok: false, error: 'busy' };
     const stop = sending = new AbortController();
     try {
       const h = await share.hello(addr, code);
       if (!h.ok) return h;
       if (!h.files) return { ok: false, error: 'old' };
       if (h.closed) return { ok: false, error: 'closed' };
-      const files = picked.slice();
       const list = files.map((f) => { let size = 0; try { size = require('fs').statSync(f).size; } catch (err) { /* পরে "হয়নি" দেখাবে */ } return { name: require('path').basename(f), size }; });
       const batch = require('crypto').randomBytes(8).toString('hex');
       const session = keep(outgoing, new Session({ id: batch, dir: 'out', peer: h.name, files: list }));
@@ -126,10 +157,9 @@ function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon }) {
         session.set(i, { state: ok ? 'done' : 'failed' }); if (!ok) failed++;
       }
       if (stop.signal.aborted) { session.cancel(); return { ok: false, error: 'cancelled' }; }
-      if (!failed) picked.length = 0;
       return { ok: !failed, error: failed ? 'some' : '' };
     } finally { sending = null; }
-  });
+  }
   startServer();
 }
 

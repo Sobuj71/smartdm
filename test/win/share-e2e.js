@@ -94,6 +94,35 @@ async function connect() {
     assert.strictEqual(sha(path.join(other, path.basename(file))), sha(file));
     console.log('PASS the app sends a picked file on real Windows');
     await shot('2-send.png');
+
+    // ফোন কানেক্ট: Accept জিজ্ঞেস, তারপর ফোনের ছবি দেখা আর নামানো
+    const token = 'ABCDEFGHJKMNPQRSTUVWXYZ234567892';
+    const colors = ['logo.png'];
+    const pic = fs.readFileSync(path.join(__dirname, '../../src', colors[0]));
+    const shots = Array.from({ length: 8 }, (_, i) => { const f = path.join(profile, `IMG_${1001 + i}.png`); fs.writeFileSync(f, pic); return { kind: 'photos', id: String(i), name: path.basename(f), path: f }; });
+    const phoneSrv = await require('../fake-phone')({ token: () => token, thumb: pic, files: shots, port: 6898 });
+    await run(`document.querySelector('#sdmxModeRecv').click(); document.querySelector('#sdmxPhClose').click()`);
+    const asked = fetch('http://127.0.0.1:6801/connect', { method: 'POST', headers: { 'X-SmartDM-Code': 'ABCD2345' }, body: JSON.stringify({ name: 'Galaxy A54', port: 6898, token }) }).then((r) => r.json());
+    await until(`document.querySelector('#sdmxAsk').open`, 'ask');
+    await sleep(500); await shot('6-accept.png');
+    await run(`document.querySelector('#sdmxAccept').click()`);
+    assert.strictEqual((await asked).accepted, true);
+    console.log('PASS the PC asks before connecting');
+    await until(`document.querySelectorAll('#sdmxGrid .sdmx-tile').length === 8`, 'list');
+    await run(`document.querySelector('#sdmxGrid').scrollIntoView()`);
+    await until(`document.querySelectorAll('#sdmxGrid .sdmx-pic img').length >= 3`, 'thumbs');
+    await run(`(() => { const t = document.querySelectorAll('#sdmxGrid .sdmx-tile'); t[0].click(); t[1].click(); document.querySelector('#sdmxPage').scrollTop = 0; })()`);
+    await sleep(300); await shot('7-phone-photos.png');
+    await run(`document.querySelector('#sdmxGet').click()`);
+    await until(`!!document.querySelector('#sdmxIn .sdmx-card.good')`, 'got');
+    assert.strictEqual(sha(path.join(dl, 'IMG_1001.png')), sha(shots[0].path));
+    assert(fs.existsSync(path.join(dl, 'IMG_1002.png')));
+    console.log('PASS the PC sees the phone photos and downloads the chosen ones');
+    await sleep(500); await shot('8-downloaded.png');
+    await run(`document.querySelector('#sdmxLinkEnd').click()`);
+    await until(`document.querySelector('#sdmxLink').hidden`, 'unlinked');
+    console.log('PASS disconnect works');
+    phoneSrv.close(); phoneSrv.closeAllConnections();
     console.log('ALL WINDOWS SHARE TESTS PASSED');
   } finally {
     app.kill(); slowOut.close(); peer.close(); peer.closeAllConnections();
