@@ -29,13 +29,14 @@ public class MainActivity extends Activity {
     TabQueue tQ;
     TabSettings tSet;
     TabMusic tMu;
+    TabShare tSh;
     MiniPlayer mini;
     DoneBanner banner;
     View navBar, navLine;
     long selfStart;   // নিজের পাতা খোলার সময় (তখন ভাসমান ভিডিও নয়)
-    static final int[] ORDER = {0, 1, 4, 2, 3};   // নিচের সারিতে ট্যাবের ক্রম
+    static final int[] ORDER = {0, 1, 4, 5, 2, 3};   // নিচের সারিতে ট্যাবের ক্রম
     int tab;
-    final LinearLayout[] navItems = new LinearLayout[5];
+    final LinearLayout[] navItems = new LinearLayout[6];
     final Handler h = new Handler(Looper.getMainLooper());
     boolean running;
 
@@ -65,6 +66,7 @@ public class MainActivity extends Activity {
             if (t != null) { Prefs.saveDir(t); if (tSet != null) tSet.build(); }
             return;
         }
+        if (req == TabShare.REQ) { if (res == RESULT_OK && data != null) { if (tSh == null) select(5); tSh.onPicked(data); } return; }
         if (req == Restore.REQ && res == RESULT_OK) Restore.onResult(this, data, () -> { if (tDl != null) tDl.rebuild(); });
     }
 
@@ -77,6 +79,24 @@ public class MainActivity extends Activity {
         if (i.hasExtra("test_tab")) i.putExtra("tab", i.getIntExtra("test_tab", 0));
         if (i.getBooleanExtra("test_pause_all", false)) Hub.pauseAll();
         if (i.getBooleanExtra("test_resume_all", false)) Hub.resumeAll();
+        if (i.hasExtra("test_share_receive")) {   // ঠিক করা কোডে "নিন" চালু
+            try { Share.start(this, i.getStringExtra("test_share_receive")); } catch (Exception e) { android.util.Log.i("SmartDM", "SHARE start failed " + e); }
+        }
+        if (i.hasExtra("test_share_send")) {   // "ঠিকানা|কোড": নিজের বানানো দুটো ফাইল পাঠানো
+            String[] q = i.getStringExtra("test_share_send").split("\\|");
+            h.postDelayed(() -> {
+                try {
+                    Share.picked.clear();
+                    for (String n : new String[]{"phone one.bin", "ছবি দুই.bin"}) {
+                        java.io.File f = new java.io.File(getCacheDir(), n);
+                        try (java.io.OutputStream o = new java.io.FileOutputStream(f)) { byte[] b = new byte[3 * 1024 * 1024]; for (int k = 0; k < b.length; k++) b[k] = (byte) (k * 31 + n.length()); o.write(b); }
+                        Share.picked.add(Share.item(f, n));
+                    }
+                    select(5);
+                    tSh.send(q[0], q[1]);
+                } catch (Exception e) { android.util.Log.i("SmartDM", "SHARE test failed " + e); }
+            }, 800);
+        }
         if (i.hasExtra("test_pc_pair")) {   // "ঠিকানা১,ঠিকানা২|কোড": পিসির সাথে জোড়া দিয়ে একটা লিংক পাঠানো
             String[] q = i.getStringExtra("test_pc_pair").split("\\|");
             new Thread(() -> {
@@ -177,8 +197,8 @@ public class MainActivity extends Activity {
         navBar = nav;
         nav.setBackgroundColor(Pal.dark ? Pal.bg2 : Pal.card);
         nav.setPadding(Ui.dp(4), Ui.dp(6), Ui.dp(4), Ui.dp(6));
-        int[] icons = {Icon.DOWNLOAD, Icon.GLOBE, Icon.QUEUE, Icon.GEAR, Icon.MUSIC};
-        String[] names = {T.s("tab_downloads"), T.s("tab_browser"), T.s("tab_queue"), T.s("tab_settings"), T.s("tab_music")};
+        int[] icons = {Icon.DOWNLOAD, Icon.GLOBE, Icon.QUEUE, Icon.GEAR, Icon.MUSIC, Icon.SHARE};
+        String[] names = {T.s("tab_downloads"), T.s("tab_browser"), T.s("tab_queue"), T.s("tab_settings"), T.s("tab_music"), T.s("tab_share")};
         for (int i : ORDER) {
             final int k = i;
             LinearLayout it = Ui.col(this);
@@ -189,7 +209,7 @@ public class MainActivity extends Activity {
             ImageView iv = new ImageView(this);
             iv.setTag("icon");
             pill.addView(iv, new FrameLayout.LayoutParams(Ui.dp(24), Ui.dp(24), Gravity.CENTER));
-            it.addView(pill, Ui.lp(Ui.dp(56), Ui.dp(32)));
+            it.addView(pill, Ui.lp(Ui.dp(50), Ui.dp(32)));
             TextView tv = Ui.one(this, names[i], 11.5f, Pal.sub, false);
             tv.setTag("label");
             it.addView(tv, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 3, 0, 0));
@@ -204,7 +224,7 @@ public class MainActivity extends Activity {
     }
 
     void select(int k) {
-        if (k < 0 || k > 4) k = 0;
+        if (k < 0 || k > 5) k = 0;
         tab = k;
         content.removeAllViews();
         View v;
@@ -213,10 +233,11 @@ public class MainActivity extends Activity {
             case 2: if (tQ == null) tQ = new TabQueue(this); v = tQ.view; tQ.refresh(); break;
             case 3: if (tSet == null) tSet = new TabSettings(this); v = tSet.view; break;
             case 4: if (tMu == null) tMu = new TabMusic(this); v = tMu.view; break;
+            case 5: if (tSh == null) tSh = new TabShare(this); else tSh.build(); v = tSh.view; break;
             default: if (tDl == null) tDl = new TabDownloads(this); v = tDl.view; tDl.rebuild(); tDl.refresh(); break;
         }
         content.addView(v, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
-        for (int i = 0; i < 5; i++) {
+        for (int i = 0; i < 6; i++) {
             boolean on = i == k;
             LinearLayout it = navItems[i];
             ImageView iv = it.findViewWithTag("icon");
@@ -283,7 +304,7 @@ public class MainActivity extends Activity {
         Pal.apply(this);
         Pal.window(this);
         banner = null;
-        tDl = null; tBr = null; tQ = null; tSet = null; tMu = null;
+        tDl = null; tBr = null; tQ = null; tSet = null; tMu = null; tSh = null;
         build();
         select(toTab);
     }
@@ -294,6 +315,7 @@ public class MainActivity extends Activity {
             try {
                 if (tab == 0 && tDl != null) tDl.refresh();
                 if (tab == 2 && tQ != null) tQ.refresh();
+                if (tab == 5 && tSh != null) tSh.refresh();
                 if (mini != null) mini.refresh();
                 if (banner != null) banner.refresh();
             } catch (Exception ignored) { }
