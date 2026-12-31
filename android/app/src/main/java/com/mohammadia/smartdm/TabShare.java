@@ -42,7 +42,7 @@ public class TabShare {
         root = Ui.col(a);
         root.setPadding(Ui.dp(16), Ui.dp(14), Ui.dp(16), Ui.dp(24));
         view.addView(root);
-        mode = Share.receiving() || Share.closed ? 1 : 0;
+        mode = (Share.receiving() && !Link.on()) || Share.closed ? 1 : 0;
         build();
     }
 

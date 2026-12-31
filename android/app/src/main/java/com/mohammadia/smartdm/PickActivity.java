@@ -265,7 +265,9 @@ public class PickActivity extends Activity {
         n.setEllipsize(TextUtils.TruncateAt.END);
         n.setGravity(Gravity.CENTER);
         c.addView(n, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 4, 0, 0));
-        c.addView(Ui.one(this, Fmt.size(e.size), 11, Pal.sub, false));
+        TextView size = Ui.one(this, Fmt.size(e.size), 11, Pal.sub, false);
+        size.setGravity(Gravity.CENTER);
+        c.addView(size, Ui.lp(Ui.MATCH, Ui.WRAP));
         return c;
     }
 

@@ -108,7 +108,9 @@ async function connect() {
     await run(`document.querySelector('#sdmxAccept').click()`);
     assert.strictEqual((await asked).accepted, true);
     console.log('PASS the PC asks before connecting');
-    await until(`document.querySelectorAll('#sdmxGrid .sdmx-pic img').length >= 6`, 'thumbs');
+    await until(`document.querySelectorAll('#sdmxGrid .sdmx-tile').length === 8`, 'list');
+    await run(`document.querySelector('#sdmxGrid').scrollIntoView()`);
+    await until(`document.querySelectorAll('#sdmxGrid .sdmx-pic img').length >= 3`, 'thumbs');
     await run(`(() => { const t = document.querySelectorAll('#sdmxGrid .sdmx-tile'); t[0].click(); t[1].click(); document.querySelector('#sdmxPage').scrollTop = 0; })()`);
     await sleep(300); await shot('7-phone-photos.png');
     await run(`document.querySelector('#sdmxGet').click()`);

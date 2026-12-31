@@ -88,11 +88,20 @@
       <div class="frow"><span class="lbl">দৈনিক সীমা (MB)</span><input id="sdmxCapVal" class="in" type="number" min="0" step="100"></div>
       <div class="dfoot"><div class="grow"></div><button class="btn ghost" id="sdmxUClose">বন্ধ</button><button class="btn green" id="sdmxUSave">সেভ</button></div></dialog>`));
     // পপ-আপ নয়, ডাউনলোড তালিকার জায়গায় পুরো পেজ
-    document.body.appendChild(el(`<dialog id="sdmxAsk"><h3>ফোন কানেক্ট করতে চায়</h3><div><b id="sdmxAskName"></b></div>
+    document.body.appendChild(el(`<dialog id="sdmxAsk" class="glass"><div class="dhead">ফোন কানেক্ট করতে চায়</div><div><b id="sdmxAskName"></b></div>
       <div class="muted" style="margin:10px 0">Accept করলে এই পিসি থেকে ফোনের ছবি, ভিডিও, গান দেখা ও নামানো যাবে, আর ফোনটা বন্ধ না করা পর্যন্ত এখানে ফাইল পাঠাতে পারবে। নিজের ফোন না হলে Refuse করুন।</div>
       <div class="dfoot"><div class="grow"></div><button class="btn ghost" id="sdmxRefuse">Refuse</button><button class="btn green" id="sdmxAccept">Accept</button></div></dialog>`));
     q('#shell').appendChild(el(`<section id="sdmxPage" hidden><div class="sdmx-wrap"><div class="sdmx-phead"><button class="btn ghost" id="sdmxPhClose">← ডাউনলোড তালিকা</button><h2>পাঠান / নিন</h2></div>
       <div class="muted">একই Wi-Fi বা হটস্পটে থাকা ফোন আর পিসির মধ্যে ফাইল দেওয়া-নেওয়া। ইন্টারনেট বা MB লাগে না।</div>
+      <div id="sdmxLink" hidden>
+        <div class="sdmx-closed"><div><b id="sdmxLinkName"></b><small class="muted">ফোনের ছবি, ভিডিও, গান এখান থেকেই দেখুন আর নামান।</small></div><button class="btn green" id="sdmxLinkSend">ফাইল পাঠান</button><button class="btn ghost" id="sdmxLinkEnd">সংযোগ কাটুন</button></div>
+        <div class="sdmx-linkbar" id="sdmxLinkBar" hidden><div class="sdmx-bar"><i></i></div><small></small></div>
+        <div class="sdmx-modes" id="sdmxKinds"><button class="btn green" data-k="photos">ছবি</button><button class="btn ghost" data-k="videos">ভিডিও</button><button class="btn ghost" data-k="music">গান</button><button class="btn ghost" data-k="apps">অ্যাপ</button><button class="btn ghost" data-k="files">ফাইল</button></div>
+        <div class="frow"><button class="btn ghost" id="sdmxSelAll">সব বাছুন</button><button class="btn ghost" id="sdmxReload">আবার দেখুন</button><span class="grow"></span><span class="muted" id="sdmxSelCount"></span><button class="btn green" id="sdmxGet" disabled>নামান</button></div>
+        <div class="muted" id="sdmxGridNote"></div>
+        <div class="sdmx-grid" id="sdmxGrid"></div>
+        <div class="frow"><span class="grow"></span><button class="btn ghost" id="sdmxMore" hidden>আরও দেখুন</button></div>
+      </div>
       <div class="sdmx-modes"><button class="btn green" id="sdmxModeRecv">নিন</button><button class="btn ghost" id="sdmxModeSend">পাঠান</button></div>
       <div id="sdmxRecv">
         <div class="sdmx-closed" id="sdmxClosed" hidden><div><b>সব ফাইল এসে গেছে। সংযোগ বন্ধ।</b><small class="muted">আবার ফাইল নিতে চাইলে চাপুন। লিংক নেওয়া চালুই আছে।</small></div><button class="btn green" id="sdmxAgain">আবার নিন</button></div>
@@ -113,14 +122,6 @@
         <div class="frow"><span class="lbl">ঠিকানা</span><input id="sdmxToAddr" class="in" placeholder="192.168.0.5:6801"></div>
         <div class="frow"><span class="lbl">কোড</span><input id="sdmxToCode" class="in" maxlength="12"></div>
         <div class="frow"><span class="grow"></span><button class="btn green" id="sdmxSendGo">পাঠান</button></div>
-      </div>
-      <div id="sdmxLink" hidden>
-        <div class="sdmx-closed"><div><b id="sdmxLinkName"></b><small class="muted">ফোনের ছবি, ভিডিও, গান এখান থেকেই দেখুন আর নামান।</small></div><button class="btn green" id="sdmxLinkSend">ফাইল পাঠান</button><button class="btn ghost" id="sdmxLinkEnd">সংযোগ কাটুন</button></div>
-        <div class="sdmx-modes" id="sdmxKinds"><button class="btn green" data-k="photos">ছবি</button><button class="btn ghost" data-k="videos">ভিডিও</button><button class="btn ghost" data-k="music">গান</button><button class="btn ghost" data-k="apps">অ্যাপ</button><button class="btn ghost" data-k="files">ফাইল</button></div>
-        <div class="frow"><button class="btn ghost" id="sdmxSelAll">সব বাছুন</button><button class="btn ghost" id="sdmxReload">আবার দেখুন</button><span class="grow"></span><span class="muted" id="sdmxSelCount"></span><button class="btn green" id="sdmxGet" disabled>নামান</button></div>
-        <div class="muted" id="sdmxGridNote"></div>
-        <div class="sdmx-grid" id="sdmxGrid"></div>
-        <div class="frow"><span class="grow"></span><button class="btn ghost" id="sdmxMore" hidden>আরও দেখুন</button></div>
       </div>
       <div class="err" id="sdmxPhErr"></div></div></section>`));
 
@@ -211,6 +212,15 @@
       panels(q('#sdmxIn'), l.incoming); panels(q('#sdmxOut'), l.outgoing);
       q('#sdmxCancelRow').hidden = !l.outgoing.some((t) => !t.finished);
       q('#sdmxInDir').textContent = l.dir;
+      // যুক্ত ফোনের সাথে চলতে থাকা বা সদ্য শেষ দেওয়া-নেওয়া, তালিকার ওপরেই
+      const t = [...l.incoming, ...l.outgoing].filter((x) => x.peer && x.peer === phoneName).sort((a, b) => a.finished - b.finished)[0];
+      const lb = q('#sdmxLinkBar'); lb.hidden = !t;
+      if (t) {
+        lb.querySelector('i').style.width = t.percent + '%';
+        const head = t.finished ? (t.failed ? 'কিছু ফাইল হয়নি' : t.dir === 'in' ? 'সব ফাইল এসে গেছে' : 'সব ফাইল গেছে') : t.dir === 'in' ? 'ফাইল নেওয়া হচ্ছে' : 'ফাইল পাঠানো হচ্ছে';
+        const small = lb.querySelector('small');
+        small.replaceChildren(node('span', '', head), node('span', '', ' • ' + t.percent + '% • ' + t.ok + ' / ' + t.files.length));
+      }
     };
     setInterval(update, 500);
 
@@ -272,7 +282,6 @@
     const answer = (yes) => dm.linkAnswer(q('#sdmxAsk').dataset.id, yes);
     q('#sdmxAccept').onclick = () => answer(true);
     q('#sdmxRefuse').onclick = () => answer(false);
-    q('#sdmxAsk').oncancel = () => answer(false);
     q('#sdmxKinds').onclick = (e) => {
       const b = e.target.closest('[data-k]'); if (!b) return;
       kind = b.dataset.k;

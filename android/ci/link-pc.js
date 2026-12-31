@@ -13,7 +13,7 @@ const dl = '/tmp/pc-from-phone';
   for (let i = 0; i < 60 && !link.phone(); i++) await sleep(1000);
   if (!link.phone()) throw new Error('no phone');
   link.phone().ip = '127.0.0.1'; link.phone().port = 6811; // adb forward
-  await sleep(3000);
+  await sleep(12000); // ফোনের পর্দার ছবি তোলার সময়
   for (const kind of ['photos', 'videos', 'music', 'apps', 'files']) {
     const l = await link.list(kind);
     console.log(kind, l.ok ? l.total + (l.denied ? ' denied' : '') : 'no list');

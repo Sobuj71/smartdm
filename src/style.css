@@ -216,6 +216,7 @@ dialog.wiz{width:920px}
 .sdmx-usage.full .sdmx-cap i{background:var(--danger)}.sdmx-usage.full b{color:var(--danger)}
 .sdmx-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
 #sdmxLink .sdmx-closed{gap:8px}#sdmxLink .sdmx-closed>div:first-child{flex:1;min-width:0}
+.sdmx-linkbar{margin:8px 0}.sdmx-linkbar small{color:var(--muted)}
 .sdmx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;max-height:420px;overflow:auto;padding:2px}
 .sdmx-tile{display:flex;flex-direction:column;gap:3px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);cursor:pointer;text-align:left;font:inherit;font-size:11.5px;min-width:0}
 .sdmx-tile.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
