@@ -133,7 +133,7 @@ jobs:
           profile: pixel_6
           disk-size: 6000M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back ${{ github.event.inputs.suite == 'pc' && 'emulated' || 'none' }}
           script: bash android/ci/emulator-test.sh apk/test-x86_64-debug.apk screens ${{ github.event.inputs.suite || 'full' }}
       - uses: actions/upload-artifact@v4
         if: always()

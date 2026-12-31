@@ -15,9 +15,6 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 
-import com.google.mlkit.vision.barcode.common.Barcode;
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions;
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning;
 import com.google.zxing.BarcodeFormat;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
@@ -121,7 +118,7 @@ public class TabShare {
         r1.addView(Ui.button(a, Icon.MUSIC, T.s("sh_music"), 2, v -> pick("audio/*")), Ui.margins(Ui.lpw(1), 8, 0, 0, 0));
         r2.addView(Ui.button(a, Icon.FOLDER, T.s("sh_files"), 2, v -> pick("*/*")), Ui.lpw(1));
         r2.addView(Ui.button(a, 0, T.s("sh_apps"), 2, v -> apps()), Ui.margins(Ui.lpw(1), 8, 0, 0, 0));
-        r2.addView(Ui.button(a, Icon.DOWNLOAD, "SmartDM", 2, v -> downloads()), Ui.margins(Ui.lpw(1), 8, 0, 0, 0));
+        r2.addView(Ui.button(a, 0, "SmartDM", 2, v -> downloads()), Ui.margins(Ui.lpw(1), 8, 0, 0, 0));
         f.addView(r1, row(10));
         f.addView(r2, row(8));
         if (!Share.picked.isEmpty()) {
@@ -287,27 +284,33 @@ public class TabShare {
         }, "share-search").start();
     }
 
-    private interface Qr { void got(String[] q); }
+    static final int REQ_QR = 7392;
+    private static boolean qrForLink;   // স্ক্যানটা কীসের জন্য: লিংকের জোড়া, নাকি ফাইল পাঠানো
 
-    private void scanQr(Qr then, Runnable fallback) {
-        try {
-            GmsBarcodeScannerOptions o = new GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build();
-            GmsBarcodeScanning.getClient(a, o).startScan()
-                    .addOnSuccessListener(b -> {
-                        String[] q = PcLink.parseQr(b.getRawValue());
-                        if (q == null) Ui.toast(a, T.s("pc_bad_qr")); else then.got(q);
-                    })
-                    .addOnFailureListener(e -> { Ui.toast(a, T.s("pc_scan_fail")); fallback.run(); });
-        } catch (Throwable e) {
-            Ui.toast(a, T.s("pc_scan_fail"));
-            fallback.run();
+    private void scanQr(boolean forLink) {
+        qrForLink = forLink;
+        a.startActivityForResult(new Intent(a, ScanActivity.class), REQ_QR);
+    }
+
+    void onQr(int result, Intent data) {
+        if (result == android.app.Activity.RESULT_CANCELED) return;   // ব্যবহারকারী ফিরে এসেছেন
+        if (result != android.app.Activity.RESULT_OK || data == null) {
+            Ui.toast(a, T.s(result == ScanActivity.RESULT_DENIED ? "sh_cam_denied" : "pc_scan_fail"));
+            if (qrForLink) linkManual(); else manual("");
+            return;
         }
+        String[] q = PcLink.parseQr(data.getStringExtra("qr"));
+        if (q == null) { Ui.toast(a, T.s("pc_bad_qr")); return; }
+        if (qrForLink) link(q[0], q[1], q[2], q[3]); else sendTo(q);
     }
 
     /** QR-এর কয়েকটা ঠিকানার যেটায় সাড়া মেলে সেটায় পাঠানো */
     private void scan() {
-        if (!ready()) return;
-        scanQr(q -> new Thread(() -> {
+        if (ready()) scanQr(false);
+    }
+
+    private void sendTo(String[] q) {
+        new Thread(() -> {
             String[] addrs = q[0].split(",");
             String hit = addrs[0];
             for (String s : addrs) {
@@ -320,11 +323,11 @@ public class TabShare {
             }
             String to = PcLink.hostPort(hit, q[1]);
             a.runOnUiThread(() -> send(to, q[2]));
-        }, "share-qr").start(), () -> manual(""));
+        }, "share-qr").start();
     }
 
     private void scanLink() {
-        scanQr(q -> link(q[0], q[1], q[2], q[3]), this::linkManual);
+        scanQr(true);
     }
 
     private void link(String addrs, String port, String code, String name) {

@@ -252,6 +252,20 @@ if [ "$SUITE" = "pc" ]; then
   kill $SRV 2>/dev/null
   start_main --es test_theme dark --ei tab 5
   shot 93-share-dark 3
+  # ৩) নেওয়া ফাইল Downloads তালিকায় আছে আর পড়া যায়; ক্যামেরার স্ক্যানার খোলে আর QR পড়ে
+  adb shell am force-stop $PKG; adb logcat -c
+  start_main --ez test_read_done true --ei tab 0
+  sleep 5
+  if adb logcat -d -s SmartDM:* | grep -q "READ name=pc to phone.bin bytes=7340039 size=7340039"; then log "RECEIVED FILE IN DOWNLOADS OK"; else log "RECEIVED FILE NOT IN DOWNLOADS: $(adb logcat -d -s SmartDM:* | grep 'READ name' | cut -c1-200)"; FAIL=1; fi
+  shot 94-downloads-received 3
+  adb logcat -c
+  start_main --es test_lang en --ez test_qr_selftest true --ez test_scan true --ei tab 5
+  if wait_log "SCAN frames arriving" 40 && adb logcat -d -s SmartDM:* | grep -q "SCAN selftest ok"; then log "QR SCANNER OK: $(adb logcat -d -s SmartDM:* | grep 'SCAN camera open' | tail -1 | cut -c1-120)"; else log "QR SCANNER FAILED: $(adb logcat -d -s SmartDM:* | grep SCAN | cut -c1-200)"; FAIL=1; fi
+  shot 95-qr-scanner 3
+  adb shell input keyevent 4
+  start_main --ei tab 5
+  adb shell input swipe 540 1500 540 900 300
+  shot 96-share-buttons 2
   log "---- SmartDM share log ----"
   adb logcat -d -s SmartDM:* | grep SHARE | cut -c1-300 | tee -a "$REPORT"
   finish

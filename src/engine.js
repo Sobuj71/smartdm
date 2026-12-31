@@ -456,8 +456,18 @@ class DownloadManager extends EventEmitter {
     return { promise, stop: () => done && done() };
   }
 
+  // অন্য যন্ত্র থেকে নেওয়া ফাইল (পাঠান / নিন): তালিকায় সম্পন্ন হিসেবে
+  addReceived(file, size) {
+    const id = crypto.randomBytes(5).toString('hex');
+    const it = { id, url: '', type: 'file', dir: path.dirname(file), filename: path.basename(file), headers: {}, status: 'done', createdAt: Date.now(), finishedAt: Date.now(),
+      format: null, size, downloaded: size, segments: null, speed: 0, scheduledAt: null, resumable: false, note: '', category: '', maxSeg: 0, limit: 0 };
+    this.items.set(id, it);
+    this._emit(it);
+    return this._view(it);
+  }
+
   redownload(id) {
-    const it = this.items.get(id); if (!it) return;
+    const it = this.items.get(id); if (!it || !it.url) return; // লিংক ছাড়া ফাইল (নেওয়া): মুছে ফেলা যাবে না
     const c = this.ctl.get(id); if (c) this._abort(c);
     if (it.type === 'torrent' || it.type === 'ftp') torrent.removeFiles(it.dir, it.tfiles);
     it.check = null; it.secs = 0;

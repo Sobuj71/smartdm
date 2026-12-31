@@ -53,6 +53,12 @@ async function connect() {
     await until(`document.querySelector('#sdmxIn').textContent.includes('✔')`, 'received row');
     console.log('PASS the app receives a file on real Windows');
     await shot('1-receive.png');
+    assert(await run(`dm.list().then((l) => l.some((i) => i.status === 'done' && i.filename === ${JSON.stringify(path.basename(file))} && i.percent === 100 && !i.url))`), 'not in the list');
+    await run(`document.querySelector('#sdmxPhClose').click()`);
+    await until(`[...document.querySelectorAll('tr.row .nm')].some((x) => x.textContent.includes(${JSON.stringify(path.basename(file))}))`, 'row');
+    console.log('PASS the received file is in the download list');
+    await shot('3-list.png');
+    await run(`document.querySelector('#sdmxPhone').click()`);
 
     await run(`document.querySelector('#sdmxModeSend').click(); document.querySelector('#sdmxPick').click()`);
     await until(`document.querySelector('#sdmxPicked').textContent.includes('1')`, 'picked');

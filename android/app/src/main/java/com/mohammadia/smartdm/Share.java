@@ -213,6 +213,7 @@ final class Share {
                 }
             }
             x.savedUri = Store.publish(app, tmp, name, null);
+            listInDownloads(app, x);
             x.state = 2;
             Log.i("SmartDM", "SHARE got name=" + name + " size=" + size);
             return true;
@@ -221,6 +222,32 @@ final class Share {
             x.state = 3;
             Log.w("SmartDM", "SHARE receive failed " + e);
             return false;
+        }
+    }
+
+    /** নেওয়া ফাইল Downloads তালিকায় সম্পন্ন হিসেবে (লিংক নেই, তাই আবার নামানোর মেনু আসে না) */
+    private static void listInDownloads(Context app, Xfer x) {
+        try {
+            Item it = new Item();
+            it.name = x.name;
+            // একই নামের ফাইল আগে থাকলে Android নতুন নাম দেয়; তালিকায় সেই নামটাই
+            if (x.savedUri.startsWith("content:")) {
+                try (Cursor q = app.getContentResolver().query(Uri.parse(x.savedUri), new String[]{OpenableColumns.DISPLAY_NAME}, null, null, null)) {
+                    if (q != null && q.moveToFirst() && !q.isNull(0)) it.name = q.getString(0);
+                }
+            }
+            it.mime = Store.mimeOf(it.name, null);
+            it.total = x.size;
+            it.done = x.size;
+            it.status = Item.DONE;
+            it.created = it.finished = System.currentTimeMillis();
+            it.finalUri = x.savedUri;
+            it.url = "";
+            it.saveDir = "";
+            it.notifyWhenDone = false;
+            Hub.addDone(it);
+        } catch (Exception e) {
+            Log.w("SmartDM", "SHARE list add failed " + e);
         }
     }
 

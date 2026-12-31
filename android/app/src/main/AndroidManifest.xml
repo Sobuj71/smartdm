@@ -16,6 +16,10 @@
     <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="28" />
 
+    <!-- শুধু QR স্ক্যানের সময়; ক্যামেরা না থাকলেও অ্যাপ বসে -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+
     <!-- "পাঠান" পাতার অ্যাপের তালিকা: যেসব অ্যাপের আইকন ফোনে দেখা যায় -->
     <queries>
         <intent>
@@ -123,9 +127,11 @@
             android:exported="false"
             android:permission="android.permission.BIND_JOB_SERVICE" />
 
-        <!-- পিসি যুক্ত করার QR স্ক্যানার (Google Play services, ক্যামেরার অনুমতি লাগে না) -->
-        <meta-data
-            android:name="com.google.mlkit.vision.DEPENDENCIES"
-            android:value="barcode_ui" />
+        <!-- পাঠান / নিন আর পিসি যুক্ত করার QR স্ক্যানার -->
+        <activity
+            android:name=".ScanActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/SmartDM" />
     </application>
 </manifest>
