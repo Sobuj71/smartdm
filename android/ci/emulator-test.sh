@@ -204,6 +204,59 @@ if [ "$SUITE" = "gd" ]; then
   finish
 fi
 
+# ফোন থেকে পিসি যুক্ত করা: রানারে পিসির আসল সার্ভার (src/phone.js), ইমুলেটর থেকে ঠিকানা 10.0.2.2
+if [ "$SUITE" = "pc" ]; then
+  adb shell settings put global hide_error_dialogs 1   # ইমুলেটরের নিজের "isn't responding" বাক্স ছবি ঢেকে দেয়
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1
+  node -e "require('./src/phone.js').start({code:()=>'ABCD2345',onLink:(l)=>console.log('LINK',l.url)})" > /tmp/pc.log 2>&1 &
+  SRV=$!
+  sleep 3
+  run_pc() {   # run_pc <label> <expected pattern>
+    adb shell am force-stop $PKG; adb logcat -c
+    start_main --es test_lang en --es test_pc_pair "'192.168.0.99,10.0.2.2|ABCD-2345'" --ei tab 4
+    if wait_log "$2" 60; then log "$1 OK: $(adb logcat -d -s SmartDM:* | grep -E 'PC(PAIR|SEND| via)' | tr '\n' ' ' | cut -c1-400)"; else log "$1 FAILED: $(adb logcat -d -s SmartDM:* | grep -E 'PC(PAIR|SEND| via)' | cut -c1-300)"; FAIL=1; fi
+  }
+  sleep 5
+  run_pc "PAIR WITH WIFI AND MOBILE DATA" "PCSEND null"
+  if grep -q "LINK https://example.com/file.zip" /tmp/pc.log; then log "PC RECEIVED LINK OK"; else log "PC DID NOT GET THE LINK"; FAIL=1; fi
+  adb shell svc wifi disable; sleep 8
+  run_pc "PAIR OVER THE DEFAULT ROUTE (WIFI OFF)" "PCPAIR ok"
+  kill $SRV 2>/dev/null; sleep 2
+  run_pc "NO WIFI MESSAGE" "PCPAIR failed: This phone isn't on Wi-Fi"
+  adb shell svc wifi enable; sleep 12
+  run_pc "PC OFF MESSAGE" "PCPAIR failed: Couldn't reach the PC"
+  log "---- SmartDM log ----"
+  adb logcat -d -s SmartDM:* | cut -c1-400 | tee -a "$REPORT"
+
+  # পাঠান / নিন। ১) পিসি → ফোন: রানারের node থেকে ইমুলেটরের সার্ভারে
+  adb shell am force-stop $PKG; adb logcat -c
+  head -c 7340039 /dev/urandom > "/tmp/pc to phone.bin"
+  start_main --es test_lang bn --es test_theme light --es test_share_receive ABCD2345 --ei tab 5
+  wait_log "SHARE receiving" 40 || log "SHARE SERVER NOT SEEN"
+  shot 90-share-receive 4
+  adb forward tcp:6811 tcp:6801
+  node -e "const s=require('./src/share');(async()=>{console.log('wrong',JSON.stringify(await s.hello('127.0.0.1:6811','ZZZZ9999')));console.log('right',JSON.stringify(await s.hello('127.0.0.1:6811','abcd-2345')));console.log('sent',await s.sendFile('127.0.0.1:6811','ABCD2345','/tmp/pc to phone.bin'))})()" | tee /tmp/p2p.log
+  A=$(sha256sum "/tmp/pc to phone.bin" | cut -d' ' -f1)
+  B=$(adb shell "sha256sum '/sdcard/Download/SmartDM/pc to phone.bin'" | cut -d' ' -f1)
+  if [ "$A" = "$B" ] && grep -q "sent true" /tmp/p2p.log && grep -q 'wrong {"ok":false,"error":"code"}' /tmp/p2p.log; then log "PC TO PHONE OK"; else log "PC TO PHONE FAILED"; FAIL=1; fi
+  shot 91-share-received 3
+  # ২) ফোন → পিসি: ইমুলেটর থেকে রানারের আসল সার্ভারে
+  adb shell am force-stop $PKG; adb logcat -c
+  rm -rf /tmp/pc-inbox
+  node -e "require('./src/phone.js').start({code:()=>'ABCD2345',onLink(){},saveDir:()=>'/tmp/pc-inbox'})" > /tmp/pc2.log 2>&1 &
+  SRV=$!
+  sleep 2
+  start_main --es test_share_send "'10.0.2.2:6801|ABCD-2345'"
+  if wait_log "SHARE send finished ok" 90 && [ "$(stat -c %s '/tmp/pc-inbox/phone one.bin' '/tmp/pc-inbox/ছবি দুই.bin' | tr '\n' ' ')" = "3145728 3145728 " ]; then log "PHONE TO PC OK"; else log "PHONE TO PC FAILED: $(ls -l /tmp/pc-inbox) $(adb logcat -d -s SmartDM:* | grep SHARE | tail -4 | cut -c1-200)"; FAIL=1; fi
+  shot 92-share-sent 3
+  kill $SRV 2>/dev/null
+  start_main --es test_theme dark --ei tab 5
+  shot 93-share-dark 3
+  log "---- SmartDM share log ----"
+  adb logcat -d -s SmartDM:* | grep SHARE | cut -c1-300 | tee -a "$REPORT"
+  finish
+fi
+
 # একসাথে বাছা, সাজানো, সম্পন্ন পরিষ্কার, নাম বদলানো আর ZIP নিজে খোলা
 if [ "$SUITE" = "six" ]; then
   python3 android/ci/six-files.py /tmp/six

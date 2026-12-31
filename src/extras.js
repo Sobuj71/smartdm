@@ -79,7 +79,7 @@
   function mainWindow() {
     const side = q('#side'), anchor = q('#btnSet2'); if (!side || !anchor) return;
     const w = el(`<button class="side-link sdmx-usage" id="sdmxUsage" title="ডেটার হিসাব ও দৈনিক সীমা"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span><b id="sdmxToday">আজ —</b><small id="sdmxMonth"></small><i class="sdmx-cap"><i id="sdmxCapBar"></i></i></span></button>`);
-    const ph = el(`<button class="side-link" id="sdmxPhone" title="ফোনে Share করা লিংক এই পিসিতে নামান"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><span>ফোন থেকে লিংক</span><em class="badge" id="sdmxPhoneOn" hidden>চালু</em></button>`);
+    const ph = el(`<button class="side-link" id="sdmxPhone" title="একই Wi-Fi-র ফোন বা পিসির সাথে ফাইল দেওয়া-নেওয়া"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><span>পাঠান / নিন</span><em class="badge" id="sdmxPhoneOn" hidden>চালু</em></button>`);
     side.insertBefore(w, anchor); side.insertBefore(ph, anchor);
     document.body.appendChild(el(`<dialog id="sdmxDlgUsage" class="glass"><div class="dhead">ডেটার হিসাব ও দৈনিক সীমা</div>
       <div class="sdmx-tiles"><div class="tile"><span>আজ নামানো</span><b id="sdmxUT">0</b></div><div class="tile"><span>এই মাসে</span><b id="sdmxUM">0</b></div><div class="tile"><span>আজকের সীমা</span><b id="sdmxUC">নেই</b></div></div>
@@ -87,13 +87,27 @@
       <div class="chips4" id="sdmxCapChips"><button class="btn" data-m="0">সীমা নেই</button><button class="btn" data-m="500">500 MB</button><button class="btn" data-m="1024">1 GB</button><button class="btn" data-m="2048">2 GB</button><button class="btn" data-m="5120">5 GB</button></div>
       <div class="frow"><span class="lbl">দৈনিক সীমা (MB)</span><input id="sdmxCapVal" class="in" type="number" min="0" step="100"></div>
       <div class="dfoot"><div class="grow"></div><button class="btn ghost" id="sdmxUClose">বন্ধ</button><button class="btn green" id="sdmxUSave">সেভ</button></div></dialog>`));
-    document.body.appendChild(el(`<dialog id="sdmxDlgPhone" class="glass"><div class="dhead">ফোন থেকে লিংক নিন</div>
-      <div class="muted">ফোনে Facebook, YouTube বা যেকোনো অ্যাপ থেকে Share চেপে SmartDM বাছুন, তারপর "পিসিতে পাঠান" চাপুন। ফাইলটা এই পিসিতে নামবে। ফোন আর পিসি একই Wi-Fi-তে থাকতে হবে।</div>
-      <div class="frow" style="margin-top:12px"><label class="chk"><input type="checkbox" id="sdmxPhOn"> চালু রাখুন</label><span class="grow"></span><span class="muted" id="sdmxPhState"></span></div>
-      <div id="sdmxPhBody" hidden><div class="sdmx-ph"><div id="sdmxQr" class="sdmx-qr"></div><div><div class="muted">ফোনের SmartDM-এ সেটিংস → "পিসি যুক্ত করুন" → QR স্ক্যান করুন। স্ক্যান না হলে নিজে লিখুন:</div>
-        <div class="sdmx-kv"><span>পিসির ঠিকানা</span><b id="sdmxPhAddr"></b></div><div class="sdmx-kv"><span>কোড</span><b id="sdmxPhCode"></b></div>
-        <button class="btn ghost" id="sdmxPhNew" style="margin-top:8px">নতুন কোড (আগের ফোনগুলো আর পাঠাতে পারবে না)</button></div></div>
-        <div class="warn" style="margin-top:12px">প্রথমবার চালু করলে Windows Firewall জিজ্ঞেস করতে পারে। সেখানে "Private networks" টিক দিয়ে Allow চাপুন, নইলে ফোনের লিংক আসবে না।</div></div>
+    document.body.appendChild(el(`<dialog id="sdmxDlgPhone" class="glass"><div class="dhead">পাঠান / নিন</div>
+      <div class="muted">একই Wi-Fi বা হটস্পটে থাকা ফোন আর পিসির মধ্যে ফাইল দেওয়া-নেওয়া। ইন্টারনেট বা MB লাগে না।</div>
+      <div class="sdmx-modes"><button class="btn green" id="sdmxModeRecv">নিন</button><button class="btn ghost" id="sdmxModeSend">পাঠান</button></div>
+      <div id="sdmxRecv">
+        <div class="frow"><label class="chk"><input type="checkbox" id="sdmxPhOn"> নেওয়া চালু রাখুন</label><span class="grow"></span><span class="muted" id="sdmxPhState"></span></div>
+        <div id="sdmxPhBody" hidden><div class="sdmx-ph"><div id="sdmxQr" class="sdmx-qr"></div><div><div class="muted">ফোনের SmartDM-এ নিচের "শেয়ার" ট্যাব → "পাঠান" → ফাইল বাছুন → "QR স্ক্যান করে যুক্ত করুন"। স্ক্যান না হলে ঠিকানা আর কোড লিখুন:</div>
+          <div class="sdmx-kv"><span>পিসির ঠিকানা</span><b id="sdmxPhAddr"></b></div><div class="sdmx-kv"><span>কোড</span><b id="sdmxPhCode"></b></div>
+          <button class="btn ghost" id="sdmxPhNew" style="margin-top:8px">নতুন কোড (আগের ফোনগুলো আর পাঠাতে পারবে না)</button></div></div>
+          <div class="warn" style="margin-top:12px">ফোন পিসি না পেলে: Windows Security → Firewall & network protection → Allow an app through firewall-এ SmartDM-এর Private আর Public দুটো ঘরেই টিক আছে কিনা দেখুন।</div>
+          <div class="muted" style="margin-top:10px"><span>ফাইল জমা হবে:</span> <b id="sdmxInDir"></b></div></div>
+        <div class="sdmx-list" id="sdmxIn"></div>
+      </div>
+      <div id="sdmxSend" hidden>
+        <div class="frow"><button class="btn" id="sdmxPick">ফাইল বাছুন</button><button class="btn ghost" id="sdmxPickClear">বাছা বাদ দিন</button><span class="grow"></span><span class="muted" id="sdmxPicked"></span></div>
+        <div class="muted" style="margin-top:12px">যে ফোন বা পিসিতে পাঠাবেন সেখানে "নিন" চালু করুন। তারপর খুঁজুন চেপে বাছুন, অথবা ঠিকানা লিখুন, আর সেখানে দেখানো কোড দিন।</div>
+        <div class="frow" style="margin-top:8px"><button class="btn ghost" id="sdmxFind">কাছের যন্ত্র খুঁজুন</button><span class="sdmx-found" id="sdmxFound"></span></div>
+        <div class="frow"><span class="lbl">ঠিকানা</span><input id="sdmxToAddr" class="in" placeholder="192.168.0.5:6801"></div>
+        <div class="frow"><span class="lbl">কোড</span><input id="sdmxToCode" class="in" maxlength="12"></div>
+        <div class="frow"><span class="grow"></span><button class="btn green" id="sdmxSendGo">পাঠান</button></div>
+        <div class="sdmx-list" id="sdmxOut"></div>
+      </div>
       <div class="err" id="sdmxPhErr"></div><div class="dfoot"><div class="grow"></div><button class="btn green" id="sdmxPhClose">বন্ধ</button></div></dialog>`));
 
     let usage = null;
@@ -115,7 +129,7 @@
       q('#sdmxPhOn').checked = st.enabled; q('#sdmxPhoneOn').hidden = !st.running; q('#sdmxPhBody').hidden = !st.enabled;
       q('#sdmxPhState').textContent = st.enabled ? (st.running ? 'চালু আছে' : 'চালু হয়নি') : 'বন্ধ আছে';
       q('#sdmxPhErr').textContent = st.error || (st.enabled && !st.addrs.length ? 'এই পিসি কোনো Wi-Fi বা LAN-এ যুক্ত নেই।' : '');
-      q('#sdmxPhAddr').textContent = st.addrs.length ? st.addrs[0] + ':' + st.port : '—';
+      q('#sdmxPhAddr').textContent = st.addrs.length ? st.addrs.map((a) => a + ':' + st.port).join('  /  ') : '—';
       q('#sdmxPhCode').textContent = st.code.replace(/(.{4})/, '$1-');
       if (st.enabled && window.qrcode) { const qr = qrcode(0, 'M'); qr.addData(st.pair); qr.make(); q('#sdmxQr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
     };
@@ -123,6 +137,50 @@
     ph.onclick = async () => { showPhone(await dm.phone()); q('#sdmxDlgPhone').showModal(); };
     q('#sdmxPhOn').onchange = async (e) => showPhone(await dm.phoneSet(e.target.checked));
     q('#sdmxPhNew').onclick = async () => showPhone(await dm.phoneNewCode());
+
+    // ===== পাঠান / নিন =====
+    const mode = (send) => {
+      q('#sdmxRecv').hidden = send; q('#sdmxSend').hidden = !send; q('#sdmxPhErr').textContent = '';
+      q('#sdmxModeRecv').className = 'btn ' + (send ? 'ghost' : 'green'); q('#sdmxModeSend').className = 'btn ' + (send ? 'green' : 'ghost');
+    };
+    q('#sdmxModeRecv').onclick = () => mode(false); q('#sdmxModeSend').onclick = () => mode(true);
+    const rows = (box, list) => {
+      box.textContent = '';
+      for (const t of list) {
+        const r = document.createElement('div'); r.className = 'sdmx-row';
+        const n = document.createElement('span'); n.className = 'sdmx-name'; n.textContent = t.name; n.title = t.name;
+        const s = document.createElement('small'); s.textContent = t.state === 'done' ? '✔ ' + fmt(t.size) : t.state === 'failed' ? '✖ হয়নি' : t.state === 'waiting' ? 'অপেক্ষায়' : (t.size ? Math.floor(t.done / t.size * 100) : 0) + '%';
+        r.append(n, s);
+        if (t.path && t.state === 'done') { r.classList.add('open'); r.onclick = () => dm.shareShow(t.path); }
+        box.appendChild(r);
+      }
+    };
+    setInterval(async () => {
+      if (!q('#sdmxDlgPhone').open) return;
+      const l = await dm.shareLists();
+      rows(q('#sdmxIn'), l.incoming); rows(q('#sdmxOut'), l.outgoing);
+      q('#sdmxInDir').textContent = l.dir;
+    }, 700);
+    const picked = (names) => { q('#sdmxPicked').textContent = names.length ? '✔ ' + names.length : ''; q('#sdmxPicked').title = names.join('\n'); };
+    q('#sdmxPick').onclick = async () => picked(await dm.sharePick(false));
+    q('#sdmxPickClear').onclick = async () => picked(await dm.sharePick(true));
+    q('#sdmxFind').onclick = async () => {
+      const box = q('#sdmxFound'); box.textContent = 'খোঁজা হচ্ছে…';
+      const list = await dm.shareFind();
+      box.textContent = list.length ? '' : 'কিছু পাওয়া যায়নি, ঠিকানা লিখুন';
+      for (const d of list) {
+        const b = document.createElement('button'); b.className = 'btn'; b.textContent = d.name;
+        b.onclick = () => { q('#sdmxToAddr').value = d.addr; q('#sdmxToCode').focus(); };
+        box.appendChild(b);
+      }
+    };
+    const ERR = { code: 'কোড মেলেনি। অন্য যন্ত্রে দেখানো কোডটা দিন।', unreachable: 'যন্ত্রটা পাওয়া যায়নি। দুটো একই Wi-Fi-তে আছে কিনা আর সেখানে "নিন" চালু কিনা দেখুন।', nofile: 'আগে ফাইল বাছুন।', old: 'অন্য যন্ত্রের SmartDM পুরনো। সেটা আপডেট করুন।', some: 'কিছু ফাইল যায়নি। আবার পাঠান চাপুন।', busy: 'আগের পাঠানো এখনো চলছে।' };
+    q('#sdmxSendGo').onclick = async () => {
+      q('#sdmxPhErr').textContent = '';
+      const r = await dm.shareSend(q('#sdmxToAddr').value, q('#sdmxToCode').value);
+      q('#sdmxPhErr').textContent = r.ok ? '' : (ERR[r.error] || ERR.unreachable);
+      if (r.ok) picked([]);
+    };
     q('#sdmxPhClose').onclick = () => q('#sdmxDlgPhone').close();
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mainWindow); else mainWindow();

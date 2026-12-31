@@ -41,6 +41,9 @@ jobs:
           if ((Violet $exe) -lt 40) { throw 'the published SmartDM.exe does not carry the new icon' }
           Start-Process .\dist\SmartDM-Setup.exe -ArgumentList '/S' -Wait
           Show-State 'this branch over it'
+          $rule = netsh advfirewall firewall show rule name="SmartDM Phone Link" verbose | Out-String
+          Write-Host $rule
+          if ($rule -notmatch '6801' -or $rule -notmatch 'LocalSubnet' -or $rule -notmatch 'SmartDM\.exe') { throw 'the firewall rule for the phone link is missing' }
           foreach ($l in $links) {
             $s = (New-Object -ComObject WScript.Shell).CreateShortcut($l)
             $icon = $s.IconLocation.Split(',')[0]
