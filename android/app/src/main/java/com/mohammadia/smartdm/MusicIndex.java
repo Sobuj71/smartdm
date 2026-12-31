@@ -86,7 +86,6 @@ final class MusicIndex {
         ArrayList<Entry> list = new ArrayList<>();
         for (Music.Track t : phone()) put(map, list, t, PHONE);
         for (Music.Playlist p : Music.playlists()) if (p.source.contains("spotify")) for (Music.Track t : p.tracks) put(map, list, t, SPOTIFY);
-        for (Music.Playlist p : GoogleAccount.playlists()) for (Music.Track t : p.tracks) put(map, list, t, MYYT);
         for (Music.Track t : Music.favorites()) put(map, list, t, FAV);
         byTitle = map;
         all = list;

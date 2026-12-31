@@ -32,7 +32,7 @@ import java.util.Locale;
 public class NowPlayingActivity extends Activity {
     final Handler h = new Handler(Looper.getMainLooper());
     FrameLayout root, media;
-    ImageView art, playIc, heart, repeatIc;
+    ImageView art, playIc, repeatIc;
     SurfaceView surf;
     ProgressBar spin;
     TextView title, artist, pos, dur, errText, speedChip, sleepChip, modeChip;
@@ -128,14 +128,6 @@ public class NowPlayingActivity extends Activity {
         artist.setEllipsize(TextUtils.TruncateAt.END);
         nc.addView(artist, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 4, 0, 0));
         nr.addView(nc, Ui.lpw(1));
-        FrameLayout hb = Ui.iconBtn(this, Icon.HEART, Pal.text, 46, v -> {
-            Music.Track t = PlayerService.current();
-            if (t == null || t.isLocal()) return;
-            Ui.toast(this, T.s(Music.toggleFav(t) ? "mu_faved" : "mu_unfaved"));
-            refreshHeart();
-        });
-        heart = (ImageView) hb.getChildAt(0);
-        nr.addView(hb);
         col.addView(nr);
         errText = Ui.text(this, "", 12.5f, Pal.red, false);
         errText.setVisibility(View.GONE);
@@ -275,7 +267,6 @@ public class NowPlayingActivity extends Activity {
             java.util.List<String> src = MusicIndex.labels(MusicIndex.sources(t));
             String from = android.text.TextUtils.join(", ", src);
             artist.setText(t.artist + (from.isEmpty() ? "" : (t.artist.isEmpty() ? "" : "  •  ") + from));
-            refreshHeart();
             shownQueue = -1;   // নাম পরে এলে পরের গানের তালিকাতেও বসানো
         }
         if (!t.thumb.equals(artKey)) {
@@ -326,6 +317,49 @@ public class NowPlayingActivity extends Activity {
         if (q.size() != shownQueue || PlayerService.index != shownIndex) { shownQueue = q.size(); shownIndex = PlayerService.index; drawQueue(q); }
     }
 
+    static LinearLayout subLine(Activity a, Music.Track t) {
+        LinearLayout r = Ui.row(a);
+        r.setPadding(0, Ui.dp(3), 0, 0);
+        List<String> l = MusicIndex.labels(MusicIndex.sources(t));
+        for (int i = 0; i < Math.min(2, l.size()); i++) {
+            int col = MusicIndex.color(l.get(i));
+            TextView p = Ui.one(a, l.get(i), 9.5f, col, true);
+            p.setPadding(Ui.dp(5), 0, Ui.dp(5), Ui.dp(1));
+            p.setBackground(Ui.round((col & 0x00FFFFFF) | 0x22000000, 6));
+            r.addView(p, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 0, 5, 0));
+        }
+        TextView sub = Ui.one(a, Music.sub(t), 12, Pal.sub, false);
+        sub.setEllipsize(TextUtils.TruncateAt.END);
+        sub.setTag("sub");
+        r.addView(sub, Ui.lpw(1));
+        return r;
+    }
+
+    /** একটা গানের সারি: ছবি, নাম, উৎস আর শিল্পী, পাশে মেনু */
+    static LinearLayout trackRow(Activity a, Music.Track t, boolean now, View.OnClickListener click, View.OnClickListener more) {
+        LinearLayout r = Ui.row(a);
+        r.setPadding(Ui.dp(6), Ui.dp(7), Ui.dp(2), Ui.dp(7));
+        r.setBackground(now ? Ui.round(Pal.glow, 14, Pal.accent, 1.2f) : Ui.round(0x00000000, 14));
+        ImageView iv = Img.round(a, 10);
+        if (t.thumb == null || t.thumb.isEmpty()) {
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            iv.setPadding(Ui.dp(14), Ui.dp(14), Ui.dp(14), Ui.dp(14));
+            iv.setImageDrawable(new Icon(Icon.MUSIC, Pal.accent));
+        } else Img.load(iv, t.thumb);
+        r.addView(iv, Ui.lp(Ui.dp(52), Ui.dp(52)));
+        LinearLayout c = Ui.col(a);
+        TextView tt = Ui.one(a, t.title.isEmpty() ? t.url : t.title, 14.5f, now ? Pal.accent : Pal.text, true);
+        tt.setEllipsize(TextUtils.TruncateAt.END);
+        c.addView(tt);
+        c.addView(subLine(a, t));
+        r.addView(c, Ui.margins(Ui.lpw(1), 12, 0, 4, 0));
+        if (now) r.addView(Ui.icon(a, Icon.HEADPHONES, Pal.accent, 22), Ui.margins(Ui.lp(Ui.dp(22), Ui.dp(22)), 0, 0, 10, 0));
+        if (more != null) r.addView(Ui.iconBtn(a, Icon.MORE, Pal.sub, 40, more));
+        Ui.press(r, 14);
+        r.setOnClickListener(click);
+        return r;
+    }
+
     void drawQueue(List<Music.Track> q) {
         queueBox.removeAllViews();
         int at = PlayerService.index;
@@ -334,7 +368,7 @@ public class NowPlayingActivity extends Activity {
             if (i < at) continue;
             final int k = i;
             Music.Track t = q.get(i);
-            LinearLayout r = TabMusic.trackRow(this, t, i == at, v -> PlayerService.jump(this, k), i == at ? null : v -> queueMenu(v, k));
+            LinearLayout r = trackRow(this, t, i == at, v -> PlayerService.jump(this, k), i == at ? null : v -> queueMenu(v, k));
             queueBox.addView(r, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 8));
             shown++;
         }
@@ -370,12 +404,6 @@ public class NowPlayingActivity extends Activity {
         }
         shownQueue = -1;
         Ui.toast(this, T.s("mu_shuffled"));
-    }
-
-    void refreshHeart() {
-        Music.Track t = PlayerService.current();
-        boolean f = Music.isFav(t);
-        heart.setImageDrawable(new Icon(Icon.HEART, f ? 0xFFF43F5E : Pal.text, f));
     }
 
     void refreshRepeat() {

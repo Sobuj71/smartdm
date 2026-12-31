@@ -117,7 +117,6 @@ public class TabBrowser {
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
                 String u = r.getUrl().toString();
                 if (u.startsWith("smartdm://search")) { SearchActivity.open(a, r.getUrl().getQueryParameter("q")); return true; }   // ভেতরের খোঁজ
-                if (u.startsWith("smartdm://music")) { if (a instanceof MainActivity) ((MainActivity) a).select(4); return true; }
                 if (u.startsWith("magnet:?")) { openTorrent(u); return true; }   // ম্যাগনেট সোজা SmartDM-এ
                 if (AdBlock.blockNav(u, r.hasGesture(), pageHost)) return true;   // বিজ্ঞাপনের পাতায় চলে যাওয়া আটকানো
                 if (u.startsWith("http://") || u.startsWith("https://")) {
@@ -360,8 +359,7 @@ public class TabBrowser {
                 .append(".m div{flex:1}.m small{display:block;opacity:.92;font-size:12.5px;margin-top:2px}.m span{font-size:26px}")
                 .append(".n{margin-top:22px;border-left:3px solid ").append(ac).append(";padding:6px 12px;color:").append(sub).append(";font-size:12.5px;line-height:1.6}")
                 .append("</style></head><body><div class=hero><h2>").append(T.s("br_title")).append("</h2><p>").append(T.s("br_sub")).append("</p>")
-                .append("<form action='smartdm://search' method=get><input name=q placeholder='").append(T.s("sr_hint")).append("'><button>").append(T.s("sr_go")).append("</button></form></div>")
-                .append("<a class=m href='smartdm://music'><span>&#9835;</span><div><b>SmartDM Music</b><small>").append(T.s("br_music_card")).append("</small></div><span>&rsaquo;</span></a>");
+                .append("<form action='smartdm://search' method=get><input name=q placeholder='").append(T.s("sr_hint")).append("'><button>").append(T.s("sr_go")).append("</button></form></div>");
         for (Object[] grp : Sites.GROUPS) {
             b.append("<h3>").append(T.s((String) grp[0])).append("</h3><div class=g>");
             for (String[] s : (String[][]) grp[1]) {

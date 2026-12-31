@@ -124,7 +124,7 @@ final class TxMusic {
         T.p("hi_play", "শোনা ও দেখা", "Played");
         T.p("hi_search", "হিস্টরিতে খুঁজুন", "Search history");
         T.p("hi_empty", "এখানে এখনো কিছু নেই", "Nothing here yet");
-        T.p("hi_off", "হিস্টরি রাখা বন্ধ আছে (সেটিংস → ব্রাউজার ও মিউজিক)", "History is turned off (Settings → Browser and music)");
+        T.p("hi_off", "হিস্টরি রাখা বন্ধ আছে (সেটিংস → ব্রাউজার)", "History is turned off (Settings → Browser)");
         T.p("hi_all", "সব দেখুন", "See all");
         T.p("hi_today", "আজ", "Today");
         T.p("hi_yesterday", "গতকাল", "Yesterday");
@@ -136,7 +136,7 @@ final class TxMusic {
         T.p("hi_clear_play", "শোনা ও দেখার সব হিস্টরি মুছবেন?", "Delete all played history?");
 
         // সেটিংস
-        T.p("s_brmu", "ব্রাউজার ও মিউজিক", "Browser and music");
+        T.p("s_brmu", "ব্রাউজার", "Browser");
         T.p("s_bar_bottom", "ঠিকানার বার নিচে", "Address bar at the bottom");
         T.p("s_bar_bottom_hint", "এক হাতে চালাতে সুবিধা", "Easier to reach with one hand");
         T.p("s_bar_compact", "ছোট বার", "Compact bar");

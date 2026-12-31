@@ -21,20 +21,18 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** মূল স্ক্রিন: নিচে পাঁচটা ট্যাব — ডাউনলোড, ব্রাউজার, মিউজিক, কিউ, সেটিংস (ক্রমিক নম্বর: মিউজিক = ৪, যাতে পুরনো নম্বর না বদলায়) */
+/** মূল স্ক্রিন: নিচে চারটা ট্যাব — ডাউনলোড, ব্রাউজার, পাঠান / নিন, সেটিংস (ক্রমিক নম্বর পুরনোই: ০, ১, ৫, ৩; ২ মানে ডাউনলোডের "কিউ") */
 public class MainActivity extends Activity {
     FrameLayout content;
     TabDownloads tDl;
     TabBrowser tBr;
-    TabQueue tQ;
     TabSettings tSet;
-    TabMusic tMu;
     TabShare tSh;
     MiniPlayer mini;
     DoneBanner banner;
     View navBar, navLine;
     long selfStart;   // নিজের পাতা খোলার সময় (তখন ভাসমান ভিডিও নয়)
-    static final int[] ORDER = {0, 1, 4, 5, 2, 3};   // নিচের সারিতে ট্যাবের ক্রম
+    static final int[] ORDER = {0, 1, 5, 3};   // নিচের সারিতে ট্যাবের ক্রম
     int tab;
     final LinearLayout[] navItems = new LinearLayout[6];
     final Handler h = new Handler(Looper.getMainLooper());
@@ -60,7 +58,6 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req == GoogleAccount.REQ) { if (res == RESULT_OK && data != null) GoogleAccount.onResult(this, res, data); return; }
         if (req == SaveDir.REQ && res == RESULT_OK) {
             String t = SaveDir.accept(this, data);
             if (t != null) { Prefs.saveDir(t); if (tSet != null) tSet.build(); }
@@ -153,18 +150,6 @@ public class MainActivity extends Activity {
             for (String u : i.getStringExtra("test_music_queue").split(",")) if (!u.trim().isEmpty()) l.add(Music.linkTrack(u.trim(), ""));
             h.postDelayed(() -> Music.play(this, l, 0), 600);
         }
-        if (i.hasExtra("test_spotify")) {
-            String u = i.getStringExtra("test_spotify");
-            h.postDelayed(() -> { select(4); if (tMu != null) tMu.importSpotify(u); }, 600);
-        }
-        if (i.hasExtra("test_music_query")) {
-            String q = i.getStringExtra("test_music_query");
-            h.postDelayed(() -> { select(4); if (tMu != null) tMu.run(q, null); }, 600);
-        }
-        if (i.hasExtra("test_music_view")) {
-            String mv = i.getStringExtra("test_music_view");
-            h.postDelayed(() -> { select(4); if (tMu != null) tMu.testView(mv); }, 600);
-        }
         if (i.getBooleanExtra("test_music_video", false)) {   // এখন-চলছে পাতায় ভিডিও, তারপর হোম চাপলে ভাসমান জানালা
             String u = i.getStringExtra("test_video_url");
             PlayerService.videoMode = true;
@@ -229,8 +214,8 @@ public class MainActivity extends Activity {
         navBar = nav;
         nav.setBackgroundColor(Pal.dark ? Pal.bg2 : Pal.card);
         nav.setPadding(Ui.dp(4), Ui.dp(6), Ui.dp(4), Ui.dp(6));
-        int[] icons = {Icon.DOWNLOAD, Icon.GLOBE, Icon.QUEUE, Icon.GEAR, Icon.MUSIC, Icon.SHARE};
-        String[] names = {T.s("tab_downloads"), T.s("tab_browser"), T.s("tab_queue"), T.s("tab_settings"), T.s("tab_music"), T.s("tab_share")};
+        int[] icons = {Icon.DOWNLOAD, Icon.GLOBE, 0, Icon.GEAR, 0, Icon.SHARE};
+        String[] names = {T.s("tab_downloads"), T.s("tab_browser"), null, T.s("tab_settings"), null, T.s("tab_share")};
         for (int i : ORDER) {
             final int k = i;
             LinearLayout it = Ui.col(this);
@@ -256,20 +241,24 @@ public class MainActivity extends Activity {
     }
 
     void select(int k) {
-        if (k < 0 || k > 5) k = 0;
+        boolean queue = k == 2;
+        if (k != 1 && k != 3 && k != 5) k = 0;
         tab = k;
         content.removeAllViews();
         View v;
         switch (k) {
             case 1: if (tBr == null) tBr = new TabBrowser(this); v = tBr.view; break;
-            case 2: if (tQ == null) tQ = new TabQueue(this); v = tQ.view; tQ.refresh(); break;
             case 3: if (tSet == null) tSet = new TabSettings(this); v = tSet.view; break;
-            case 4: if (tMu == null) tMu = new TabMusic(this); v = tMu.view; break;
             case 5: if (tSh == null) tSh = new TabShare(this); else tSh.build(); v = tSh.view; break;
-            default: if (tDl == null) tDl = new TabDownloads(this); v = tDl.view; tDl.rebuild(); tDl.refresh(); break;
+            default:
+                if (tDl == null) tDl = new TabDownloads(this);
+                v = tDl.view;
+                if (queue) tDl.setFilter(TabDownloads.QUEUE); else tDl.rebuild();
+                tDl.refresh();
+                break;
         }
         content.addView(v, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
-        for (int i = 0; i < 6; i++) {
+        for (int i : ORDER) {
             boolean on = i == k;
             LinearLayout it = navItems[i];
             ImageView iv = it.findViewWithTag("icon");
@@ -336,7 +325,7 @@ public class MainActivity extends Activity {
         Pal.apply(this);
         Pal.window(this);
         banner = null;
-        tDl = null; tBr = null; tQ = null; tSet = null; tMu = null; tSh = null;
+        tDl = null; tBr = null; tSet = null; tSh = null;
         build();
         select(toTab);
     }
@@ -346,7 +335,6 @@ public class MainActivity extends Activity {
             if (!running) return;
             try {
                 if (tab == 0 && tDl != null) tDl.refresh();
-                if (tab == 2 && tQ != null) tQ.refresh();
                 if (tab == 5 && tSh != null) tSh.refresh();
                 if (mini != null) mini.refresh();
                 if (banner != null) banner.refresh();
@@ -394,7 +382,6 @@ public class MainActivity extends Activity {
     @Override public void onBackPressed() {
         if (tab == 0 && tDl != null && tDl.selecting) { tDl.stopSelect(); return; }
         if (tab == 1 && tBr != null && tBr.back()) return;
-        if (tab == 4 && tMu != null && tMu.back()) return;
         if (tab != 0) { select(0); return; }
         super.onBackPressed();
     }
