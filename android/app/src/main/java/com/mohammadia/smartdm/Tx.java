@@ -73,7 +73,7 @@ final class Tx {
         T.p("sh_asking_hint", "পিসির SmartDM-এ Accept চাপুন।", "Press Accept in SmartDM on the PC.");
         T.p("sh_refused", "পিসিতে কানেক্টের অনুমতি দেওয়া হয়নি", "The PC did not accept the connection");
         T.p("sh_linked", "%1$s-এর সাথে কানেক্টেড", "Connected to %1$s");
-        T.p("sh_link_sees", "পিসিটা এখন এই ফোনের ছবি, ভিডিও, গান, অ্যাপ, SmartDM-এর ফাইল আর অনুমতি দিলে ডকুমেন্টও দেখতে ও নিতে পারে।", "That PC can now see and copy this phone's photos, videos, music, apps, SmartDM files and, if you allow it, documents.");
+        T.p("sh_link_sees", "পিসিটা এখন এই ফোনের ছবি, ভিডিও, গান, অ্যাপ, SmartDM-এর ফাইল আর অনুমতি দিলে ডকুমেন্টও দেখতে ও নিতে পারে। ফাইল দেওয়া-নেওয়া শেষ হলে সংযোগ নিজে কেটে যাবে।", "That PC can now see and copy this phone's photos, videos, music, apps, SmartDM files and, if you allow it, documents. The connection closes by itself once a transfer finishes.");
         T.p("sh_send_files", "ফাইল পাঠান", "Send files");
         T.p("sh_unlink", "সংযোগ কাটুন", "Disconnect");
         T.p("sh_link_channel", "পিসির সংযোগ", "PC connection");

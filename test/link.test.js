@@ -51,20 +51,22 @@ function post(port, url, code, body) {
   assert(l.ok && l.total === 1 && l.items[0].name === '_ছবি.jpg', JSON.stringify(l));
   assert.deepStrictEqual(await link.list('secrets'), { ok: false });
   assert((await link.thumb('photos', '7')).startsWith('data:image/png;base64,'));
-  assert.deepStrictEqual(await link.get('photos', l.items), { ok: true, error: '' });
-  assert.deepStrictEqual(await link.get('photos', l.items), { ok: true, error: '' });
+  assert.deepStrictEqual(await link.get('photos', [{ id: 'nope', name: 'x', size: 1 }]), { ok: false, error: 'some' });
+  assert(link.state().phone, 'a failed batch keeps the connection for a retry');
+  // যুক্ত ফোন থেকে ফাইল যায়
+  assert(await share.sendFile('127.0.0.1:' + port, 'ABCD2345', photo));
+  assert((await link.target().hello()).ok);
+  console.log('PASS both directions work while connected');
+  assert.deepStrictEqual(await link.get('photos', [l.items[0], l.items[0]]), { ok: true, error: '' });
+  assert.strictEqual(link.state().phone, null); assert.strictEqual(byes, 1); assert.strictEqual(link.target(), null);
+  console.log('PASS the connection closes only after the whole selection has arrived');
   assert.strictEqual(got.length, 2); assert.strictEqual(sha(got[0].path), sha(photo)); assert.notStrictEqual(got[0].path, got[1].path);
   assert.strictEqual(path.dirname(got[0].path), dl);
-  assert.strictEqual(sessions[0].view().percent, 100);
-  assert.deepStrictEqual(await link.get('photos', [{ id: 'nope', name: 'x', size: 1 }]), { ok: false, error: 'some' });
+  assert.strictEqual(sessions[sessions.length - 1].view().percent, 100);
   assert(!fs.readdirSync(dl).some((n) => n.endsWith('.part')));
   console.log('PASS the PC lists the phone, shows thumbnails and downloads files intact');
 
-  // যুক্ত ফোন থেকে ফাইল: নেওয়া "বন্ধ" হলেও যায়, সংযোগ খোলা থাকে
-  assert(await share.sendFile('127.0.0.1:' + port, 'ABCD2345', photo));
-  const t = link.target(); assert((await t.hello()).ok);
-  console.log('PASS both directions work while connected');
-
+  p = post(port, '/connect', 'ABCD2345', req); await sleep(200); link.answer(link.state().ask.id, true); await p;
   token = 'gone'; await sleep(500);
   assert.strictEqual(link.state().phone, null);
   assert(!(await share.sendFile('127.0.0.1:' + port, 'ABCD2345', photo)));
@@ -77,7 +79,7 @@ function post(port, url, code, body) {
   await post(port, '/bye', 'ABCD2345', { token: TOKEN });
   assert.strictEqual(link.state().phone, null);
   p = post(port, '/connect', 'ABCD2345', req); await sleep(200); link.answer(link.state().ask.id, true); await p;
-  await link.end(); assert.strictEqual(link.state().phone, null); assert.strictEqual(byes, 1);
+  await link.end(); assert.strictEqual(link.state().phone, null); assert.strictEqual(byes, 2);
   console.log('PASS either side can disconnect');
 
   pc.close(); pc.closeAllConnections(); ph.close(); ph.closeAllConnections(); fs.rmSync(tmp, { recursive: true, force: true });

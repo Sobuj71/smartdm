@@ -19,6 +19,8 @@ import java.nio.charset.StandardCharsets;
 final class Link {
     static final class Pc {
         final String addr, code, name, token;
+        /** এই সংযোগে পিসি থেকে ফাইল এসেছে */
+        volatile boolean got;
         volatile long seen = System.currentTimeMillis();
         Pc(String addr, String code, String name, String token) { this.addr = addr; this.code = code; this.name = name; this.token = token; }
         String host() { int c = addr.lastIndexOf(':'); return c > 0 ? addr.substring(0, c) : addr; }
@@ -107,7 +109,7 @@ final class Link {
     private static void service(Context c, boolean start) {
         Intent i = new Intent(c, LinkService.class);
         try {
-            if (!start) c.stopService(i);
+            if (!start) LinkService.finish();
             else if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i);
             else c.startService(i);
         } catch (Exception e) {

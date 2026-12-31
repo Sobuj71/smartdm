@@ -89,12 +89,12 @@
       <div class="dfoot"><div class="grow"></div><button class="btn ghost" id="sdmxUClose">বন্ধ</button><button class="btn green" id="sdmxUSave">সেভ</button></div></dialog>`));
     // পপ-আপ নয়, ডাউনলোড তালিকার জায়গায় পুরো পেজ
     document.body.appendChild(el(`<dialog id="sdmxAsk" class="glass"><div class="dhead">ফোন কানেক্ট করতে চায়</div><div><b id="sdmxAskName"></b></div>
-      <div class="muted" style="margin:10px 0">Accept করলে এই পিসি থেকে ফোনের ছবি, ভিডিও, গান, অ্যাপ ও ডকুমেন্ট দেখা ও নামানো যাবে, আর ফোনটা বন্ধ না করা পর্যন্ত এখানে ফাইল পাঠাতে পারবে। নিজের ফোন না হলে Refuse করুন।</div>
+      <div class="muted" style="margin:10px 0">Accept করলে এই পিসি থেকে ফোনের ছবি, ভিডিও, গান, অ্যাপ ও ডকুমেন্ট দেখা ও নামানো যাবে, আর ফোন এখানে ফাইল পাঠাতে পারবে। দেওয়া-নেওয়া শেষ হলে সংযোগ নিজে বন্ধ হবে। নিজের ফোন না হলে Refuse করুন।</div>
       <div class="dfoot"><div class="grow"></div><button class="btn ghost" id="sdmxRefuse">Refuse</button><button class="btn green" id="sdmxAccept">Accept</button></div></dialog>`));
     q('#shell').appendChild(el(`<section id="sdmxPage" hidden><div class="sdmx-wrap"><div class="sdmx-phead"><button class="btn ghost" id="sdmxPhClose">← ডাউনলোড তালিকা</button><h2>পাঠান / নিন</h2></div>
       <div class="muted">একই Wi-Fi বা হটস্পটে থাকা ফোন আর পিসির মধ্যে ফাইল দেওয়া-নেওয়া। ইন্টারনেট বা MB লাগে না।</div>
       <div id="sdmxLink" hidden>
-        <div class="sdmx-closed"><div><b id="sdmxLinkName"></b><small class="muted">ফোনের ছবি, ভিডিও, গান, অ্যাপ আর ডকুমেন্ট এখান থেকেই দেখুন আর নামান।</small></div><button class="btn green" id="sdmxLinkSend">ফাইল পাঠান</button><button class="btn ghost" id="sdmxLinkEnd">সংযোগ কাটুন</button></div>
+        <div class="sdmx-closed"><div><b id="sdmxLinkName"></b><small class="muted">ফোনের ছবি, ভিডিও, গান, অ্যাপ আর ডকুমেন্ট এখান থেকেই দেখুন আর নামান। নেওয়া শেষ হলে সংযোগ নিজে বন্ধ হয়।</small></div><button class="btn green" id="sdmxLinkSend">ফাইল পাঠান</button><button class="btn ghost" id="sdmxLinkEnd">সংযোগ কাটুন</button></div>
         <div class="sdmx-linkbar" id="sdmxLinkBar" hidden><div class="sdmx-bar"><i></i></div><small></small></div>
         <div class="sdmx-modes" id="sdmxKinds"><button class="btn green" data-k="photos">ছবি</button><button class="btn ghost" data-k="videos">ভিডিও</button><button class="btn ghost" data-k="music">গান</button><button class="btn ghost" data-k="apps">অ্যাপ</button><button class="btn ghost" data-k="docs">ডকুমেন্ট</button><button class="btn ghost" data-k="files">SmartDM ফাইল</button></div>
         <div class="frow"><button class="btn ghost" id="sdmxSelAll">সব বাছুন</button><button class="btn ghost" id="sdmxReload">আবার দেখুন</button><span class="grow"></span><span class="muted" id="sdmxSelCount"></span><button class="btn green" id="sdmxGet" disabled>নামান</button></div>

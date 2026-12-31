@@ -24,7 +24,15 @@ public class LinkService extends Service {
         }
     };
 
+    private static LinkService running;
+
+    /** সংযোগ কাটলে থামানো; সার্ভিস তখনো চালু না হয়ে থাকলে সে নিজেই প্রথম টিকে থামবে */
+    static void finish() {
+        new Handler(Looper.getMainLooper()).post(() -> { if (running != null && !Link.on()) running.stopSelf(); });
+    }
+
     @Override public int onStartCommand(Intent i, int flags, int id) {
+        running = this;
         if (Build.VERSION.SDK_INT >= 26)
             getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CH, T.s("sh_link_channel"), NotificationManager.IMPORTANCE_LOW));
         Link.Pc pc = Link.pc;
@@ -46,7 +54,7 @@ public class LinkService extends Service {
         return START_NOT_STICKY;
     }
 
-    @Override public void onDestroy() { h.removeCallbacks(tick); super.onDestroy(); }
+    @Override public void onDestroy() { h.removeCallbacks(tick); running = null; super.onDestroy(); }
 
     @Override public IBinder onBind(Intent i) { return null; }
 }
