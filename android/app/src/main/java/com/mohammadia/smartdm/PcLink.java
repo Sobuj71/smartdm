@@ -1,7 +1,12 @@
 package com.mohammadia.smartdm;
 
 import android.app.Activity;
+import android.content.Context;
+import android.net.ConnectivityManager;
+import android.net.Network;
+import android.net.NetworkCapabilities;
 import android.net.Uri;
+import android.util.Log;
 
 import org.json.JSONObject;
 
@@ -37,13 +42,55 @@ final class PcLink {
         return a.contains(":") ? a : a + ":" + port;
     }
 
-    static HttpURLConnection open(String hp, String path, String code) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL("http://" + hp + path).openConnection();
+    /** ফোনের Wi-Fi (বা LAN) নেটওয়ার্ক; VPN বাদ। না থাকলে null। */
+    @SuppressWarnings("deprecation")
+    static Network lan() {
+        try {
+            ConnectivityManager cm = (ConnectivityManager) Hub.app.getSystemService(Context.CONNECTIVITY_SERVICE);
+            for (Network n : cm.getAllNetworks()) {
+                NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+                if (nc == null || nc.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) continue;
+                if (nc.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) || nc.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET)) return n;
+            }
+        } catch (Exception ignored) { }
+        return null;
+    }
+
+    /**
+     * পিসির সাথে সংযোগ। Wi-Fi-তে ইন্টারনেট না থাকলে Android সব অনুরোধ মোবাইল ডেটা দিয়ে পাঠায়, তখন পিসি পাওয়া যায় না;
+     * তাই আগে Wi-Fi-র পথেই চেষ্টা, না হলে সাধারণ পথে (ফোনের হটস্পটে পিসি থাকলে বা VPN চললে)।
+     */
+    static HttpURLConnection open(String hp, String path, String code, String method) throws Exception {
+        URL u = new URL("http://" + hp + path);
+        Network n = lan();
+        if (n != null) {
+            try {
+                HttpURLConnection c = setup((HttpURLConnection) n.openConnection(u), code, method);
+                c.connect();
+                return c;
+            } catch (Exception e) {
+                Log.i("SmartDM", "PC via Wi-Fi failed: " + e);
+            }
+        }
+        HttpURLConnection c = setup((HttpURLConnection) u.openConnection(), code, method);
+        c.connect();
+        return c;
+    }
+
+    private static HttpURLConnection setup(HttpURLConnection c, String code, String method) throws Exception {
         c.setConnectTimeout(3500);
         c.setReadTimeout(6000);
         c.setRequestProperty("X-SmartDM-Code", code);
+        c.setRequestMethod(method);
+        if ("POST".equals(method)) {
+            c.setDoOutput(true);
+            c.setRequestProperty("Content-Type", "application/json");
+        }
         return c;
     }
+
+    /** পিসি না পেলে কী দেখতে হবে: ফোনে Wi-Fi-ই না থাকলে সেটা আলাদা করে বলা */
+    static String failText() { return lan() == null ? T.s("pc_nowifi") : T.s("pc_fail"); }
 
     static String read(HttpURLConnection c) throws Exception {
         InputStream in = c.getResponseCode() < 400 ? c.getInputStream() : c.getErrorStream();
@@ -62,7 +109,7 @@ final class PcLink {
         boolean wrongCode = false;
         for (String hp : list) {
             try {
-                HttpURLConnection c = open(hp, "/hello", code);
+                HttpURLConnection c = open(hp, "/hello", code, "GET");
                 int st = c.getResponseCode();
                 String body = read(c);
                 c.disconnect();
@@ -75,7 +122,7 @@ final class PcLink {
                 }
             } catch (Exception ignored) { }
         }
-        return wrongCode ? T.s("pc_bad_code") : T.s("pc_fail");
+        return wrongCode ? T.s("pc_bad_code") : failText();
     }
 
     static void forget() { PrefsX.pc("", "", ""); }
@@ -85,10 +132,7 @@ final class PcLink {
         String hp = addr();
         if (hp.isEmpty()) return T.s("pc_none");
         try {
-            HttpURLConnection c = open(hp, "/send", PrefsX.pcCode());
-            c.setRequestMethod("POST");
-            c.setDoOutput(true);
-            c.setRequestProperty("Content-Type", "application/json");
+            HttpURLConnection c = open(hp, "/send", PrefsX.pcCode(), "POST");
             JSONObject o = new JSONObject();
             o.put("url", url);
             o.put("title", title == null ? "" : title);
@@ -100,7 +144,7 @@ final class PcLink {
             if (st == 403) return T.s("pc_bad_code");
             return T.s("pc_fail") + " (HTTP " + st + ")";
         } catch (Exception e) {
-            return T.s("pc_fail");
+            return failText();
         }
     }
 

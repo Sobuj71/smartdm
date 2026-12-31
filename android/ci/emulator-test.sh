@@ -204,6 +204,30 @@ if [ "$SUITE" = "gd" ]; then
   finish
 fi
 
+# ফোন থেকে পিসি যুক্ত করা: রানারে পিসির আসল সার্ভার (src/phone.js), ইমুলেটর থেকে ঠিকানা 10.0.2.2
+if [ "$SUITE" = "pc" ]; then
+  node -e "require('./src/phone.js').start({code:()=>'ABCD2345',onLink:(l)=>console.log('LINK',l.url)})" > /tmp/pc.log 2>&1 &
+  SRV=$!
+  sleep 3
+  run_pc() {   # run_pc <label> <expected pattern>
+    adb shell am force-stop $PKG; adb logcat -c
+    start_main --es test_lang en --es test_pc_pair "'192.168.0.99,10.0.2.2|ABCD-2345'" --ei tab 4
+    if wait_log "$2" 60; then log "$1 OK: $(adb logcat -d -s SmartDM:* | grep -E 'PC(PAIR|SEND| via)' | tr '\n' ' ' | cut -c1-400)"; else log "$1 FAILED: $(adb logcat -d -s SmartDM:* | grep -E 'PC(PAIR|SEND| via)' | cut -c1-300)"; FAIL=1; fi
+  }
+  sleep 5
+  run_pc "PAIR WITH WIFI AND MOBILE DATA" "PCSEND null"
+  if grep -q "LINK https://example.com/file.zip" /tmp/pc.log; then log "PC RECEIVED LINK OK"; else log "PC DID NOT GET THE LINK"; FAIL=1; fi
+  adb shell svc wifi disable; sleep 8
+  run_pc "PAIR OVER THE DEFAULT ROUTE (WIFI OFF)" "PCPAIR ok"
+  kill $SRV 2>/dev/null; sleep 2
+  run_pc "NO WIFI MESSAGE" "PCPAIR failed: This phone isn't on Wi-Fi"
+  adb shell svc wifi enable; sleep 12
+  run_pc "PC OFF MESSAGE" "PCPAIR failed: Couldn't reach the PC"
+  log "---- SmartDM log ----"
+  adb logcat -d -s SmartDM:* | cut -c1-400 | tee -a "$REPORT"
+  finish
+fi
+
 # একসাথে বাছা, সাজানো, সম্পন্ন পরিষ্কার, নাম বদলানো আর ZIP নিজে খোলা
 if [ "$SUITE" = "six" ]; then
   python3 android/ci/six-files.py /tmp/six

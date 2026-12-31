@@ -67,7 +67,8 @@ final class Tx {
         T.p("pc_forget", "পিসি সরান", "Unlink PC");
         T.p("pc_test", "পরীক্ষা করুন", "Test");
         T.p("pc_ok", "পিসির সাথে যুক্ত হয়েছে", "Linked to the PC");
-        T.p("pc_fail", "পিসি পাওয়া যায়নি। ফোন আর পিসি একই Wi-Fi-তে আছে কিনা, আর পিসিতে \"ফোন থেকে লিংক\" চালু কিনা দেখুন।", "Couldn't reach the PC. Check that both are on the same Wi-Fi and \"Links from phone\" is on.");
+        T.p("pc_fail", "পিসি পাওয়া যায়নি। দুটো একই Wi-Fi-তে আছে কিনা, পিসিতে \"ফোন থেকে লিংক\" চালু কিনা, আর Windows Firewall-এ SmartDM-কে অনুমতি দেওয়া আছে কিনা দেখুন।", "Couldn't reach the PC. Check that both are on the same Wi-Fi, \"Links from phone\" is on, and Windows Firewall allows SmartDM.");
+        T.p("pc_nowifi", "ফোন Wi-Fi-তে যুক্ত নেই। পিসি যে Wi-Fi বা রাউটারে আছে সেটায় ফোন যুক্ত করুন (অথবা পিসিকে ফোনের হটস্পটে নিন)।", "This phone isn't on Wi-Fi. Join the same Wi-Fi or router as the PC (or connect the PC to this phone's hotspot).");
         T.p("pc_bad_code", "কোড মেলেনি। পিসিতে দেখানো নতুন কোডটা দিন।", "The code didn't match. Use the code shown on the PC.");
         T.p("pc_bad_qr", "এটা SmartDM-এর QR নয়", "This isn't a SmartDM QR");
         T.p("pc_send", "পিসিতে পাঠান", "Send to PC");

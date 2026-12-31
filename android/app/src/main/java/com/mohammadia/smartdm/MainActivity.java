@@ -77,6 +77,14 @@ public class MainActivity extends Activity {
         if (i.hasExtra("test_tab")) i.putExtra("tab", i.getIntExtra("test_tab", 0));
         if (i.getBooleanExtra("test_pause_all", false)) Hub.pauseAll();
         if (i.getBooleanExtra("test_resume_all", false)) Hub.resumeAll();
+        if (i.hasExtra("test_pc_pair")) {   // "ঠিকানা১,ঠিকানা২|কোড": পিসির সাথে জোড়া দিয়ে একটা লিংক পাঠানো
+            String[] q = i.getStringExtra("test_pc_pair").split("\\|");
+            new Thread(() -> {
+                String err = PcLink.pair(q[0], "6801", q[1], "");
+                android.util.Log.i("SmartDM", "PCPAIR " + (err == null ? "ok " + PcLink.addr() : "failed: " + err));
+                if (err == null) android.util.Log.i("SmartDM", "PCSEND " + PcLink.send("https://example.com/file.zip", "test", false));
+            }, "test-pc").start();
+        }
         if (i.hasExtra("test_search")) h.postDelayed(() -> SearchActivity.open(this, i.getStringExtra("test_search")), 400);
         if (i.getBooleanExtra("test_vault", false)) {   // গোপন ফোল্ডার পরীক্ষা: PIN 1234, শেষ হওয়া প্রথম ফাইলটা ভেতরে
             if (!Vault.hasPin()) Vault.setPin("1234");

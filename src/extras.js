@@ -90,10 +90,10 @@
     document.body.appendChild(el(`<dialog id="sdmxDlgPhone" class="glass"><div class="dhead">ফোন থেকে লিংক নিন</div>
       <div class="muted">ফোনে Facebook, YouTube বা যেকোনো অ্যাপ থেকে Share চেপে SmartDM বাছুন, তারপর "পিসিতে পাঠান" চাপুন। ফাইলটা এই পিসিতে নামবে। ফোন আর পিসি একই Wi-Fi-তে থাকতে হবে।</div>
       <div class="frow" style="margin-top:12px"><label class="chk"><input type="checkbox" id="sdmxPhOn"> চালু রাখুন</label><span class="grow"></span><span class="muted" id="sdmxPhState"></span></div>
-      <div id="sdmxPhBody" hidden><div class="sdmx-ph"><div id="sdmxQr" class="sdmx-qr"></div><div><div class="muted">ফোনের SmartDM-এ সেটিংস → "পিসি যুক্ত করুন" → QR স্ক্যান করুন। স্ক্যান না হলে নিজে লিখুন:</div>
+      <div id="sdmxPhBody" hidden><div class="sdmx-ph"><div id="sdmxQr" class="sdmx-qr"></div><div><div class="muted">ফোনের SmartDM-এ Settings → PC → "QR স্ক্যান করে যুক্ত করুন" চাপুন। স্ক্যান না হলে "ঠিকানা আর কোড লিখে যুক্ত করুন" চেপে নিচেরটা লিখুন (একাধিক ঠিকানা থাকলে একটা একটা করে):</div>
         <div class="sdmx-kv"><span>পিসির ঠিকানা</span><b id="sdmxPhAddr"></b></div><div class="sdmx-kv"><span>কোড</span><b id="sdmxPhCode"></b></div>
         <button class="btn ghost" id="sdmxPhNew" style="margin-top:8px">নতুন কোড (আগের ফোনগুলো আর পাঠাতে পারবে না)</button></div></div>
-        <div class="warn" style="margin-top:12px">প্রথমবার চালু করলে Windows Firewall জিজ্ঞেস করতে পারে। সেখানে "Private networks" টিক দিয়ে Allow চাপুন, নইলে ফোনের লিংক আসবে না।</div></div>
+        <div class="warn" style="margin-top:12px">ফোন পিসি না পেলে: Windows Security → Firewall & network protection → Allow an app through firewall-এ SmartDM-এর Private আর Public দুটো ঘরেই টিক আছে কিনা দেখুন।</div></div>
       <div class="err" id="sdmxPhErr"></div><div class="dfoot"><div class="grow"></div><button class="btn green" id="sdmxPhClose">বন্ধ</button></div></dialog>`));
 
     let usage = null;
@@ -115,7 +115,7 @@
       q('#sdmxPhOn').checked = st.enabled; q('#sdmxPhoneOn').hidden = !st.running; q('#sdmxPhBody').hidden = !st.enabled;
       q('#sdmxPhState').textContent = st.enabled ? (st.running ? 'চালু আছে' : 'চালু হয়নি') : 'বন্ধ আছে';
       q('#sdmxPhErr').textContent = st.error || (st.enabled && !st.addrs.length ? 'এই পিসি কোনো Wi-Fi বা LAN-এ যুক্ত নেই।' : '');
-      q('#sdmxPhAddr').textContent = st.addrs.length ? st.addrs[0] + ':' + st.port : '—';
+      q('#sdmxPhAddr').textContent = st.addrs.length ? st.addrs.map((a) => a + ':' + st.port).join('  /  ') : '—';
       q('#sdmxPhCode').textContent = st.code.replace(/(.{4})/, '$1-');
       if (st.enabled && window.qrcode) { const qr = qrcode(0, 'M'); qr.addData(st.pair); qr.make(); q('#sdmxQr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
     };

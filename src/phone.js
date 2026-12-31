@@ -18,7 +18,8 @@ function lanAddrs() {
     for (const a of list || []) {
       if (a.family !== 'IPv4' && a.family !== 4) continue;
       if (a.internal || /^169\.254\./.test(a.address)) continue;
-      const virt = /virtual|vmware|vbox|hyper-v|vethernet|docker|wsl|tailscale|zerotier|loopback/i.test(name);
+      // VirtualBox-এর হোস্ট-ওনলি অ্যাডাপ্টার Windows-এ প্রায়ই "Ethernet 2" নামে থাকে, তাই ঠিকানা দেখেও চেনা
+      const virt = /virtual|vmware|vbox|hyper-v|vethernet|docker|wsl|tailscale|zerotier|loopback/i.test(name) || /^192\.168\.56\./.test(a.address);
       const priv = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(a.address);
       out.push({ ip: a.address, score: (priv ? 0 : 2) + (virt ? 4 : 0) + (/wi-?fi|wlan|wireless/i.test(name) ? -1 : 0) });
     }
