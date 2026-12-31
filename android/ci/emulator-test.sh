@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ইমুলেটরে SmartDM চালিয়ে স্ক্রিনশট নেয় আর আসল ডাউনলোড পরীক্ষা করে।
-APK="$1"; OUT="${2:-screens}"; SUITE="${3:-full}"   # full = সব, music = শুধু মিউজিক/ব্রাউজার/হিস্টরি
+APK="$1"; OUT="${2:-screens}"; SUITE="${3:-full}"   # full = সব
 PKG=com.mohammadia.smartdm
 mkdir -p "$OUT"
 REPORT="$OUT/report.txt"
@@ -21,139 +21,8 @@ adb install -r -g "$APK" || { log "INSTALL FAILED"; exit 1; }
 adb logcat -c
 FAIL=0
 
-# মিউজিক, পেছনে চলা, Spotify আনা, ব্রাউজারের বার আর হিস্টরি
-music_tests() {
-  start_main --es test_theme dark --ei tab 4
-  if wait_log "MUSIC search" 120; then log "music search: $(adb logcat -d -s SmartDM:* | grep 'MUSIC search' | tail -1)"; else log "MUSIC SEARCH NO ANSWER"; fi
-  shot 21-music-home-dark 4
-  adb shell input swipe 540 1700 540 700 400
-  shot 21b-music-results-dark 2
-  # YouTube GitHub-এর সার্ভারকে প্রায়ই আটকায় ("Sign in to confirm"), তাই আগে YouTube চেষ্টা, তারপর archive.org দিয়ে প্লেয়ার আর পেছনে চলা যাচাই
-  start_main --es test_music_play "https://www.youtube.com/watch?v=jNQXAC9IVRw"
-  if wait_log "PLAYER (playing|failed)" 120; then
-    if adb logcat -d -s SmartDM:* | grep -q "PLAYER playing"; then log "YOUTUBE STREAM OK: $(adb logcat -d -s SmartDM:* | grep -E 'MUSIC resolved' | tail -1)"; else log "youtube stream failed here (expected on GitHub servers): $(adb logcat -d -s SmartDM:* | grep -E 'PLAYER failed|PLAYER error' | tail -1 | cut -c1-220)"; fi
-  else log "YOUTUBE STREAM NO ANSWER"; fi
-  shot 22a-nowplaying-youtube-dark 3
-  # YouTube-এর পাতায় এখন কিছু আটকানো হয় না; Google-এর নিজের সাইন-ইন পাতা ভেতরের ব্রাউজারে কেমন দেখায়
-  start_main --es open_url "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F"
-  shot 22b-youtube-sign-in-page 12
-  start_main --es open_url "https://m.youtube.com/watch?v=jNQXAC9IVRw"
-  shot 22c-youtube-in-browser 15
-  N0=$(adb logcat -d -s SmartDM:* | grep -cE "PLAYER (playing|failed)")
-  start_main --es test_music_play "https://archive.org/details/Popeye_forPresident"
-  for i in $(seq 1 120); do [ "$(adb logcat -d -s SmartDM:* | grep -cE "PLAYER (playing|failed)")" -gt "$N0" ] && break; sleep 1; done
-  LAST=$(adb logcat -d -s SmartDM:* | grep -E "PLAYER (playing|failed)" | tail -1)
-  if echo "$LAST" | grep -q "PLAYER playing"; then log "MUSIC STREAM OK: $(adb logcat -d -s SmartDM:* | grep -E 'MUSIC resolved' | tail -1)"
-  else log "MUSIC STREAM FAILED: ${LAST:-no answer} $(adb logcat -d -s SmartDM:* | grep -E 'PLAYER error' | tail -1)"; FAIL=1; fi
-  shot 22-nowplaying-dark 6
-  # অ্যাপ ছেড়ে হোম স্ক্রিনে গেলেও চলছে কিনা
-  adb shell input keyevent 3
-  sleep 10
-  ST=$(adb shell dumpsys media_session | grep -m1 -oE "state=PlaybackState \{state=[A-Z_]*\(?[0-9]+" | grep -oE "[0-9]+$")
-  log "media session state after leaving the app: ${ST:-none} (3 = playing)"
-  if [ "$ST" = "3" ]; then log "BACKGROUND PLAY OK"; else adb shell dumpsys media_session | grep -m3 -E "state=|SmartDM" | tee -a "$REPORT"; fi
-  adb shell cmd statusbar expand-notifications; sleep 2
-  adb exec-out screencap -p > "$OUT/23-notification-player.png"; log "shot 23-notification-player"
-  adb shell cmd statusbar collapse
-  start_main --ei tab 4
-  shot 23b-mini-player-dark 3
-  # পরপর দুটো গান: প্রথমটা চলার সময় পরেরটার ঠিকানা আগে থেকে খোঁজা হয় কিনা, আর পরেরটা কত দ্রুত শুরু হয়
-  start_main --es test_music_queue "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3,https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3"
-  if wait_log "MUSIC prefetched next" 150; then
-    log "PREFETCH OK: $(adb logcat -d -s SmartDM:* | grep 'MUSIC prefetched next' | tail -1)"
-    if wait_log "MUSIC next buffered" 60; then log "NEXT BUFFERED: $(adb logcat -d -s SmartDM:* | grep 'MUSIC next buffered' | tail -1)"; else log "next song not buffered"; FAIL=1; fi
-    P0=$(adb logcat -d -s SmartDM:* | grep -c "PLAYER playing")
-    adb shell input keyevent 87
-    for i in $(seq 1 30); do [ "$(adb logcat -d -s SmartDM:* | grep -c 'PLAYER playing')" -gt "$P0" ] && break; sleep 1; done
-    log "next song start: $(adb logcat -d -s SmartDM:* | grep 'PLAYER playing' | tail -1)"
-    if adb logcat -d -s SmartDM:* | grep 'PLAYER playing' | tail -1 | grep -q "ready=1"; then log "NEXT FROM READY PLAYER OK"; else log "next song did not use the ready player"; FAIL=1; fi
-  else log "PREFETCH NOT SEEN: $(adb logcat -d -s SmartDM:* | grep -E 'MUSIC prefetch|PLAYER (playing|failed)' | tail -2 | cut -c1-200)"; FAIL=1; fi
-  shot 23c-nowplaying-blur-queue 3
-  # ছবির ওপর বাঁয়ে টানলে পরের গান
-  P1=$(adb logcat -d -s SmartDM:* | grep -c "PLAYER playing")
-  adb shell input swipe 900 700 150 720 120
-  for i in $(seq 1 30); do [ "$(adb logcat -d -s SmartDM:* | grep -c 'PLAYER playing')" -gt "$P1" ] && break; sleep 1; done
-  if [ "$(adb logcat -d -s SmartDM:* | grep -c 'PLAYER playing')" -gt "$P1" ]; then log "SWIPE NEXT OK"; else log "swipe next not seen"; fi
-  start_main --ei tab 4
-  shot 23d-mini-player-after-queue 3
-  # নেট আটকে গেলে "লোড হচ্ছে"-তে চিরকাল না থেকে বার্তা দেখায় কিনা (উত্তর না দেওয়া ঠিকানা)
-  F0=$(adb logcat -d -s SmartDM:* | grep -cE "PLAYER failed")
-  start_main --es test_music_queue "https://10.255.255.1/stuck-song.mp3"
-  for i in $(seq 1 150); do [ "$(adb logcat -d -s SmartDM:* | grep -cE 'PLAYER failed')" -gt "$F0" ] && break; sleep 1; done
-  if [ "$(adb logcat -d -s SmartDM:* | grep -cE 'PLAYER failed')" -gt "$F0" ]; then log "STUCK SONG HANDLED after ${i}s: $(adb logcat -d -s SmartDM:* | grep -E 'PLAYER (failed|resolve slow|prepare slow)' | tail -2 | cut -c1-160 | tr '\n' ' ')"
-  else log "STUCK SONG STILL LOADING after 150s"; FAIL=1; fi
-  shot 23e-stuck-song-message 2
-  log "warm: $(adb logcat -d -s SmartDM:* | grep -E "MUSIC warm" | tail -2 | cut -c1-160 | tr "\\n" " ")"
-  start_main --es test_spotify "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"
-  if wait_log "MUSIC spotify" 60; then log "spotify: $(adb logcat -d -s SmartDM:* | grep 'MUSIC spotify' | tail -1)"; else log "SPOTIFY IMPORT NO ANSWER"; fi
-  shot 24-spotify-import-dark 4
-  start_main --ei tab 1
-  shot 25-browser-home-logos-dark 8
-  adb shell input swipe 540 1700 540 600 400
-  shot 25b-browser-home-more-dark 3
-  start_main --ez test_bar_bottom true --ez test_bar_compact true --ei tab 1
-  shot 26-browser-bar-bottom-dark 6
-  start_main --ez test_bar_bottom false --ez test_bar_compact false --ei tab 1
-  start_main --es test_open history --ei test_kind 1 --ei tab 4
-  shot 27-history-played-dark 4
-  adb shell input keyevent 4
-  # এক জায়গার নতুন Music: হোম, খোঁজ (উৎসের নামসহ), পরামর্শ, লাইব্রেরি, প্লেলিস্ট, অ্যাকাউন্ট
-  start_main --es test_theme dark --es test_music_view home --ei tab 4
-  shot 40-music-home 8
-  start_main --es test_music_query "'tum hi ho'" --ei tab 4
-  shot 41-music-search 10
-  # Spotify তালিকার গান খুঁজলে একবারই আসে, দুটো উৎসের নাম নিয়ে
-  start_main --es test_music_query "housewife" --ei tab 4
-  shot 46-music-merged-sources 10
-  start_main --es test_music_view typing --ei tab 4
-  shot 42-music-suggest 5
-  start_main --es test_music_view library --ei tab 4
-  shot 43-music-library 3
-  start_main --es test_music_view playlist --ei tab 4
-  shot 44-music-playlist 5
-  start_main --es test_music_view accounts --ei tab 4
-  shot 45-music-accounts 3
-  adb shell input keyevent 4
-  start_main --es test_theme light --ei tab 4
-  shot 28-music-light 8
-  start_main --es test_open nowplaying --ei tab 4
-  shot 29-nowplaying-light 5
-  adb shell input keyevent 4
-  start_main --es test_theme dark --ei tab 4
-}
-
-# সাইট অ্যাপের মতো, স্ক্রলে বার লুকানো, পুরো পর্দা, ভাসমান ছোট ভিডিও
-app_tests() {
-  start_main --es open_url "https://www.dailymotion.com/"
-  shot 30a-site-splash-dark 1
-  shot 30-site-app-mode-dark 12
-  adb shell input swipe 540 1700 540 500 300
-  adb shell input swipe 540 1700 540 500 300
-  shot 31-bars-hidden-dark 2
-  adb shell input swipe 540 500 540 1600 300
-  shot 31b-bars-back-dark 2
-  start_main --ez test_full true --es open_url "https://www.dailymotion.com/"
-  shot 32-full-screen-dark 10
-  adb shell input keyevent 4
-  N0=$(adb logcat -d -s SmartDM:* | grep -cE "PLAYER (playing|failed)")
-  start_main --ez test_music_video true --es test_video_url "https://archive.org/details/Popeye_forPresident"
-  for i in $(seq 1 120); do [ "$(adb logcat -d -s SmartDM:* | grep -cE "PLAYER (playing|failed)")" -gt "$N0" ] && break; sleep 1; done
-  log "video play: $(adb logcat -d -s SmartDM:* | grep -E 'PLAYER (playing|failed)' | tail -1 | cut -c1-200)"
-  shot 33-player-video-dark 5
-  adb shell input keyevent 3
-  sleep 5
-  if adb logcat -d -s SmartDM:* | grep -q "PIP player true"; then log "PLAYER PIP OK"; else log "PLAYER PIP NOT SEEN"; fi
-  shot 34-pip-player-home 1
-  start_main --ez test_browser_pip true --es open_url "https://archive.org/details/Popeye_forPresident"
-  sleep 14
-  if adb logcat -d -s SmartDM:* | grep -q "PIP true"; then log "BROWSER PIP OK"; else log "BROWSER PIP NOT SEEN"; fi
-  shot 35-pip-browser 1
-  start_main --ei tab 1
-  sleep 3
-}
-
 finish() {
-  log "---- SmartDM log (music) ----"
+  log "---- SmartDM log (player) ----"
   adb logcat -d -s SmartDM:* | grep -E "MUSIC|PLAYER|PIP|BROWSER" | cut -c1-300 | tee -a "$REPORT"
   adb logcat -d > "$OUT/logcat.txt"
   if grep -E "FATAL EXCEPTION" -A 25 "$OUT/logcat.txt" | grep -q "$PKG"; then
@@ -224,7 +93,7 @@ if [ "$SUITE" = "pc" ]; then
   sleep 3
   run_pc() {   # run_pc <label> <expected pattern>
     adb shell am force-stop $PKG; adb logcat -c
-    start_main --es test_lang en --es test_pc_pair "'192.168.0.99,10.0.2.2|ABCD-2345'" --ei tab 4
+    start_main --es test_lang en --es test_pc_pair "'192.168.0.99,10.0.2.2|ABCD-2345'" --ei tab 0
     if wait_log "$2" 60; then log "$1 OK: $(adb logcat -d -s SmartDM:* | grep -E 'PC(PAIR|SEND| via)' | tr '\n' ' ' | cut -c1-400)"; else log "$1 FAILED: $(adb logcat -d -s SmartDM:* | grep -E 'PC(PAIR|SEND| via)' | cut -c1-300)"; FAIL=1; fi
   }
   sleep 5
@@ -417,63 +286,6 @@ if [ "$SUITE" = "orb" ]; then
   exit $FAIL
 fi
 
-# ব্রাউজারের বৈধ টরেন্ট উৎস: শুরুর পাতা, প্রতিটা সাইট, ম্যাগনেট আর .torrent চাপলে কী হয়
-if [ "$SUITE" = "bt" ]; then
-  adb shell settings put global hide_error_dialogs 1
-  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
-  dump() { adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml > /dev/null 2>&1; }
-  tap_text() {
-    for i in $(seq 1 20); do
-      dump
-      XY=$(python3 -I - "$1" /tmp/ui.xml <<'PY'
-import re, sys, xml.etree.ElementTree as ET
-pat = re.compile(sys.argv[1], re.I)
-try: root = ET.parse(sys.argv[2]).getroot()
-except Exception: sys.exit(0)
-for n in root.iter('node'):
-    t = (n.get('text') or '') + ' ' + (n.get('content-desc') or '')
-    if pat.search(t.strip()):
-        a, b, c, d = map(int, re.findall(r'\d+', n.get('bounds')))
-        if c > a and d > b:
-            print((a + c) // 2, (b + d) // 2); break
-PY
-)
-      if [ -n "$XY" ]; then adb shell input tap $XY; log "tapped '$1'"; return 0; fi
-      sleep 1
-    done
-    log "NOT FOUND on screen: $1"; return 1
-  }
-  start_main --es test_theme dark --es test_lang bn --ei tab 1
-  sleep 25
-  shot 70-browser-home-torrent 8
-  # আসল সাইটগুলো ভেতরের ব্রাউজারে কেমন খোলে
-  n=0
-  for u in https://ubuntu.com/download/alternative-downloads https://cdimage.debian.org/debian-cd/current/amd64/bt-cd/ https://fedoraproject.org/torrents/ https://archlinux.org/download/ https://webtorrent.io/free-torrents https://archive.org/details/prelinger; do
-    n=$((n+1)); start_main --es open_url "$u"; shot "72-site-$n" 15
-  done
-  # আসল সাইটের লিংকে চাপলে "নতুন ডাউনলোড" টরেন্ট হিসেবে খোলে কিনা (নামানো শুরু করা হয় না)
-  real_tap() {   # real_tap <name> <url> <link text>
-    start_main --es open_url "$2"; sleep 14
-    if tap_text "$3"; then
-      sleep 6; dump
-      if grep -qE "BitTorrent|টরেন্ট" /tmp/ui.xml && adb shell dumpsys activity activities | grep -m1 -E "ResumedActivity" | grep -q AddActivity; then log "REAL $1 OK"; else log "REAL $1 FAILED"; fi
-      shot "74-$1" 1; adb shell input keyevent 4
-    fi
-  }
-  real_tap fedora https://fedoraproject.org/torrents/ 'Budgie-Live.*torrent'
-  real_tap arch https://archlinux.org/download/ '^Torrent for'
-  real_tap magnet https://webtorrent.io/free-torrents 'magnet link'
-  # আসল টরেন্ট চেপে নামানো: WebTorrent-এর পাতার Sintel (খোলা লাইসেন্স)
-  start_main --es open_url "https://webtorrent.io/free-torrents"
-  sleep 12
-  dump; log "links seen: $(grep -oE '(text|content-desc)="[^"]*(orrent|agnet|Sintel)[^"]*"' /tmp/ui.xml | head -12 | tr '\n' ' ')"
-  share "https://webtorrent.io/torrents/sintel.torrent" --ez test_autostart true
-  if wait_log "DONE id=[0-9]+ kind=2 " 420; then log "REAL TORRENT OK: $(adb logcat -d -s SmartDM:* | grep -E 'DONE id=[0-9]+ kind=2' | tail -1 | cut -c1-200)"; else log "REAL TORRENT NOT DONE: $(adb logcat -d -s SmartDM:* | grep -E 'ERROR|FAILED|aria2' | tail -3 | cut -c1-200)"; fi
-  start_main --ei tab 0
-  shot 73-downloads 5
-  finish
-fi
-
 # থাম্বনেইল, ডাউনলোডের অবস্থা আর সেভ ফোল্ডার
 if [ "$SUITE" = "files" ]; then
   # ইমুলেটরের নিজের "Pixel Launcher isn't responding" জানালা যেন কিছু না আটকায়
@@ -570,14 +382,6 @@ PY
   exit $FAIL
 fi
 
-if [ "$SUITE" = "music" ]; then
-  start_main --es test_theme dark --es test_lang bn --ei tab 0
-  shot 01-downloads-empty-dark 20
-  music_tests
-  app_tests
-  finish
-fi
-
 # ১. প্রথমবার খোলা (ডার্ক, বাংলা)
 start_main --es test_theme dark --es test_lang bn --ei tab 0
 shot 01-downloads-empty-dark 20
@@ -635,8 +439,8 @@ adb shell input swipe 540 1800 540 500 400
 shot 06b-settings-data-dark 2
 adb shell input swipe 540 1800 540 700 400
 shot 06c-settings-pc-dark 2
-start_main --ei tab 1
-shot 07-browser-dark 6
+start_main --ei tab 5
+shot 07-share-dark 6
 
 # ৪. লাইট মোড
 start_main --es test_theme light --ei tab 0
@@ -648,8 +452,8 @@ start_main --ei tab 2
 shot 10-queue-light 3
 start_main --ei tab 3
 shot 11-settings-light 3
-start_main --ei tab 1
-shot 12-browser-light 6
+start_main --ei tab 5
+shot 12-share-light 6
 start_main --ez test_pause_all true --ei tab 0
 sleep 3
 
@@ -719,16 +523,7 @@ shot 15-downloads-videos-dark 4
 share "এগুলো নামান https://proof.ovh.net/files/1Mb.dat https://archive.org/details/Popeye_forPresident https://proof.ovh.net/files/10Mb.dat"
 shot 17-linklist-dark 6
 adb shell input keyevent 4
-# অ্যাপের ভেতরে খোঁজা
-start_main --es test_search "popeye cartoon"
-shot 18-search-dark 45
-adb shell input keyevent 4
-# ব্রাউজারের শুরুর পাতা: খোঁজার ঘর আর নতুন সাইটগুলো
-start_main --ei tab 1
-shot 18b-browser-sites-dark 6
-adb shell input swipe 540 1700 540 700 400
-shot 18c-browser-sites-more-dark 2
-# সেটিংসের নতুন অংশ (ব্রাউজার ও গোপনীয়তা, চ্যানেলে নজর)
+# সেটিংসের নতুন অংশ (গোপনীয়তা, চ্যানেলে নজর)
 start_main --ei tab 3
 adb shell input swipe 540 1800 540 300 300
 adb shell input swipe 540 1800 540 300 300
@@ -750,10 +545,6 @@ adb shell ls -l /sdcard/Download/SmartDM/ | tee -a "$REPORT"
 start_main --ez test_open_detail true
 shot 15b-detail-video-dark 5
 adb shell input keyevent 4
-
-# ৬. মিউজিক আর নতুন ব্রাউজার
-music_tests
-app_tests
 
 # ৭. ইংরেজি
 start_main --es test_lang en --ei tab 0

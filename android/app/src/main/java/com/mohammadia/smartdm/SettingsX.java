@@ -38,9 +38,8 @@ final class SettingsX {
         d.addView(s.sw(T.s("s_charge"), T.s("s_charge_hint"), PrefsX.chargeOnly(), v -> { PrefsX.chargeOnly(v); Hub.kick(); }));
         d.addView(s.sw(T.s("s_battery"), null, PrefsX.lowBattery(), v -> { PrefsX.lowBattery(v); Hub.kick(); }));
 
-        // ব্রাউজার ও গোপনীয়তা: বিজ্ঞাপন বন্ধ, লগইন দিয়ে প্রাইভেট ভিডিও, গোপন ফোল্ডার
+        // গোপনীয়তা: আগে করা লগইন দিয়ে প্রাইভেট ভিডিও, গোপন ফোল্ডার
         LinearLayout b = s.section(T.s("s_browser"));
-        b.addView(s.sw(T.s("s_adblock"), T.s("s_adblock_hint"), PrefsX.adblock(), v -> PrefsX.adblock(v)));
         b.addView(s.sw(T.s("s_login"), T.s("s_login_hint"), PrefsX.useLogin(), v -> PrefsX.useLogin(v)));
         b.addView(Ui.gap(a, 10));
         b.addView(s.label(T.s("s_vault"), T.f("s_vault_hint", Vault.ids().size())));

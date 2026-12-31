@@ -21,20 +21,16 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** মূল স্ক্রিন: নিচে পাঁচটা ট্যাব — ডাউনলোড, ব্রাউজার, মিউজিক, কিউ, সেটিংস (ক্রমিক নম্বর: মিউজিক = ৪, যাতে পুরনো নম্বর না বদলায়) */
+/** মূল স্ক্রিন: নিচে তিনটা ট্যাব — ডাউনলোড, পাঠান / নিন, সেটিংস (ক্রমিক নম্বর পুরনোই: ০, ৫, ৩; ২ মানে ডাউনলোডের "কিউ") */
 public class MainActivity extends Activity {
     FrameLayout content;
     TabDownloads tDl;
-    TabBrowser tBr;
-    TabQueue tQ;
     TabSettings tSet;
-    TabMusic tMu;
     TabShare tSh;
     MiniPlayer mini;
     DoneBanner banner;
     View navBar, navLine;
-    long selfStart;   // নিজের পাতা খোলার সময় (তখন ভাসমান ভিডিও নয়)
-    static final int[] ORDER = {0, 1, 4, 5, 2, 3};   // নিচের সারিতে ট্যাবের ক্রম
+    static final int[] ORDER = {0, 5, 3};   // নিচের সারিতে ট্যাবের ক্রম
     int tab;
     final LinearLayout[] navItems = new LinearLayout[6];
     final Handler h = new Handler(Looper.getMainLooper());
@@ -52,15 +48,12 @@ public class MainActivity extends Activity {
         build();
         select(tab);
         askPermissions();
-        String ou = getIntent().getStringExtra("open_url");
-        if (ou != null) h.post(() -> openUrl(ou));
         if (!debuggable(this)) UpdateCheck.check(this, false); // দিনে একবার সাইট থেকে নতুন ভার্সন দেখা
         if (!debuggable(this) || getIntent().getBooleanExtra("test_restore_offer", false)) h.postDelayed(() -> Restore.offerOnce(this), 1200);   // আবার বসানোর পর আগের ফাইল ফেরানোর প্রস্তাব, একবারই
     }
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req == GoogleAccount.REQ) { if (res == RESULT_OK && data != null) GoogleAccount.onResult(this, res, data); return; }
         if (req == SaveDir.REQ && res == RESULT_OK) {
             String t = SaveDir.accept(this, data);
             if (t != null) { Prefs.saveDir(t); if (tSet != null) tSet.build(); }
@@ -137,42 +130,12 @@ public class MainActivity extends Activity {
                 if (err == null) android.util.Log.i("SmartDM", "PCSEND " + PcLink.send("https://example.com/file.zip", "test", false));
             }, "test-pc").start();
         }
-        if (i.hasExtra("test_search")) h.postDelayed(() -> SearchActivity.open(this, i.getStringExtra("test_search")), 400);
         if (i.getBooleanExtra("test_vault", false)) {   // গোপন ফোল্ডার পরীক্ষা: PIN 1234, শেষ হওয়া প্রথম ফাইলটা ভেতরে
             if (!Vault.hasPin()) Vault.setPin("1234");
             Vault.unlocked = true;
             for (Item x : Hub.snapshot()) if (x.status == Item.DONE && !Vault.has(x)) { Vault.moveIn(this, x, null); break; }
             h.postDelayed(() -> { if (tDl != null) tDl.types.pick(ListFilter.VAULT); }, 2500);
         }
-        // মিউজিক আর ব্রাউজারের নতুন অংশের পরীক্ষা
-        if (i.hasExtra("test_bar_bottom")) { PrefsX.barBottom(i.getBooleanExtra("test_bar_bottom", false)); tBr = null; }
-        if (i.hasExtra("test_bar_compact")) { PrefsX.barCompact(i.getBooleanExtra("test_bar_compact", false)); tBr = null; }
-        if (i.hasExtra("test_music_play")) { String u = i.getStringExtra("test_music_play"); h.postDelayed(() -> Music.playLink(this, u, ""), 600); }
-        if (i.hasExtra("test_music_queue")) {   // কয়েকটা লিংক পরপর: পরের গান আগে থেকে তৈরি হয় কিনা দেখা
-            ArrayList<Music.Track> l = new ArrayList<>();
-            for (String u : i.getStringExtra("test_music_queue").split(",")) if (!u.trim().isEmpty()) l.add(Music.linkTrack(u.trim(), ""));
-            h.postDelayed(() -> Music.play(this, l, 0), 600);
-        }
-        if (i.hasExtra("test_spotify")) {
-            String u = i.getStringExtra("test_spotify");
-            h.postDelayed(() -> { select(4); if (tMu != null) tMu.importSpotify(u); }, 600);
-        }
-        if (i.hasExtra("test_music_query")) {
-            String q = i.getStringExtra("test_music_query");
-            h.postDelayed(() -> { select(4); if (tMu != null) tMu.run(q, null); }, 600);
-        }
-        if (i.hasExtra("test_music_view")) {
-            String mv = i.getStringExtra("test_music_view");
-            h.postDelayed(() -> { select(4); if (tMu != null) tMu.testView(mv); }, 600);
-        }
-        if (i.getBooleanExtra("test_music_video", false)) {   // এখন-চলছে পাতায় ভিডিও, তারপর হোম চাপলে ভাসমান জানালা
-            String u = i.getStringExtra("test_video_url");
-            PlayerService.videoMode = true;
-            h.postDelayed(() -> Music.playLink(this, u, ""), 600);
-        }
-        if (i.getBooleanExtra("test_browser_pip", false)) h.postDelayed(() -> { if (tBr != null) tBr.enterPip(); }, 9000);
-        if (i.getBooleanExtra("test_full", false)) h.postDelayed(() -> { if (tBr != null) tBr.full(true); }, 6000);
-        if ("history".equals(i.getStringExtra("test_open"))) h.postDelayed(() -> startActivity(new Intent(this, HistoryActivity.class).putExtra("kind", i.getIntExtra("test_kind", 0))), 500);
         if ("nowplaying".equals(i.getStringExtra("test_open"))) h.postDelayed(() -> NowPlayingActivity.open(this), 500);
         if (i.hasExtra("test_pick_savedir")) { SaveDir.testStart = i.getStringExtra("test_pick_savedir"); h.postDelayed(() -> SaveDir.pick(this), 800); }
         if (i.getBooleanExtra("test_restore_pick", false)) h.postDelayed(() -> Restore.pick(this), 800);
@@ -203,11 +166,9 @@ public class MainActivity extends Activity {
             setIntent(i);
             testHooks(i);
             restartUi(i.getIntExtra("tab", 0));
-            if (i.getStringExtra("open_url") != null) openUrl(i.getStringExtra("open_url"));
             return;
         }
         if (debuggable(this)) testHooks(i);
-        if (i.getStringExtra("open_url") != null) { openUrl(i.getStringExtra("open_url")); return; }
         if (i.hasExtra("tab")) select(i.getIntExtra("tab", 0));
     }
 
@@ -229,8 +190,8 @@ public class MainActivity extends Activity {
         navBar = nav;
         nav.setBackgroundColor(Pal.dark ? Pal.bg2 : Pal.card);
         nav.setPadding(Ui.dp(4), Ui.dp(6), Ui.dp(4), Ui.dp(6));
-        int[] icons = {Icon.DOWNLOAD, Icon.GLOBE, Icon.QUEUE, Icon.GEAR, Icon.MUSIC, Icon.SHARE};
-        String[] names = {T.s("tab_downloads"), T.s("tab_browser"), T.s("tab_queue"), T.s("tab_settings"), T.s("tab_music"), T.s("tab_share")};
+        int[] icons = {Icon.DOWNLOAD, 0, 0, Icon.GEAR, 0, Icon.SHARE};
+        String[] names = {T.s("tab_downloads"), null, null, T.s("tab_settings"), null, T.s("tab_share")};
         for (int i : ORDER) {
             final int k = i;
             LinearLayout it = Ui.col(this);
@@ -256,20 +217,23 @@ public class MainActivity extends Activity {
     }
 
     void select(int k) {
-        if (k < 0 || k > 5) k = 0;
+        boolean queue = k == 2;
+        if (k != 3 && k != 5) k = 0;
         tab = k;
         content.removeAllViews();
         View v;
         switch (k) {
-            case 1: if (tBr == null) tBr = new TabBrowser(this); v = tBr.view; break;
-            case 2: if (tQ == null) tQ = new TabQueue(this); v = tQ.view; tQ.refresh(); break;
             case 3: if (tSet == null) tSet = new TabSettings(this); v = tSet.view; break;
-            case 4: if (tMu == null) tMu = new TabMusic(this); v = tMu.view; break;
             case 5: if (tSh == null) tSh = new TabShare(this); else tSh.build(); v = tSh.view; break;
-            default: if (tDl == null) tDl = new TabDownloads(this); v = tDl.view; tDl.rebuild(); tDl.refresh(); break;
+            default:
+                if (tDl == null) tDl = new TabDownloads(this);
+                v = tDl.view;
+                if (queue) tDl.setFilter(TabDownloads.QUEUE); else tDl.rebuild();
+                tDl.refresh();
+                break;
         }
         content.addView(v, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
-        for (int i = 0; i < 6; i++) {
+        for (int i : ORDER) {
             boolean on = i == k;
             LinearLayout it = navItems[i];
             ImageView iv = it.findViewWithTag("icon");
@@ -281,54 +245,7 @@ public class MainActivity extends Activity {
             tv.setTypeface(null, on ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
         }
         if (mini != null) mini.refresh();
-        if (k == 1 && tBr != null) tBr.onShown();
-        else { chrome(true); Pal.window(this); }
-    }
-
-    /** ব্রাউজারে স্ক্রল করলে নিচের সারি আর ছোট প্লেয়ার লুকানো/দেখানো */
-    void chrome(boolean show) {
-        if (navBar == null) return;
-        int v = show ? View.VISIBLE : View.GONE;
-        navBar.setVisibility(v);
-        navLine.setVisibility(v);
-        if (mini != null) { mini.suppressed = !show; mini.refresh(); }
-    }
-
-    // ---------------- ভাসমান ছোট ভিডিও ----------------
-
-    @Override public void startActivity(Intent i, Bundle o) {
-        selfStart = android.os.SystemClock.uptimeMillis();
-        super.startActivity(i, o);
-    }
-
-    @Override protected void onUserLeaveHint() {
-        super.onUserLeaveHint();
-        if (android.os.SystemClock.uptimeMillis() - selfStart < 1500) return;   // নিজের অন্য পাতা খুলছে
-        if (tab == 1 && tBr != null && tBr.wantsPip()) tBr.enterPip();
-    }
-
-    @Override public void onPictureInPictureModeChanged(boolean on, android.content.res.Configuration c) {
-        super.onPictureInPictureModeChanged(on, c);
-        if (tBr != null) tBr.onPip(on);
-        chrome(!on && (tBr == null || !tBr.barsHidden));
-        if (!on && !started && tBr != null) tBr.stopVideos();   // ছোট জানালাটা বন্ধ করা হলো
-        android.util.Log.i("SmartDM", "PIP " + on);
-    }
-
-    boolean started;
-
-    @Override protected void onStart() { super.onStart(); started = true; }
-
-    @Override protected void onStop() {
-        super.onStop();
-        started = false;
-        if (Pip.inPip(this) && tBr != null) tBr.stopVideos();
-    }
-
-    /** কোনো ঠিকানা ভেতরের ব্রাউজারে খোলা (হিস্টরি বা মিউজিক থেকে) */
-    void openUrl(String url) {
-        select(1);
-        if (tBr != null) tBr.open(url);
+        Pal.window(this);
     }
 
     /** থিম বা ভাষা বদলালে পুরো স্ক্রিন নতুন করে আঁকে */
@@ -336,7 +253,7 @@ public class MainActivity extends Activity {
         Pal.apply(this);
         Pal.window(this);
         banner = null;
-        tDl = null; tBr = null; tQ = null; tSet = null; tMu = null; tSh = null;
+        tDl = null; tSet = null; tSh = null;
         build();
         select(toTab);
     }
@@ -346,7 +263,6 @@ public class MainActivity extends Activity {
             if (!running) return;
             try {
                 if (tab == 0 && tDl != null) tDl.refresh();
-                if (tab == 2 && tQ != null) tQ.refresh();
                 if (tab == 5 && tSh != null) tSh.refresh();
                 if (mini != null) mini.refresh();
                 if (banner != null) banner.refresh();
@@ -393,8 +309,6 @@ public class MainActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (tab == 0 && tDl != null && tDl.selecting) { tDl.stopSelect(); return; }
-        if (tab == 1 && tBr != null && tBr.back()) return;
-        if (tab == 4 && tMu != null && tMu.back()) return;
         if (tab != 0) { select(0); return; }
         super.onBackPressed();
     }

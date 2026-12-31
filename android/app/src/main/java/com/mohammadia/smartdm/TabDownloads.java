@@ -26,7 +26,10 @@ public class TabDownloads {
     final float[] hist = new float[48];
     int histN;
     long lastHist;
-    int filter;   // 0 সব, 1 চলছে, 2 সম্পন্ন
+    static final int QUEUE = 1;
+    int filter;   // 0 সব, 1 কিউ (চলছে, অপেক্ষায়, থেমে), 2 সম্পন্ন
+    final LinearLayout queueCard, parRow;   // শুধু "কিউ"-তে: সব চালু, সব থামান, একসাথে কয়টা
+    final TextView emptyTitle, emptyHint;
     final TextView[] chips = new TextView[3];
     final ListFilter types;   // ফাইলের ধরন আর নাম দিয়ে খোঁজা (ListFilter.java)
     String clipLink;
@@ -69,6 +72,30 @@ public class TabDownloads {
         add.setOnClickListener(v -> a.startActivity(new Intent(a, AddActivity.class)));
         head.addView(add, Ui.lp(Ui.dp(46), Ui.dp(46)));
         root.addView(head, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 4, 0, 14));
+
+        // সব / কিউ / সম্পন্ন
+        LinearLayout fr = Ui.row(a);
+        String[] fl = {T.s("f_all"), T.s("tab_queue"), T.s("f_done")};
+        for (int i = 0; i < 3; i++) {
+            final int k = i;
+            chips[i] = Ui.chip(a, fl[i], i == filter, v -> setFilter(k));
+            chips[i].setGravity(Gravity.CENTER);
+            fr.addView(chips[i], Ui.margins(Ui.lpw(1), 0, 0, i < 2 ? 8 : 0, 0));
+        }
+        root.addView(fr, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 12));
+
+        queueCard = Ui.card(a);
+        LinearLayout btns = Ui.row(a);
+        btns.addView(Ui.button(a, Icon.PLAY, T.s("start_all"), 0, v -> Hub.resumeAll()), Ui.lpw(1));
+        btns.addView(Ui.button(a, Icon.PAUSE, T.s("pause_all"), 2, v -> Hub.pauseAll()), Ui.margins(Ui.lpw(1), 10, 0, 0, 0));
+        queueCard.addView(btns);
+        queueCard.addView(Ui.one(a, T.s("parallel"), 14.5f, Pal.text, true), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 12, 0, 0));
+        queueCard.addView(Ui.text(a, T.s("parallel_hint"), 12.5f, Pal.sub, false), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 2, 0, 10));
+        parRow = Ui.row(a);
+        queueCard.addView(parRow);
+        queueCard.setVisibility(filter == QUEUE ? View.VISIBLE : View.GONE);
+        root.addView(queueCard, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 12));
+        drawPar();
 
         // কপি করা লিংক
         clipCard = Ui.card(a);
@@ -120,15 +147,6 @@ public class TabDownloads {
         sum.addView(counts, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 6, 0, 0));
         root.addView(sum, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 12));
 
-        // ছাঁকনি
-        LinearLayout fr = Ui.row(a);
-        String[] fl = {T.s("f_all"), T.s("f_active"), T.s("f_done")};
-        for (int i = 0; i < 3; i++) {
-            final int k = i;
-            chips[i] = Ui.chip(a, fl[i], i == filter, v -> { filter = k; restyleChips(); rebuild(); });
-            fr.addView(chips[i], Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 0, 8, 0));
-        }
-        root.addView(fr, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 10));
         types = new ListFilter(a, this::rebuild);
         root.addView(types.view, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 10));
 
@@ -159,10 +177,10 @@ public class TabDownloads {
         empty.setGravity(Gravity.CENTER_HORIZONTAL);
         empty.setPadding(Ui.dp(20), Ui.dp(36), Ui.dp(20), Ui.dp(20));
         empty.addView(Ui.icon(a, Icon.DOWNLOAD, Pal.muted, 46));
-        TextView e1 = Ui.text(a, T.s("empty_title"), 16, Pal.text, true);
+        TextView e1 = emptyTitle = Ui.text(a, T.s("empty_title"), 16, Pal.text, true);
         e1.setGravity(Gravity.CENTER);
         empty.addView(e1, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 12, 0, 6));
-        TextView e2 = Ui.text(a, T.s("empty_hint"), 13.5f, Pal.sub, false);
+        TextView e2 = emptyHint = Ui.text(a, T.s("empty_hint"), 13.5f, Pal.sub, false);
         e2.setGravity(Gravity.CENTER);
         empty.addView(e2);
         // অ্যাপ আবার বসালে তালিকা খালি হয়, ফাইল ফোনেই থাকে: সেগুলো ফেরানোর বোতাম (Restore.java)
@@ -171,8 +189,24 @@ public class TabDownloads {
         root.addView(empty);
     }
 
+    void setFilter(int k) {
+        filter = k;
+        queueCard.setVisibility(k == QUEUE ? View.VISIBLE : View.GONE);
+        restyleChips();
+        rebuild();
+    }
+
+    void drawPar() {
+        parRow.removeAllViews();
+        for (int i = 1; i <= 5; i++) {
+            final int k = i;
+            parRow.addView(Ui.chip(a, String.valueOf(i), Prefs.parallel() == i, v -> { Prefs.parallel(k); drawPar(); Hub.kick(); }),
+                    Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 0, 8, 0));
+        }
+    }
+
     void restyleChips() {
-        String[] fl = {T.s("f_all"), T.s("f_active"), T.s("f_done")};
+        String[] fl = {T.s("f_all"), T.s("tab_queue"), T.s("f_done")};
         for (int i = 0; i < 3; i++) {
             boolean on = i == filter;
             chips[i].setText(fl[i]);
@@ -190,6 +224,8 @@ public class TabDownloads {
             if (!types.match(it)) continue;
             out.add(it);
         }
+        // কিউতে আগে যোগ হওয়াটা আগে নামে, তাই সেটা ওপরে
+        if (filter == QUEUE && PrefsX.sort().equals("date-desc")) java.util.Collections.reverse(out);
         // আগে যা নামছে, তারপর অপেক্ষার, তারপর শেষ হওয়া (নতুন শেষ হওয়াটা ওপরে)
         java.util.Collections.sort(out, (x, y) -> {
             int g = group(x) - group(y);
@@ -242,7 +278,9 @@ public class TabDownloads {
             list.addView(r.view, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 0, 0, 10));
         }
         empty.setVisibility(rows.isEmpty() && types.idle() ? View.VISIBLE : View.GONE);
-        if (restoreBtn != null) restoreBtn.setVisibility(Restore.noneDone() ? View.VISIBLE : View.GONE);
+        emptyTitle.setText(T.s(filter == QUEUE ? "queue_empty" : "empty_title"));
+        emptyHint.setVisibility(filter == QUEUE ? View.GONE : View.VISIBLE);
+        if (restoreBtn != null) restoreBtn.setVisibility(filter != QUEUE && Restore.noneDone() ? View.VISIBLE : View.GONE);
         types.noMatch(rows.isEmpty() && !types.idle());
     }
 
