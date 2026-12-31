@@ -22,7 +22,7 @@ final class DoneBanner {
         view = Ui.col(a);
         view.setPadding(Ui.dp(10), Ui.dp(6), Ui.dp(10), Ui.dp(4));
         LinearLayout r = Ui.row(a);
-        r.setBackground(Ui.round(Pal.dark ? 0xFF0F2A1E : 0xFFE8F8EE, 16, Pal.green, 1.4f));
+        r.setBackground(Ui.round(Pal.dark ? 0xFF10261F : 0xFFE8F8EE, 20, Pal.tint(Pal.green, 0x99), 1.2f));
         r.setPadding(Ui.dp(8), Ui.dp(8), Ui.dp(4), Ui.dp(8));
         thumb = new ThumbView(a, 58, 44);
         r.addView(thumb);

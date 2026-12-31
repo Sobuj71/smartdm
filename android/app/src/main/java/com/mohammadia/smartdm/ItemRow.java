@@ -37,7 +37,7 @@ public class ItemRow {
         this.a = a;
         this.id = it.id;
         view = Ui.row(a);
-        view.setBackground(Ui.round(Pal.card, 16, Pal.stroke, 1));
+        view.setBackground(Ui.round(Pal.card, 20, Pal.stroke, 1));
         view.setPadding(Ui.dp(12), Ui.dp(12), Ui.dp(8), Ui.dp(12));
         Ui.press(view, 16);
         thumb = new ThumbView(a, 84, 62);
@@ -164,8 +164,8 @@ public class ItemRow {
         int look = it.isActive() ? 1 : 0;
         if (look != lastLook) {
             lastLook = look;
-            view.setBackground(look == 1 ? Ui.round(Pal.dark ? 0xFF10283A : 0xFFE6F7FB, 16, Pal.accent, 1.6f) : Ui.round(Pal.card, 16, Pal.stroke, 1));
-            Ui.press(view, 16);
+            view.setBackground(look == 1 ? Ui.round(Pal.tint(Pal.accent, 0x1F), 20, Pal.tint(Pal.accent, 0x99), 1.4f) : Ui.round(Pal.card, 20, Pal.stroke, 1));
+            Ui.press(view, 20);
         }
         String zip = it.status == Item.DONE ? ZipOpen.line(it.id) : "";
         info.setText(zip.isEmpty() ? statusLine(it) : statusLine(it) + " • " + zip);

@@ -60,6 +60,15 @@ public class TabShare {
         root.removeAllViews();
         panels = null;
         builtReceiving = Share.receiving();
+        builtLinked = Link.on();
+        builtAsking = Link.asking;
+        builtDocs = Media.allowed(a, Media.DOCS);
+        // শুরুতে শুধু দুটো বড় বোতাম: পাঠান আর নিন
+        if (mode == 0 && !builtLinked && !builtAsking && !builtReceiving && !Share.sending && Share.sessions.isEmpty()) {
+            buildStart();
+            keepOn();
+            return;
+        }
         root.addView(Ui.one(a, T.s("sh_title"), 22, Pal.text, true));
         root.addView(Ui.text(a, T.s("sh_sub"), 13, Pal.sub, false), row(2));
 
@@ -67,6 +76,8 @@ public class TabShare {
         modes.addView(Ui.button(a, Icon.OPEN, T.s("sh_send"), mode == 2 ? 0 : 2, v -> open(2)), Ui.lpw(1));
         modes.addView(Ui.button(a, Icon.DOWNLOAD, T.s("sh_recv"), mode == 1 ? 0 : 2, v -> open(1)), Ui.margins(Ui.lpw(1), 10, 0, 0, 0));
         root.addView(modes, row(14));
+        if (mode != 0 && !Share.sending && Share.sessions.isEmpty() && !Share.closed)
+            root.addView(new Glass.Radar(a, mode == 2 ? Icon.SEARCH : Icon.DOWNLOAD), Ui.margins(Ui.lp(Ui.MATCH, Ui.dp(150)), 0, 12, 0, 0));
         buildLink();
 
         // অগ্রগতি সবার ওপরে, যাতে স্ক্রল না করেই চোখে পড়ে
@@ -82,6 +93,20 @@ public class TabShare {
         if (mode == 1) buildReceive(); else if (mode == 2) buildSend();
         buildPc();
         keepOn();
+    }
+
+    private void buildStart() {
+        TextView title = Ui.one(a, T.s("sh_title"), 28, Pal.text, true);
+        title.setGravity(Gravity.CENTER);
+        root.addView(title, row(56));
+        TextView sub = Ui.text(a, T.s("sh_sub"), 13.5f, Pal.sub, false);
+        sub.setGravity(Gravity.CENTER);
+        root.addView(sub, row(8));
+        LinearLayout two = Ui.row(a);
+        two.addView(new Glass.Round(a, Icon.OPEN, T.s("sh_send"), 120, v -> open(2)).view, Ui.lpw(1));
+        two.addView(new Glass.Round(a, Icon.DOWNLOAD, T.s("sh_recv"), 120, v -> open(1)).view, Ui.lpw(1));
+        root.addView(two, row(72));
+        Glass.enter(root);
     }
 
     private boolean builtLinked, builtAsking;
@@ -146,6 +171,7 @@ public class TabShare {
             try { Share.start(a, Share.closed ? Share.code : null); } catch (Exception e) { Ui.toast(a, T.s("sh_port")); mode = 0; }
         }
         build();
+        if (m == 2 && !Share.sending) search();   // "পাঠান" চাপলেই কাছের যন্ত্র খোঁজা শুরু
     }
 
     private void keepOn() {

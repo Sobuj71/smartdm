@@ -559,7 +559,7 @@ public class AddActivity extends Activity {
             boolean on = qKeys.get(i).equals(quality);
             TextView l = qChips.get(i);
             View row = (View) l.getParent();
-            row.setBackground(on ? Ui.round(Pal.dark ? 0xFF0E2A33 : 0xFFE0F5FA, 12, Pal.accent, 1.4f) : Ui.round(Pal.card, 12, Pal.stroke, 1));
+            row.setBackground(on ? Ui.round(Pal.tint(Pal.accent, 0x22), 12, Pal.accent, 1.4f) : Ui.round(Pal.card, 12, Pal.stroke, 1));
             Ui.press(row, 12);
             l.setTextColor(on ? Pal.accent : Pal.text);
             l.setTypeface(null, on ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
