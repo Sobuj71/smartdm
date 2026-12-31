@@ -73,7 +73,9 @@ function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon }) {
   const picked = []; // শুধু ব্যবহারকারী নিজে বেছে দেওয়া ফাইলই পাঠানো যায়
   ipcMain.handle('dm:sharePick', async (e, clear) => {
     if (clear) { picked.length = 0; return []; }
-    const r = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'] });
+    // শুধু পরীক্ষায় (বানানো অ্যাপে নয়): ফাইল বাছার জানালা ছাড়াই একটা ফাইল
+    const testPick = !require('electron').app.isPackaged && process.env.SMARTDM_TEST_PICK;
+    const r = testPick ? { filePaths: [testPick] } : await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'] });
     if (!r.canceled) for (const p of r.filePaths) if (!picked.includes(p)) picked.push(p);
     return picked.map((p) => require('path').basename(p));
   });

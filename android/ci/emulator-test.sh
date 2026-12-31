@@ -206,6 +206,8 @@ fi
 
 # ফোন থেকে পিসি যুক্ত করা: রানারে পিসির আসল সার্ভার (src/phone.js), ইমুলেটর থেকে ঠিকানা 10.0.2.2
 if [ "$SUITE" = "pc" ]; then
+  adb shell settings put global hide_error_dialogs 1   # ইমুলেটরের নিজের "isn't responding" বাক্স ছবি ঢেকে দেয়
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1
   node -e "require('./src/phone.js').start({code:()=>'ABCD2345',onLink:(l)=>console.log('LINK',l.url)})" > /tmp/pc.log 2>&1 &
   SRV=$!
   sleep 3
