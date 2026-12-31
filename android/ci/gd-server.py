@@ -58,6 +58,12 @@ v_.m3u8
 """)
 
 
+# মাঝের একটা টুকরা প্রথম ১৫ বার 503 দেয়: অ্যাপ যেন টুকরা বাদ দিয়ে ছোট ভিডিও না রাখে
+open(os.path.join(SEGS, "flaky.m3u8"), "w").write("#EXTM3U\n#EXT-X-TARGETDURATION:2\n#EXT-X-PLAYLIST-TYPE:VOD\n"
+                                                + "".join("#EXTINF:2.0,\nf%d.ts\n" % i for i in range(10)) + "#EXT-X-ENDLIST\n")
+FLAKY = {"left": 15}
+
+
 class H(BaseHTTPRequestHandler):
     def send(self, body, ctype):
         m = re.match(r"bytes=(\d+)-(\d*)", self.headers.get("Range") or "")
@@ -96,6 +102,16 @@ class H(BaseHTTPRequestHandler):
             return self.send(("\n".join(lines) + "\n").encode(), "application/vnd.apple.mpegurl")
         if p == "/big.bin" or p == "/big2.bin":
             return self.send(DATA * 4, "application/octet-stream")
+        if p == "/flaky.m3u8":
+            with open(os.path.join(SEGS, "flaky.m3u8"), "rb") as fh:
+                return self.send(fh.read(), "application/vnd.apple.mpegurl")
+        m = re.match(r"/f(\d)\.ts$", p)
+        if m:
+            if m.group(1) == "4" and FLAKY["left"] > 0:
+                FLAKY["left"] -= 1
+                return self.send_error(503)
+            with open(os.path.join(SEGS, "s%s.ts" % m.group(1)), "rb") as fh:
+                return self.send(fh.read(), "video/mp2t")
         name = p[1:]
         if re.match(r"(master|v_|aen_|ahi_|sub_en|sub)[\w]*\.(m3u8|ts|vtt)$", name) and os.path.exists(os.path.join(SEGS, name)):
             with open(os.path.join(SEGS, name), "rb") as f:

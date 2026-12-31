@@ -127,6 +127,7 @@ public final class T {
 
         p("err_expired", "লিংকের মেয়াদ শেষ বা অনুমতি নেই, পেজ থেকে নতুন করে নামান", "The link expired or access was denied; start again from the page");
         p("err_404", "ফাইলটা সার্ভারে নেই (404)", "File not found on the server (404)");
+        p("err_frag", "ভিডিওর কিছু অংশ সার্ভার থেকে আসেনি। আবার চেষ্টা করুন", "Some parts of the video did not arrive. Please retry");
         p("err_net", "ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না", "No internet connection");
         p("err_timeout", "সার্ভার সাড়া দিচ্ছে না", "The server is not responding");
         p("err_space", "ফোনে জায়গা নেই", "Not enough storage space");

@@ -71,6 +71,7 @@ public final class Hub {
         if (!Gate.online()) return true;
         String e = it.error == null ? "" : it.error;
         if (e.equals(T.s("err_net")) || e.equals(T.s("err_timeout"))) return true;
+        if (e.equals(T.s("err_frag"))) return it.netTries < 5;   // টুকরা আসেনি: কয়েকবার নিজে আবার চেষ্টা
         String l = e.toLowerCase(java.util.Locale.ROOT);
         String[] keys = {"unable to resolve host", "failed to connect", "connection reset", "connection closed early", "connection abort", "software caused",
                 "timeout", "timed out", "network is unreachable", "econnreset", "etimedout", "enetunreach", "unexpected end of stream", "http error 50", "http 50",
