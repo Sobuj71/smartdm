@@ -42,7 +42,7 @@ async function connect() {
   const slowOut = throttle(6900, 6899, 900 * 1024);
   const peer = await phone.start({ code: () => 'WXYZ6789', port: 6899, onLink() {}, saveDir: () => other });
   try {
-    const { run, shot } = await relink();
+    const { run, shot } = await connect();
     const until = async (expr, what) => { for (let i = 0; i < 100; i++) { if (await run(expr)) return; await sleep(300); } throw new Error('timeout: ' + what); };
     await run(`document.querySelectorAll('dialog[open]').forEach((d) => d.close()); localStorage.setItem('wizShown', '1'); sessionStorage.setItem('bannerX', '1'); document.querySelector('#banner').hidden = true`);
     await sleep(2000);
