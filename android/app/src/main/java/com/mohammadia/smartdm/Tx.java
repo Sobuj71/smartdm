@@ -85,6 +85,9 @@ final class Tx {
         T.p("sh_no_net", "ফোন কোনো Wi-Fi বা হটস্পটে নেই। Wi-Fi-তে যুক্ত হোন বা হটস্পট চালু করে আবার \"নিন\" চাপুন।", "This phone is not on Wi-Fi or a hotspot. Join Wi-Fi or turn on the hotspot, then press \"Receive\" again.");
         T.p("sh_addr", "ঠিকানা", "Address");
         T.p("sh_code", "কোড", "Code");
+        T.p("sh_closed", "সব ফাইল এসে গেছে। সংযোগ বন্ধ।", "All files received. Disconnected.");
+        T.p("sh_again", "আবার নিন", "Receive again");
+        T.p("sh_peer_closed", "অন্য যন্ত্রে সংযোগ বন্ধ হয়ে গেছে। সেখানে \"আবার নিন\" চাপতে বলুন।", "The other device has disconnected. Ask them to press \"Receive again\".");
         T.p("sh_stop", "নেওয়া বন্ধ করুন", "Stop receiving");
         T.p("sh_hotspot", "হটস্পট চালু করুন", "Turn on hotspot");
         T.p("sh_port", "পোর্ট 6801 অন্য প্রোগ্রাম ব্যবহার করছে", "Port 6801 is used by another app");

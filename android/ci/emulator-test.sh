@@ -277,6 +277,9 @@ if [ "$SUITE" = "pc" ]; then
   wait $S1
   if wait_log "SHARE offer files=2 total=12582912" 5 && grep -q "one true" /tmp/p3.log && grep -q "two true" /tmp/p3.log; then log "PROGRESS RECEIVE OK"; else log "PROGRESS RECEIVE FAILED: $(cat /tmp/p3.log)"; FAIL=1; fi
   shot 98-received-summary 3
+  adb forward tcp:6811 tcp:6801
+  H=$(node -e "require('./src/share').hello('127.0.0.1:6811','ABCD2345').then((h)=>console.log(h.ok?'open':h.error))")
+  if wait_log "SHARE closed after files=2" 5 && [ "$H" = "unreachable" ]; then log "AUTO CLOSE OK"; else log "AUTO CLOSE FAILED: $H"; FAIL=1; fi
   kill $T1 2>/dev/null
   adb shell am force-stop $PKG; adb logcat -c
   node -e "require('./src/phone.js').start({port:6802,code:()=>'ABCD2345',onLink(){},saveDir:()=>'/tmp/pc-inbox2',onOffer:(o)=>console.log('OFFER',o.files.length)})" > /tmp/pc3.log 2>&1 &

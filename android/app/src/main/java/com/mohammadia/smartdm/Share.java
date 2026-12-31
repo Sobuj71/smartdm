@@ -69,6 +69,7 @@ final class Share {
         long startedAt, endedAt;
         volatile long touched = System.currentTimeMillis();
         volatile boolean cancel;
+        boolean offered;   // প্রেরক আগে পুরো তালিকা দিয়েছে
         volatile HttpURLConnection current;
         private final java.util.ArrayDeque<long[]> samples = new java.util.ArrayDeque<>();
         Session(boolean in, String id, String peer) {
@@ -131,6 +132,8 @@ final class Share {
     private static final HashMap<String, long[]> bad = new HashMap<>();   // ভুল কোড: {শুরুর সময়, কতবার}
 
     static boolean receiving() { return server != null; }
+    /** এক দফা ফাইল এসে যাওয়ায় সংযোগ নিজে বন্ধ হয়েছে */
+    static volatile boolean closed;
 
     static String newCode() {
         SecureRandom r = new SecureRandom();
@@ -154,6 +157,7 @@ final class Share {
         s.setReuseAddress(true);
         s.bind(new InetSocketAddress(PORT));
         server = s;
+        closed = false;
         new Thread(() -> {
             while (!s.isClosed()) {
                 try {
@@ -192,6 +196,17 @@ final class Share {
         if (finder != null) finder.close();
         server = null;
         finder = null;
+        closed = false;
+    }
+
+    /** আগে তালিকা পাঠানো এক দফার সব ফাইল এসে গেলে নেওয়া বন্ধ হয়, যাতে সংযোগ ঝুলে না থাকে */
+    private static synchronized void closeIfDone(String batch) {
+        Session s = incomingSession(batch);
+        if (server == null || s == null || !s.offered || s.count(2) != s.files.size()) return;
+        for (Session o : sessions) if (o != s && o.in && o.offered && !o.finished()) return;   // আরেকজনের ফাইল তখনো আসছে
+        stop();
+        closed = true;
+        Log.i("SmartDM", "SHARE closed after files=" + s.files.size());
     }
 
     private static String line(InputStream in) throws IOException {
@@ -254,7 +269,9 @@ final class Share {
                 for (String kv : raw.split("&")) if (kv.startsWith("name=")) name = URLDecoder.decode(kv.substring(5), "UTF-8");
                 int at = -1;
                 try { at = Integer.parseInt(u.getQueryParameter("i")); } catch (Exception ignored) { }
-                reply(out, take(app, in, Store.clean(name), size, u.getQueryParameter("batch"), at) ? 200 : 500, "{\"ok\":true}");
+                boolean ok = take(app, in, Store.clean(name), size, u.getQueryParameter("batch"), at);
+                reply(out, ok ? 200 : 500, "{\"ok\":true}");
+                if (ok) closeIfDone(u.getQueryParameter("batch"));
             } else {
                 reply(out, 404, "{\"ok\":false}");
             }
@@ -270,6 +287,8 @@ final class Share {
             JSONObject f = a.getJSONObject(i);
             s.files.add(new Xfer(Store.clean(f.optString("name", "file")), Math.max(0, f.optLong("size", 0))));
         }
+        if (s.files.isEmpty()) return;
+        s.offered = true;
         addSession(s);
         Log.i("SmartDM", "SHARE offer files=" + s.files.size() + " total=" + s.total());
     }
@@ -437,6 +456,7 @@ final class Share {
             if (st != 200) return PcLink.failText();
             JSONObject hello = new JSONObject(body);
             if (!hello.optBoolean("files")) return T.s("sh_old");
+            if (hello.optBoolean("closed")) return T.s("sh_peer_closed");
             peerName = hello.optString("pc", "");
             viaLan = PcLink.lan() != null && reachable(hp, k);
         } catch (Exception e) {

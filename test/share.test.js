@@ -82,6 +82,19 @@ const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest
   assert.strictEqual(list.length, 1); assert.strictEqual(list[0].addr, '127.0.0.1:' + port);
   console.log('PASS nearby search finds a receiver');
 
+  // ফাইল নেওয়া বন্ধ থাকলে: ফাইল আর তালিকা ফিরিয়ে দেওয়া হয়, লিংক তবু যায়
+  const links = [];
+  const shut = await phone.start({ code: () => 'ABCD2345', port: 0, host: '127.0.0.1', onLink: (l) => links.push(l), saveDir: () => path.join(tmp, 'shut'), open: () => false });
+  const sa = '127.0.0.1:' + shut.address().port;
+  assert.strictEqual((await share.hello(sa, 'ABCD2345')).closed, true);
+  assert.strictEqual(await share.offer(sa, 'ABCD2345', 'x', [{ name: 'a', size: 1 }]), false);
+  fs.writeFileSync(path.join(tmp, 'shut.bin'), 'x');
+  assert.strictEqual(await share.sendFile(sa, 'ABCD2345', path.join(tmp, 'shut.bin')), false);
+  assert(!fs.existsSync(path.join(tmp, 'shut')));
+  const sent = await fetch('http://' + sa + '/send', { method: 'POST', headers: { 'X-SmartDM-Code': 'ABCD2345' }, body: JSON.stringify({ url: 'https://example.com/a.zip' }) });
+  assert(sent.ok && links.length === 1);
+  shut.close(); shut.closeAllConnections();
+  console.log('PASS a closed receiver refuses files but still takes links');
   find.close(); server.close(); server.closeAllConnections(); fs.rmSync(tmp, { recursive: true, force: true });
   console.log('ALL SHARE TESTS PASSED');
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

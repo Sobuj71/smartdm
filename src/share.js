@@ -49,7 +49,7 @@ function hello(addr, code, timeout = 4000) {
       let b = ''; res.on('data', (d) => { b += d; if (b.length > 2000) req.destroy(); });
       res.on('end', () => {
         if (res.statusCode === 403) return resolve({ ok: false, error: 'code' });
-        try { const j = JSON.parse(b); resolve(res.statusCode === 200 && j.ok ? { ok: true, name: String(j.pc || ''), files: !!j.files } : { ok: false, error: 'unreachable' }); } catch (e) { resolve({ ok: false, error: 'unreachable' }); }
+        try { const j = JSON.parse(b); resolve(res.statusCode === 200 && j.ok ? { ok: true, name: String(j.pc || ''), files: !!j.files, closed: !!j.closed } : { ok: false, error: 'unreachable' }); } catch (e) { resolve({ ok: false, error: 'unreachable' }); }
       });
     });
     req.on('timeout', () => req.destroy(new Error('timeout')));

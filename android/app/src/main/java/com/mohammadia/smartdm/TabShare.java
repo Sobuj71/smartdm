@@ -32,6 +32,7 @@ public class TabShare {
     private int mode;   // 0 = শুরু, 1 = নিন, 2 = পাঠান
     private LinearLayout panels;
     private int seenSessions;
+    private boolean builtReceiving;
     private List<Share.Peer> peers;
     private boolean searching;
 
@@ -42,7 +43,7 @@ public class TabShare {
         root = Ui.col(a);
         root.setPadding(Ui.dp(16), Ui.dp(14), Ui.dp(16), Ui.dp(24));
         view.addView(root);
-        mode = Share.receiving() ? 1 : 0;
+        mode = Share.receiving() || Share.closed ? 1 : 0;
         build();
     }
 
@@ -59,6 +60,7 @@ public class TabShare {
     void build() {
         root.removeAllViews();
         panels = null;
+        builtReceiving = Share.receiving();
         root.addView(Ui.one(a, T.s("sh_title"), 22, Pal.text, true));
         root.addView(Ui.text(a, T.s("sh_sub"), 13, Pal.sub, false), row(2));
 
@@ -85,7 +87,8 @@ public class TabShare {
     private void open(int m) {
         mode = m;
         if (m == 1 && !Share.receiving()) {
-            try { Share.start(a, null); } catch (Exception e) { Ui.toast(a, T.s("sh_port")); mode = 0; }
+            // বন্ধের পর "আবার নিন": আগের কোডই থাকে
+            try { Share.start(a, Share.closed ? Share.code : null); } catch (Exception e) { Ui.toast(a, T.s("sh_port")); mode = 0; }
         }
         build();
     }
@@ -98,6 +101,11 @@ public class TabShare {
     private void buildReceive() {
         List<String> ips = Share.addresses();
         LinearLayout c = card(Share.deviceName(), Share.receiving() ? T.s("sh_recv_hint") : null);
+        if (!Share.receiving() && Share.closed) {
+            c.addView(Ui.text(a, T.s("sh_closed"), 14, Pal.green, true), row(8));
+            c.addView(Ui.button(a, Icon.DOWNLOAD, T.s("sh_again"), 0, v -> open(1)), row(10));
+            return;
+        }
         if (Share.receiving()) {
             if (ips.isEmpty()) c.addView(Ui.text(a, T.s("sh_no_net"), 13.5f, Pal.red, false), row(10));
             else {
@@ -169,8 +177,13 @@ public class TabShare {
             seenSessions = stamp();
             view.scrollTo(0, 0);
         }
+        if (builtReceiving != Share.receiving()) { build(); return; }   // সংযোগ নিজে বন্ধ হলো
         boolean live = false;
-        for (Share.Session s : Share.sessions) { s.expire(); live |= s.endedAt == 0; }
+        for (Share.Session s : Share.sessions) {
+            s.expire();
+            live |= s.endedAt == 0;           // শেষ অবস্থাটা একবার আঁকা হবে
+            if (s.finished()) s.millis();     // পর্দায় না থাকা পুরনো দফার জন্য বারবার আঁকা বন্ধ
+        }
         if (live) drawPanels();
     }
 
