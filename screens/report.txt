@@ -1,0 +1,107 @@
+shot 01-downloads-empty-dark
+reference size=10485760 sha256=e5b844cc57f57094ea4585e235f36c78c1cd222262bb89d53c94dcb4d6b3e55d
+pause ok: 12-31 14:37:11.150  3638  4752 I SmartDM : PAUSED id=1 done=4536460 total=10485760 segs=8
+shot 04-queue-paused-dark
+12-31 14:37:21.047  3638  4883 I SmartDM : DONE id=1 kind=0 size=10485760 name=10Mb.dat uri=content://media/external/downloads/1000000019
+INTEGRITY OK (10Mb.dat, 10485760 bytes, paused and resumed)
+net drop ok: 12-31 14:37:32.939  3638  3742 I SmartDM : HOLD id=2 reason=নেট নেই, নেট ফিরলে নিজে আবার চালু হবে
+shot 03a-netwait-dark
+network back after airplane mode: no
+NET RESUME OK (10Mb (1).dat resumed by itself after the internet came back)
+shot 02-detail-dark
+shot 03-downloads-dark
+shot 05-queue-dark
+shot 06-settings-dark
+shot 06b-settings-data-dark
+shot 06c-settings-pc-dark
+shot 07-browser-dark
+shot 08-downloads-light
+shot 09-detail-light
+shot 10-queue-light
+shot 11-settings-light
+shot 12-browser-light
+shot 13-add-video-light
+shot 14-add-video-dark
+no answer for https://www.facebook.com/watch/?v=10153231379946729
+no answer for https://www.youtube.com/watch?v=jNQXAC9IVRw
+cut file: content://media/external/downloads/1000000023
+cut duration=10s
+CUT OK
+mp3 file: content://media/external/downloads/1000000024
+stream|codec_name=mp3|codec_type=audio
+stream|codec_name=mjpeg|codec_type=video
+format|tag:artist=Paramount Pictures|tag:title=Popeye for President
+MP3 COVER OK
+shot 15-downloads-videos-dark
+shot 17-linklist-dark
+shot 18-search-dark
+shot 18b-browser-sites-dark
+shot 18c-browser-sites-more-dark
+shot 19-settings-new-dark
+shot 20-vault-dark
+shot 15c-add-playlist-dark
+---- SmartDM log ----
+--------- beginning of main
+12-31 14:36:38.504  3638  3638 I SmartDM : HUB loaded items=0 done=0
+12-31 14:36:38.585  3638  3742 I SmartDM : GATE open
+12-31 14:36:55.991  3638  3745 I SmartDM : YT ready
+12-31 14:36:57.880  3638  3745 I SmartDM : YT update DONE yt-dlp 2026.12.12
+12-31 14:37:11.150  3638  4752 I SmartDM : PAUSED id=1 done=4536460 total=10485760 segs=8
+12-31 14:37:21.047  3638  4883 I SmartDM : DONE id=1 kind=0 size=10485760 name=10Mb.dat uri=content://media/external/downloads/1000000019
+12-31 14:37:32.934  3638  3742 I SmartDM : GATE নেট নেই, নেট ফিরলে নিজে আবার চালু হবে
+12-31 14:37:32.939  3638  3742 I SmartDM : HOLD id=2 reason=নেট নেই, নেট ফিরলে নিজে আবার চালু হবে
+12-31 14:37:33.108  3638  5128 I SmartDM : PAUSED id=2 done=4583005 total=10485760 segs=8
+12-31 14:37:41.438  3638  3742 I SmartDM : GATE open
+12-31 14:37:53.852  3638  5463 I SmartDM : DONE id=2 kind=0 size=10485760 name=10Mb.dat uri=content://media/external/downloads/1000000020
+12-31 14:42:49.759  3638  6507 I SmartDM : PAUSED id=3 done=15559553 total=1073741824 segs=8
+12-31 14:42:51.734  3638  6840 I SmartDM : INFO ok url=https://www.facebook.com/watch/?v=10153231379946729 title=How to Share With Just Friends formats=2
+12-31 14:43:39.220  3638  6903 I SmartDM : INFO ok url=https://www.dailymotion.com/video/x5kesuj title=Office Christmas Party Review –  Jason Bateman, Olivia Munn, T.J. Miller formats=1
+12-31 14:44:23.982  3638  6947 I SmartDM : INFO ok url=https://www.facebook.com/watch/?v=10153231379946729 title=How to Share With Just Friends formats=2
+12-31 14:44:38.510  3638  6976 I SmartDM : DONE id=4 kind=1 size=5388007 name=How to Share With Just Friends [10153231379946729].mp4 uri=content://media/external/downloads/1000000021
+12-31 14:44:39.510  3638  7031 I SmartDM : THUMB id=4 480x270 status=3 name=How to Share With Just Friends [10153231379946729].mp4
+12-31 14:44:40.370  3638  4753 I SmartDM : THUMB id=4 480x270 status=3 name=How to Share With Just Friends [10153231379946729].mp4
+12-31 14:46:08.748  3638  7320 W SmartDM : INFO failed url=https://www.instagram.com/reel/C2ZRkfdPmuv/ error=ভিডিওটা পাবলিক নয়। SmartDM-এর ব্রাউজার ট্যাবে ওই সাইটে লগইন করে আবার চেষ্টা করুন, যে ভিডিও আপনি দেখতে পান সেটা নামবে। raw=WARNING: [Instagram] C2ZRkfdPmuv: Instagram API is not granting access ERROR: [Instagram] C2ZRkfdPmuv: Instagram sent an empty media response. Check if this post is acc
+12-31 14:46:16.167  3638  7400 W SmartDM : INFO failed url=https://www.tiktok.com/@leenabhushan/video/6748451240264420610 error=সাইটটা এই ইন্টারনেট সংযোগ থেকে আপাতত ভিডিও দিচ্ছে না। একটু পরে, বা Wi-Fi/মোবাইল ডেটা বদলে আবার চেষ্টা করুন raw=WARNING: [TikTok] The extractor is attempting impersonation, but no impersonate target is available. If you encounter errors, then see  https://github.com/yt-dlp
+12-31 14:46:24.821  3638  7446 W SmartDM : INFO failed url=https://www.youtube.com/watch?v=jNQXAC9IVRw error=সাইটটা এই ইন্টারনেট সংযোগ থেকে আপাতত ভিডিও দিচ্ছে না। একটু পরে, বা Wi-Fi/মোবাইল ডেটা বদলে আবার চেষ্টা করুন raw=WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing ERROR: [youtube] jNQXAC9IVRw: Sign in to confirm 
+12-31 14:48:02.153  3638  7803 W SmartDM : INFO failed url=https://vimeo.com/76979871 error=ভিডিওটা পাবলিক নয়। SmartDM-এর ব্রাউজার ট্যাবে ওই সাইটে লগইন করে আবার চেষ্টা করুন, যে ভিডিও আপনি দেখতে পান সেটা নামবে। raw=WARNING: [vimeo] The extractor is attempting impersonation, but no impersonate target is available. If you encounter errors, then see  https://github.com/yt-dlp/yt-dlp#impersonation  fo
+12-31 14:48:04.320  3638  7764 I SmartDM : INFO ok url=https://www.dailymotion.com/video/x5kesuj title=Office Christmas Party Review –  Jason Bateman, Olivia Munn, T.J. Miller formats=1
+12-31 14:48:08.175  3638  7859 I SmartDM : INFO ok url=https://archive.org/details/Popeye_forPresident title=Popeye for President formats=2
+12-31 14:48:09.332  3638  4753 I SmartDM : THUMB id=5 80x55 status=1 name=Popeye for President.mp4
+12-31 14:48:56.241  3638  7907 I SmartDM : DONE id=5 kind=1 size=26138707 name=Popeye for President [Popeye_forPresident].ogv uri=content://media/external/downloads/1000000022
+12-31 14:54:29.899  3638  8077 I SmartDM : INFO ok url=https://archive.org/details/Popeye_forPresident title=Popeye for President formats=2
+12-31 14:54:30.963  3638  4753 I SmartDM : THUMB id=6 80x55 status=1 name=Popeye for President.mp4
+12-31 14:55:20.432  3638  8114 I SmartDM : DONE id=6 kind=1 size=332903 name=Popeye for President [Popeye_forPresident].ogv uri=content://media/external/downloads/1000000023
+12-31 14:55:30.826  3638  8424 I SmartDM : INFO ok url=https://archive.org/details/Popeye_forPresident title=Popeye for President formats=2
+12-31 14:55:31.765  3638  4753 I SmartDM : THUMB id=7 80x55 status=1 name=Popeye for President.mp3
+12-31 14:56:38.308  3638  8509 I SmartDM : DONE id=7 kind=1 size=5167988 name=Popeye for President [Popeye_forPresident].mp3 uri=content://media/external/downloads/1000000024
+---- files in Download/SmartDM ----
+total 51620
+-rwxrwx--- 1 u0_a181 media_rw 10485760 2026-12-31 14:37 10Mb (1).dat
+-rwxrwx--- 1 u0_a181 media_rw 10485760 2026-12-31 14:37 10Mb.dat
+-rwxrwx--- 1 u0_a181 media_rw  5388007 2026-12-31 14:44 How to Share With Just Friends [10153231379946729].mp4
+-rwxrwx--- 1 u0_a181 media_rw   332903 2026-12-31 14:55 Popeye for President [Popeye_forPresident] (1).ogv
+-rwxrwx--- 1 u0_a181 media_rw 26138707 2026-12-31 14:48 Popeye for President [Popeye_forPresident].ogv
+shot 15b-detail-video-dark
+shot 27-history-web-dark
+shot 30a-site-splash-dark
+shot 30-site-app-mode-dark
+shot 31-bars-hidden-dark
+shot 31b-bars-back-dark
+shot 32-full-screen-dark
+video play: 12-31 14:59:46.553  3638  3638 I SmartDM : PLAYER playing id= video=true waited=7307ms
+shot 33-player-video-dark
+PLAYER PIP OK
+shot 34-pip-player-home
+BROWSER PIP OK
+shot 35-pip-browser
+shot 16-downloads-en-dark
+---- SmartDM log (music) ----
+12-31 14:59:37.534  3638  9173 I SmartDM : MUSIC resolved video=true alt=false id= ext=ogv host=archive.org
+12-31 14:59:39.240  3638  3638 W SmartDM : PLAYER error what=1 extra=-2147483648 alt=false
+12-31 14:59:42.598  3638  9222 I SmartDM : MUSIC resolved video=true alt=true id= ext=mp4 host=archive.org
+12-31 14:59:46.553  3638  3638 I SmartDM : PLAYER playing id= video=true waited=7307ms
+12-31 14:59:57.910  3638  3638 I SmartDM : PIP player true
+12-31 15:00:15.659  3638  3638 I SmartDM : PIP player false
+12-31 15:00:16.301  3638  3638 I SmartDM : PIP true
+12-31 15:00:21.893  3638  3638 I SmartDM : PIP false
+result FAIL=0
