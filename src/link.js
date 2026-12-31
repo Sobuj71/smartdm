@@ -8,7 +8,7 @@ const { safeName } = require('./phone');
 const share = require('./share');
 const { Session } = require('./transfer');
 
-const KINDS = ['photos', 'videos', 'music', 'apps', 'files'];
+const KINDS = ['photos', 'videos', 'music', 'apps', 'docs', 'files'];
 const ASK_MS = 70000, PING_MS = 5000, LOST = 6;
 
 function request(phone, pathAndQuery, { method = 'GET', body, timeout = 30000, signal } = {}) {
@@ -35,7 +35,7 @@ function freePath(dir, name) {
 }
 
 // onAsk: ব্যবহারকারীকে জিজ্ঞেস করতে হবে; onChange: অবস্থা বদলেছে; saveDir, onFile: নামানো ফাইল
-function createLink({ saveDir, onAsk = () => {}, onChange = () => {}, onFile = () => {}, addSession = () => {}, askMs = ASK_MS, pingMs = PING_MS }) {
+function createLink({ saveDir, onAsk = () => {}, onChange = () => {}, onFile = () => {}, addSession = () => {}, idle = () => true, onAccept = () => {}, onDone = () => {}, askMs = ASK_MS, pingMs = PING_MS }) {
   let phone = null, ask = null, timer = null, misses = 0, getting = null;
   const same = (p, t) => !!p && p.token === t;
 
@@ -55,7 +55,22 @@ function createLink({ saveDir, onAsk = () => {}, onChange = () => {}, onFile = (
     } catch (e) { if (++misses >= LOST) drop(p); }
   };
 
+  const end = async () => {
+    const p = phone; if (!p) return;
+    drop(p);
+    try { (await request(p, '/bye', { method: 'POST', timeout: 3000 })).resume(); } catch (e) { /* ফোন নিজেই ৪৫ সেকেন্ডে কেটে দেবে */ }
+  };
+  // একটা দফার সব ফাইল পৌঁছালে সংযোগ নিজে বন্ধ; অন্য দিকে তখনো কিছু চললে সেটা শেষ হওয়া পর্যন্ত থাকে
+  const finished = async (received) => {
+    if (!phone || getting || !idle()) return false;
+    const done = end();
+    onDone(received);
+    await done;
+    return true;
+  };
+
   return {
+    finished,
     state: () => ({ phone: phone ? { name: phone.name, ip: phone.ip } : null, ask: ask ? { id: ask.id, name: ask.name, ip: ask.ip } : null }),
     phone: () => phone,
     isFrom: (ip) => !!phone && String(ip || '').replace(/^::ffff:/, '') === phone.ip,
@@ -70,6 +85,7 @@ function createLink({ saveDir, onAsk = () => {}, onChange = () => {}, onFile = (
             if (phone) { const old = phone; drop(old); request(old, '/bye', { method: 'POST', timeout: 3000 }).then((r) => r.resume()).catch(() => {}); }
             phone = { ip, port, token, name }; misses = 0;
             timer = setInterval(ping, pingMs); if (timer.unref) timer.unref();
+            onAccept();
           }
           onChange(); resolve(yes);
         };
@@ -81,11 +97,7 @@ function createLink({ saveDir, onAsk = () => {}, onChange = () => {}, onFile = (
     },
     answer(id, yes) { if (ask && ask.id === id) ask.done(!!yes); },
     onBye(token) { if (same(phone, token)) drop(phone); },
-    async end() {
-      const p = phone; if (!p) return;
-      drop(p);
-      try { (await request(p, '/bye', { method: 'POST', timeout: 3000 })).resume(); } catch (e) { /* ফোন নিজেই ৪৫ সেকেন্ডে কেটে দেবে */ }
-    },
+    end,
     async list(kind, offset = 0) {
       if (!phone || !KINDS.includes(kind)) return { ok: false };
       try {
@@ -141,6 +153,7 @@ function createLink({ saveDir, onAsk = () => {}, onChange = () => {}, onFile = (
           }
         }
         if (stop.signal.aborted) { session.cancel(); return { ok: false, error: 'cancelled' }; }
+        if (!failed) { getting = null; await finished(true); }
         return { ok: !failed, error: failed ? 'some' : '' };
       } finally { getting = null; }
     },

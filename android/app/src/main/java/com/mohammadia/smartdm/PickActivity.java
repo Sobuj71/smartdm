@@ -120,6 +120,7 @@ public class PickActivity extends Activity {
         final String k = kind;
         pool.execute(() -> {
             List<Media.Entry> l = Media.list(getApplicationContext(), k);
+            l.removeIf(e -> e.splits != null);   // কয়েক টুকরোর অ্যাপ শুধু যুক্ত পিসি নিতে পারে
             runOnUiThread(() -> {
                 if (turn != loading) return;
                 items = l;

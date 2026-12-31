@@ -209,6 +209,12 @@ final class Share {
         Log.i("SmartDM", "SHARE closed after files=" + s.files.size());
     }
 
+    private static synchronized void finishReceiving() {
+        stop();
+        closed = true;
+        Log.i("SmartDM", "SHARE closed after linked transfer");
+    }
+
     private static String line(InputStream in) throws IOException {
         StringBuilder sb = new StringBuilder();
         int ch;
@@ -261,6 +267,8 @@ final class Share {
             } else if (linked && first[0].equals("POST") && first[1].equals("/bye")) {
                 reply(out, 200, "{\"ok\":true}");
                 Link.drop(pc);
+                // পিসি থেকে ফাইল এসে থাকলে নেওয়াও বন্ধ, "আবার নিন" চাপা পর্যন্ত
+                if (pc.got) finishReceiving();
             } else if (linked && first[0].equals("GET") && (first[1].startsWith("/list?") || first[1].startsWith("/thumb?") || first[1].startsWith("/get?"))) {
                 browse(app, out, Uri.parse("http://x" + first[1]), pc);
             } else if (first[0].equals("POST") && first[1].equals("/offer")) {
@@ -281,8 +289,9 @@ final class Share {
                 try { at = Integer.parseInt(u.getQueryParameter("i")); } catch (Exception ignored) { }
                 boolean ok = take(app, in, Store.clean(name), size, u.getQueryParameter("batch"), at);
                 reply(out, ok ? 200 : 500, "{\"ok\":true}");
-                // যুক্ত থাকা অবস্থায় সংযোগ খোলাই থাকে
-                if (ok && !Link.on()) closeIfDone(u.getQueryParameter("batch"));
+                // যুক্ত থাকলে কখন সব শেষ তা পিসি জানে; শেষ হলে সে-ই /bye পাঠায়
+                if (ok && linked) pc.got = true;
+                else if (ok && !Link.on()) closeIfDone(u.getQueryParameter("batch"));
             } else {
                 reply(out, 404, "{\"ok\":false}");
             }

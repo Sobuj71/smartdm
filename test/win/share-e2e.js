@@ -100,6 +100,7 @@ async function connect() {
     const colors = ['logo.png'];
     const pic = fs.readFileSync(path.join(__dirname, '../../src', colors[0]));
     const shots = Array.from({ length: 8 }, (_, i) => { const f = path.join(profile, `IMG_${1001 + i}.png`); fs.writeFileSync(f, pic); return { kind: 'photos', id: String(i), name: path.basename(f), path: f }; });
+    for (const [i, name] of ['বেতনের হিসাব.xlsx', 'রিপোর্ট.pdf'].entries()) { const f = path.join(profile, name); fs.writeFileSync(f, pic); shots.push({ kind: 'docs', id: 'd' + i, name, path: f }); }
     const phoneSrv = await require('../fake-phone')({ token: () => token, thumb: pic, files: shots, port: 6898 });
     await run(`document.querySelector('#sdmxModeRecv').click(); document.querySelector('#sdmxPhClose').click()`);
     const asked = fetch('http://127.0.0.1:6801/connect', { method: 'POST', headers: { 'X-SmartDM-Code': 'ABCD2345' }, body: JSON.stringify({ name: 'Galaxy A54', port: 6898, token }) }).then((r) => r.json());
@@ -114,11 +115,37 @@ async function connect() {
     await run(`(() => { const t = document.querySelectorAll('#sdmxGrid .sdmx-tile'); t[0].click(); t[1].click(); document.querySelector('#sdmxPage').scrollTop = 0; })()`);
     await sleep(300); await shot('7-phone-photos.png');
     await run(`document.querySelector('#sdmxGet').click()`);
-    await until(`!!document.querySelector('#sdmxIn .sdmx-card.good')`, 'got');
+    await until(`document.querySelector('#sdmxLink').hidden && !document.querySelector('#sdmxClosed').hidden`, 'closed after download');
     assert.strictEqual(sha(path.join(dl, 'IMG_1001.png')), sha(shots[0].path));
     assert(fs.existsSync(path.join(dl, 'IMG_1002.png')));
     console.log('PASS the PC sees the phone photos and downloads the chosen ones');
     await sleep(500); await shot('8-downloaded.png');
+    console.log('PASS the connection closes by itself after the download');
+    const relink = async () => {
+      const a = fetch('http://127.0.0.1:6801/connect', { method: 'POST', headers: { 'X-SmartDM-Code': 'ABCD2345' }, body: JSON.stringify({ name: 'Galaxy A54', port: 6898, token }) }).then((r) => r.json());
+      await until(`document.querySelector('#sdmxAsk').open`, 'ask again');
+      await run(`document.querySelector('#sdmxAccept').click()`);
+      assert.strictEqual((await a).accepted, true);
+      await until(`!document.querySelector('#sdmxLink').hidden`, 'linked again');
+    };
+    await relink();
+    await run(`document.querySelector('#sdmxKinds [data-k="docs"]').click()`);
+    await until(`document.querySelectorAll('#sdmxGrid .sdmx-tile').length === 2`, 'docs');
+    await run(`document.querySelector('#sdmxPage').scrollTop = 0`);
+    await sleep(500); await shot('9-phone-docs.png');
+    console.log('PASS the PC lists the phone documents');
+    // ফোন থেকে দুটো ফাইল: প্রথমটার পরও যুক্ত, দুটোই এলে বন্ধ
+    const two = [{ name: 'a.bin', size: pic.length }, { name: 'b.bin', size: pic.length }];
+    for (const n of two) fs.writeFileSync(path.join(profile, n.name), pic);
+    assert(await share.offer('127.0.0.1:6801', 'ABCD2345', 'ln', two));
+    assert(await share.sendFile('127.0.0.1:6801', 'ABCD2345', path.join(profile, 'a.bin'), () => {}, { batch: 'ln', index: 0 }));
+    await sleep(1000);
+    assert(!(await run(`document.querySelector('#sdmxLink').hidden`)), 'closed after the first file');
+    assert(await share.sendFile('127.0.0.1:6801', 'ABCD2345', path.join(profile, 'b.bin'), () => {}, { batch: 'ln', index: 1 }));
+    await until(`document.querySelector('#sdmxLink').hidden`, 'closed after upload');
+    console.log('PASS the connection closes after the last file from the phone');
+    await run(`document.querySelector('#sdmxAgain').click()`);
+    await relink();
     await run(`document.querySelector('#sdmxLinkEnd').click()`);
     await until(`document.querySelector('#sdmxLink').hidden`, 'unlinked');
     console.log('PASS disconnect works');

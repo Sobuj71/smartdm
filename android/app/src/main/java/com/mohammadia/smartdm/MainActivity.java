@@ -102,6 +102,18 @@ public class MainActivity extends Activity {
             String k = i.getStringExtra("test_picker");
             h.postDelayed(() -> startActivity(new Intent(this, PickActivity.class).putExtra("kind", k)), 600);
         }
+        if (i.getBooleanExtra("test_apks", false)) new Thread(() -> {   // টুকরো অ্যাপের .apks বানানো ঠিক হয় কিনা
+            try {
+                java.io.File x = new java.io.File(getApplicationInfo().sourceDir), y = new java.io.File(getCacheDir(), "split.apk");
+                try (java.io.OutputStream o = new java.io.FileOutputStream(y)) { o.write(new byte[5000]); }
+                java.io.File z = Media.bundle(this, new java.io.File[]{x, y});
+                try (java.util.zip.ZipFile f = new java.util.zip.ZipFile(z)) {
+                    boolean ok = f.size() == 2 && f.getEntry(x.getName()).getSize() == x.length() && f.getEntry("split.apk").getSize() == 5000;
+                    android.util.Log.i("SmartDM", "APKS selftest " + (ok ? "ok" : "failed"));
+                }
+                z.delete();
+            } catch (Exception e) { android.util.Log.i("SmartDM", "APKS selftest failed " + e); }
+        }).start();
         if (i.hasExtra("test_share_send")) {   // "ঠিকানা|কোড": নিজের বানানো দুটো ফাইল পাঠানো
             String[] q = i.getStringExtra("test_share_send").split("\\|");
             h.postDelayed(() -> {

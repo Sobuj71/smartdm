@@ -90,13 +90,14 @@ function answerFind(port, findPort = FIND_PORT) {
 
 // পাঠানোর আগে পুরো তালিকা: যাতে নেওয়ার দিকেও মোট কত আসবে আর কোনটা বাকি দেখানো যায়
 function takeOffer(req, json, onOffer) {
+  const ip = req.socket.remoteAddress || '';
   const parts = []; let n = 0;
   req.on('data', (d) => { n += d.length; if (n > 512 * 1024) return req.destroy(); parts.push(d); });
   req.on('end', () => {
     try {
       const o = JSON.parse(Buffer.concat(parts).toString('utf8'));
       const files = o.files.slice(0, 2000).map((f) => ({ name: safeName(f.name), size: Math.max(0, Math.round(+f.size || 0)) }));
-      onOffer({ batch: String(o.batch).slice(0, 64), from: String(o.from || '').slice(0, 40), files });
+      onOffer({ batch: String(o.batch).slice(0, 64), from: String(o.from || '').slice(0, 40), files, ip });
       json(200, { ok: true });
     } catch (e) { json(400, { ok: false, error: 'bad request' }); }
   });

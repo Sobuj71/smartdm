@@ -298,7 +298,14 @@ if [ "$SUITE" = "pc" ]; then
   python3 android/ci/six-photos.py /tmp/shots
   adb shell mkdir -p /sdcard/DCIM/Camera
   for f in /tmp/shots/*.png; do adb push "$f" /sdcard/DCIM/Camera/ > /dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/DCIM/Camera/$(basename "$f")" > /dev/null; done
+  head -c 40000 /dev/urandom > /tmp/sdm-report.pdf; cp /tmp/sdm-report.pdf /tmp/sdm-song.mp3
+  adb shell mkdir -p /sdcard/Documents /sdcard/Music
+  for f in Documents/sdm-report.pdf Music/sdm-song.mp3; do adb push "/tmp/$(basename $f)" "/sdcard/$f" > /dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/$f" > /dev/null; done
+  adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow
   sleep 5
+  start_main --ez test_apks true
+  wait_log "APKS selftest ok" 40 && log "SPLIT APP BUNDLE OK" || { log "SPLIT APP BUNDLE FAILED: $(adb logcat -d -s SmartDM:* | grep APKS | cut -c1-200)"; FAIL=1; }
+  adb shell am force-stop $PKG; adb logcat -c
   start_main --es test_lang bn --es test_theme light --es test_picker photos
   wait_log "PICK photos count=[1-9]" 40 && log "PICKER PHOTOS OK" || { log "PICKER PHOTOS FAILED"; FAIL=1; }
   shot 80-picker-photos 3

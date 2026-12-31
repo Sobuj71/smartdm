@@ -47,11 +47,17 @@ function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon, showWin 
   let recvClosed = false;
   const tell = () => BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('dm:shareState'));
   const closeIfDone = (s) => {
+    // যুক্ত ফোনের পাঠানো দফা শেষ: সংযোগও বন্ধ
+    if (s.fromLink) { if (s.files.every((f) => f.state === 'done')) link.finished(true); return; }
     if (recvClosed || !s.offered || !s.files.every((f) => f.state === 'done')) return;
     if (incoming.some((x) => x !== s && x.offered && !x.view().finished)) return; // আরেকজনের ফাইল তখনো আসছে
     recvClosed = true; tell();
   };
-  const onOffer = ({ batch, from, files }) => { if (!files.length) return; keep(incoming, new Session({ id: batch, dir: 'in', peer: from, files })).offered = true; announce(batch); };
+  const onOffer = ({ batch, from, files, ip }) => {
+    if (!files.length) return;
+    const s = keep(incoming, new Session({ id: batch, dir: 'in', peer: from, files }));
+    s.offered = true; s.fromLink = link.isFrom(ip); announce(batch);
+  };
   const slots = new Map(); // জমা হওয়ার পথ → কোন দফার কত নম্বর ফাইল
   const onProgress = (p) => {
     let at = slots.get(p.path);
@@ -75,6 +81,9 @@ function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon, showWin 
   // যুক্ত ফোন: Accept / Refuse, ফোনের ছবি-ভিডিও দেখা আর নামানো
   const link = createLink({
     saveDir: () => manager.settings.defaultDir, onFile,
+    idle: () => !sending && !incoming.some((x) => x.fromLink && !x.view().finished),
+    onAccept: () => { recvClosed = false; },
+    onDone: (received) => { if (received) recvClosed = true; tell(); },
     addSession: (s) => { keep(incoming, s); announce(s.id); },
     onChange: tell,
     onAsk: () => {
@@ -157,6 +166,8 @@ function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon, showWin 
         session.set(i, { state: ok ? 'done' : 'failed' }); if (!ok) failed++;
       }
       if (stop.signal.aborted) { session.cancel(); return { ok: false, error: 'cancelled' }; }
+      // যুক্ত ফোনে সব পৌঁছালে সংযোগ বন্ধ
+      if (!failed && link.phone() && link.phone().token === code) { sending = null; await link.finished(false); }
       return { ok: !failed, error: failed ? 'some' : '' };
     } finally { sending = null; }
   }
