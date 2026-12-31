@@ -241,10 +241,15 @@ final class Share {
             }
             if (first.length < 2) return;
             String ip = sock.getInetAddress().getHostAddress();
+            // যুক্ত পিসি: এই সংযোগের গোপন টোকেন, আর একই ঠিকানা থেকে
+            Link.Pc pc = Link.on() ? Link.pc : null;
+            boolean linked = pc != null && pc.token.equals(PcLink.norm(h.get("x-smartdm-code")))
+                    && (ip.equals(pc.host()) || sock.getInetAddress().isLoopbackAddress());
+            if (linked) pc.seen = System.currentTimeMillis();
             synchronized (bad) {
                 long[] b = bad.get(ip);
-                if (b != null && System.currentTimeMillis() - b[0] < 60000 && b[1] > 10) { reply(out, 429, "{\"ok\":false}"); return; }
-                if (!code.equals(PcLink.norm(h.get("x-smartdm-code")))) {
+                if (!linked && b != null && System.currentTimeMillis() - b[0] < 60000 && b[1] > 10) { reply(out, 429, "{\"ok\":false}"); return; }
+                if (!linked && !code.equals(PcLink.norm(h.get("x-smartdm-code")))) {
                     if (b == null || System.currentTimeMillis() - b[0] >= 60000) bad.put(ip, b = new long[]{System.currentTimeMillis(), 0});
                     b[1]++;
                     reply(out, 403, "{\"ok\":false,\"error\":\"wrong code\"}");
@@ -253,6 +258,11 @@ final class Share {
             }
             if (first[0].equals("GET") && first[1].equals("/hello")) {
                 reply(out, 200, new JSONObject().put("ok", true).put("app", "SmartDM").put("pc", deviceName()).put("kind", "phone").put("files", true).toString());
+            } else if (linked && first[0].equals("POST") && first[1].equals("/bye")) {
+                reply(out, 200, "{\"ok\":true}");
+                Link.drop(pc);
+            } else if (linked && first[0].equals("GET") && (first[1].startsWith("/list?") || first[1].startsWith("/thumb?") || first[1].startsWith("/get?"))) {
+                browse(app, out, Uri.parse("http://x" + first[1]), pc);
             } else if (first[0].equals("POST") && first[1].equals("/offer")) {
                 // পাঠানো শুরুর আগে পুরো তালিকা: যাতে এদিকে মোট কত আসবে আর কোনটা বাকি তা দেখানো যায়
                 long size = Long.parseLong(h.containsKey("content-length") ? h.get("content-length") : "-1");
@@ -271,13 +281,86 @@ final class Share {
                 try { at = Integer.parseInt(u.getQueryParameter("i")); } catch (Exception ignored) { }
                 boolean ok = take(app, in, Store.clean(name), size, u.getQueryParameter("batch"), at);
                 reply(out, ok ? 200 : 500, "{\"ok\":true}");
-                if (ok) closeIfDone(u.getQueryParameter("batch"));
+                // যুক্ত থাকা অবস্থায় সংযোগ খোলাই থাকে
+                if (ok && !Link.on()) closeIfDone(u.getQueryParameter("batch"));
             } else {
                 reply(out, 404, "{\"ok\":false}");
             }
         } catch (Exception e) {
             Log.w("SmartDM", "SHARE serve " + e);
         }
+    }
+
+    /** যুক্ত পিসির ফোন দেখা: তালিকা, ছোট ছবি, ফাইল। শুধু পড়া যায়। */
+    private static void browse(Context app, OutputStream out, Uri u, Link.Pc pc) throws Exception {
+        String kind = u.getQueryParameter("kind"), path = u.getPath();
+        if (kind == null) { reply(out, 400, "{\"ok\":false}"); return; }
+        if (!Media.allowed(app, kind)) { reply(out, 200, "{\"ok\":true,\"denied\":true,\"total\":0,\"items\":[]}"); return; }
+        if ("/list".equals(path)) {
+            int from = 0;
+            try { from = Math.max(0, Integer.parseInt(u.getQueryParameter("offset"))); } catch (Exception ignored) { }
+            List<Media.Entry> all = Media.list(app, kind);
+            synchronized (listed) { listed.put(kind, all); }
+            org.json.JSONArray a = new org.json.JSONArray();
+            for (int i = from; i < all.size() && i < from + 120; i++) {
+                Media.Entry e = all.get(i);
+                a.put(new JSONObject().put("id", e.id).put("name", e.name).put("size", e.size));
+            }
+            reply(out, 200, new JSONObject().put("ok", true).put("total", all.size()).put("items", a).toString());
+            return;
+        }
+        Media.Entry e = entry(app, kind, u.getQueryParameter("id"));
+        if (e == null) { reply(out, 404, "{\"ok\":false}"); return; }
+        if ("/thumb".equals(path)) {
+            android.graphics.Bitmap b = Media.thumb(app, kind, e, 200);
+            if (b == null) { reply(out, 404, "{\"ok\":false}"); return; }
+            java.io.ByteArrayOutputStream jpg = new java.io.ByteArrayOutputStream();
+            b.compress(Media.APPS.equals(kind) ? android.graphics.Bitmap.CompressFormat.PNG : android.graphics.Bitmap.CompressFormat.JPEG, 80, jpg);
+            header(out, Media.APPS.equals(kind) ? "image/png" : "image/jpeg", jpg.size());
+            jpg.writeTo(out);
+            out.flush();
+            return;
+        }
+        Media.Source src = Media.open(app, e);
+        // ফোনের পর্দায় অগ্রগতি
+        Session s = new Session(false, "pc-" + System.nanoTime(), pc.name);
+        Xfer x = new Xfer(e.name, src.size);
+        x.state = 1;
+        s.files.add(x);
+        addSession(s);
+        try (InputStream in = src.in) {
+            header(out, "application/octet-stream", src.size);
+            byte[] b = new byte[256 * 1024];
+            while (x.done < src.size) {
+                int n = in.read(b, 0, (int) Math.min(b.length, src.size - x.done));
+                if (n < 0 || Link.pc != pc) throw new IOException("cut");
+                out.write(b, 0, n);
+                x.done += n;
+                pc.seen = System.currentTimeMillis();
+            }
+            out.flush();
+            x.state = 2;
+            Log.i("SmartDM", "SHARE pc took name=" + e.name + " size=" + src.size);
+        } catch (IOException ex) {
+            x.state = 3;
+            throw ex;
+        }
+    }
+
+    private static final HashMap<String, List<Media.Entry>> listed = new HashMap<>();
+
+    /** প্রতিটা ছোট ছবির জন্য পুরো তালিকা আবার পড়তে না হয় */
+    private static Media.Entry entry(Context app, String kind, String id) {
+        if (id == null) return null;
+        synchronized (listed) {
+            List<Media.Entry> l = listed.get(kind);
+            if (l != null) for (Media.Entry e : l) if (e.id.equals(id)) return e;
+        }
+        return Media.find(app, kind, id);
+    }
+
+    private static void header(OutputStream out, String type, long size) throws IOException {
+        out.write(("HTTP/1.1 200 OK\r\nContent-Type: " + type + "\r\nContent-Length: " + size + "\r\nConnection: close\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
     }
 
     private static void offered(JSONObject o) throws Exception {

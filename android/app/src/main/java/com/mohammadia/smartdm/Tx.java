@@ -59,6 +59,24 @@ final class Tx {
         // পিসিতে পাঠানো
         T.p("s_pc", "পিসি", "PC");
         T.p("tab_share", "শেয়ার", "Share");
+        T.p("sh_pick_title", "ফাইল বাছুন", "Choose files");
+        T.p("sh_next", "পরের ধাপ", "Next");
+        T.p("sh_other_file", "ফোনের অন্য ফাইল বাছুন", "Pick another file on the phone");
+        T.p("sh_files_hint", "নিচে SmartDM দিয়ে নামানো ও নেওয়া ফাইল।", "Below: files downloaded or received with SmartDM.");
+        T.p("sh_need_perm", "এগুলো দেখাতে ফোনের অনুমতি লাগবে।", "Permission is needed to show these.");
+        T.p("sh_allow", "অনুমতি দিন", "Allow");
+        T.p("sh_perm_denied", "অনুমতি দেওয়া হয়নি। Settings → Apps → SmartDM → Permissions থেকে চালু করা যায়।", "Permission was not given. You can turn it on in Settings → Apps → SmartDM → Permissions.");
+        T.p("sh_pc", "পিসির সাথে কানেক্ট", "Connect to a PC");
+        T.p("sh_pc_hint", "কানেক্ট হলে পিসি থেকেই ফোনের ছবি, ভিডিও, গান দেখা ও নামানো যায়।", "Once connected, the PC can see and copy this phone's photos, videos and music.");
+        T.p("sh_pc_connect", "QR স্ক্যান করে কানেক্ট করুন", "Scan the QR to connect");
+        T.p("sh_asking", "পিসিতে অনুমতি চাওয়া হচ্ছে…", "Asking the PC…");
+        T.p("sh_asking_hint", "পিসির SmartDM-এ Accept চাপুন।", "Press Accept in SmartDM on the PC.");
+        T.p("sh_refused", "পিসিতে কানেক্টের অনুমতি দেওয়া হয়নি", "The PC did not accept the connection");
+        T.p("sh_linked", "%1$s-এর সাথে কানেক্টেড", "Connected to %1$s");
+        T.p("sh_link_sees", "পিসিটা এখন এই ফোনের ছবি, ভিডিও, গান, অ্যাপ আর SmartDM-এর ফাইল দেখতে ও নিতে পারে।", "That PC can now see and copy this phone's photos, videos, music, apps and SmartDM files.");
+        T.p("sh_send_files", "ফাইল পাঠান", "Send files");
+        T.p("sh_unlink", "সংযোগ কাটুন", "Disconnect");
+        T.p("sh_link_channel", "পিসির সংযোগ", "PC connection");
         T.p("sh_scan_hint", "অন্য যন্ত্রের QR কোডটা ক্যামেরার সামনে ধরুন", "Point the camera at the QR code on the other device");
         T.p("sh_cam_denied", "ক্যামেরার অনুমতি দেওয়া হয়নি। ফোনের Settings → Apps → SmartDM → Permissions-এ Camera চালু করুন।", "Camera permission was not given. Turn it on in Settings → Apps → SmartDM → Permissions.");
         T.p("sh_receiving", "ফাইল নেওয়া হচ্ছে", "Receiving files");

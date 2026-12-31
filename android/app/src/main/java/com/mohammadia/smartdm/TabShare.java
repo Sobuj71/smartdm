@@ -2,11 +2,11 @@ package com.mohammadia.smartdm;
 
 import android.app.AlertDialog;
 import android.content.Intent;
-import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.provider.Settings;
 import android.text.InputType;
+import android.util.Log;
 import android.view.Gravity;
 import android.view.WindowManager;
 import android.widget.EditText;
@@ -19,7 +19,6 @@ import com.google.zxing.BarcodeFormat;
 import com.google.zxing.common.BitMatrix;
 import com.google.zxing.qrcode.QRCodeWriter;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -68,6 +67,7 @@ public class TabShare {
         modes.addView(Ui.button(a, Icon.OPEN, T.s("sh_send"), mode == 2 ? 0 : 2, v -> open(2)), Ui.lpw(1));
         modes.addView(Ui.button(a, Icon.DOWNLOAD, T.s("sh_recv"), mode == 1 ? 0 : 2, v -> open(1)), Ui.margins(Ui.lpw(1), 10, 0, 0, 0));
         root.addView(modes, row(14));
+        buildLink();
 
         // অগ্রগতি সবার ওপরে, যাতে স্ক্রল না করেই চোখে পড়ে
         panels = Ui.col(a);
@@ -84,6 +84,50 @@ public class TabShare {
         keepOn();
     }
 
+    private boolean builtLinked, builtAsking;
+
+    /** পিসির সাথে দুই দিকের সংযোগ */
+    private void buildLink() {
+        builtLinked = Link.on();
+        builtAsking = Link.asking;
+        Link.Pc pc = Link.pc;
+        if (Link.asking) card(T.s("sh_asking"), T.s("sh_asking_hint"));
+        else if (pc != null) {
+            LinearLayout c = card(T.f("sh_linked", pc.name), T.s("sh_link_sees"));
+            c.addView(Ui.button(a, Icon.OPEN, T.s("sh_send_files"), 0, v -> { thenSend = true; pick(Media.PHOTOS); }), row(10));
+            c.addView(Ui.button(a, Icon.CLOSE, T.s("sh_unlink"), 1, v -> { Link.disconnect(); build(); }), row(8));
+        } else {
+            LinearLayout c = card(T.s("sh_pc"), T.s("sh_pc_hint"));
+            c.addView(Ui.button(a, Icon.LINK, T.s("sh_pc_connect"), 0, v -> { connectOnly = true; scanQr(false); }), row(10));
+        }
+    }
+
+    private boolean connectOnly, thenSend;
+
+    /** পিসিতে অনুমতি চেয়ে যুক্ত হওয়া; বাছা ফাইল থাকলে তারপর পাঠানো */
+    private void connect(String addr, String code, boolean sendAfter) {
+        if (Link.asking) return;
+        Link.asking = true;
+        build();
+        new Thread(() -> {
+            String err = Link.connect(a.getApplicationContext(), addr, code);
+            Log.i("SmartDM", "LINK result " + (err == null ? "ok" : err));
+            a.runOnUiThread(() -> {
+                build();
+                if ("old".equals(err)) { if (sendAfter) send(addr, code); else Ui.toast(a, T.s("sh_old")); return; }
+                if (err != null) { Ui.toast(a, err); return; }
+                // ফোনের ছবি পিসিতে দেখাতে অনুমতি লাগে
+                java.util.LinkedHashSet<String> need = new java.util.LinkedHashSet<>();
+                for (String k : new String[]{Media.PHOTOS, Media.VIDEOS, Media.MUSIC})
+                    if (!Media.allowed(a, k)) java.util.Collections.addAll(need, Media.permissions(k));
+                if (!need.isEmpty()) a.requestPermissions(need.toArray(new String[0]), 9);
+                if (sendAfter && !Share.picked.isEmpty()) send(addr, code);
+            });
+        }, "link-connect").start();
+    }
+
+    void testConnect(String addr, String code) { connect(addr, code, false); }
+
     private void open(int m) {
         mode = m;
         if (m == 1 && !Share.receiving()) {
@@ -94,7 +138,7 @@ public class TabShare {
     }
 
     private void keepOn() {
-        if (Share.receiving() || Share.sending) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        if (Share.receiving() || Share.sending || Link.on()) a.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else a.getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
@@ -121,22 +165,19 @@ public class TabShare {
                 c.addView(Ui.text(a, T.s("sh_addr") + ": " + String.join("  /  ", full), 14, Pal.text, true), row(10));
                 c.addView(Ui.text(a, T.s("sh_code") + ": " + Share.code.substring(0, 4) + "-" + Share.code.substring(4), 20, Pal.accent, true), row(4));
             }
-            c.addView(Ui.button(a, Icon.CLOSE, T.s("sh_stop"), 1, v -> { Share.stop(); mode = 0; build(); }), row(12));
+            c.addView(Ui.button(a, Icon.CLOSE, T.s("sh_stop"), 1, v -> { Link.disconnect(); Share.stop(); mode = 0; build(); }), row(12));
         }
         c.addView(Ui.button(a, 0, T.s("sh_hotspot"), 2, v -> hotspot()), row(8));
     }
 
     private void buildSend() {
         LinearLayout f = card(T.s("sh_step_files"), null);
-        LinearLayout r1 = Ui.row(a), r2 = Ui.row(a);
-        r1.addView(Ui.button(a, 0, T.s("sh_photos"), 2, v -> pick("image/*")), Ui.lpw(1));
-        r1.addView(Ui.button(a, Icon.VIDEO, T.s("sh_videos"), 2, v -> pick("video/*")), Ui.margins(Ui.lpw(1), 8, 0, 0, 0));
-        r1.addView(Ui.button(a, Icon.MUSIC, T.s("sh_music"), 2, v -> pick("audio/*")), Ui.margins(Ui.lpw(1), 8, 0, 0, 0));
-        r2.addView(Ui.button(a, Icon.FOLDER, T.s("sh_files"), 2, v -> pick("*/*")), Ui.lpw(1));
-        r2.addView(Ui.button(a, 0, T.s("sh_apps"), 2, v -> apps()), Ui.margins(Ui.lpw(1), 8, 0, 0, 0));
-        r2.addView(Ui.button(a, 0, "SmartDM", 2, v -> downloads()), Ui.margins(Ui.lpw(1), 8, 0, 0, 0));
-        f.addView(r1, row(10));
-        f.addView(r2, row(8));
+        f.addView(Ui.button(a, Icon.FOLDER, T.s("sh_pick_title"), 0, v -> pick(Media.PHOTOS)), row(10));
+        LinearLayout r1 = Ui.row(a);
+        r1.addView(Ui.button(a, 0, T.s("sh_photos"), 2, v -> pick(Media.PHOTOS)), Ui.lpw(1));
+        r1.addView(Ui.button(a, Icon.VIDEO, T.s("sh_videos"), 2, v -> pick(Media.VIDEOS)), Ui.margins(Ui.lpw(1), 8, 0, 0, 0));
+        r1.addView(Ui.button(a, 0, T.s("sh_apps"), 2, v -> pick(Media.APPS)), Ui.margins(Ui.lpw(1), 8, 0, 0, 0));
+        f.addView(r1, row(8));
         if (!Share.picked.isEmpty()) {
             long total = 0;
             for (Share.Xfer x : Share.picked) total += Math.max(0, x.size);
@@ -177,7 +218,7 @@ public class TabShare {
             seenSessions = stamp();
             view.scrollTo(0, 0);
         }
-        if (builtReceiving != Share.receiving()) { build(); return; }   // সংযোগ নিজে বন্ধ হলো
+        if (builtReceiving != Share.receiving() || builtLinked != Link.on() || builtAsking != Link.asking) { build(); return; }   // সংযোগ নিজে বন্ধ হলো
         boolean live = false;
         for (Share.Session s : Share.sessions) {
             s.expire();
@@ -262,76 +303,24 @@ public class TabShare {
 
     // ---------- ফাইল বাছা ----------
 
-    private void pick(String type) {
+    private void pick(String kind) {
         if (Share.sending) return;
-        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        i.addCategory(Intent.CATEGORY_OPENABLE);
-        i.setType(type);
-        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
-        try { a.startActivityForResult(i, REQ); } catch (Exception e) { Ui.toast(a, e.getMessage()); }
+        dropSent();
+        a.startActivityForResult(new Intent(a, PickActivity.class).putExtra("kind", kind), REQ);
     }
 
     void onPicked(Intent data) {
-        ArrayList<Uri> got = new ArrayList<>();
-        if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) got.add(data.getClipData().getItemAt(i).getUri());
-        else if (data.getData() != null) got.add(data.getData());
-        dropSent();
-        for (Uri u : got) Share.picked.add(Share.item(a, u, null));
+        boolean go = thenSend;
+        thenSend = false;
         mode = 2;
         build();
+        Link.Pc pc = Link.pc;
+        if (go && pc != null && !Share.picked.isEmpty()) send(pc.addr, pc.code);
     }
 
     /** আগের পাঠানো শেষ হওয়া ফাইল নতুন বাছাইয়ে থাকে না */
     private void dropSent() {
         for (int i = Share.picked.size() - 1; i >= 0; i--) if (Share.picked.get(i).state == 2) Share.picked.remove(i);
-    }
-
-    private void choose(String title, List<String> names, java.util.function.Consumer<List<Integer>> done) {
-        if (names.isEmpty()) { Ui.toast(a, T.s("sh_nothing")); return; }
-        boolean[] on = new boolean[names.size()];
-        new AlertDialog.Builder(a).setTitle(title)
-                .setMultiChoiceItems(names.toArray(new String[0]), on, (d, i, v) -> on[i] = v)
-                .setPositiveButton(T.s("ok"), (d, w) -> {
-                    ArrayList<Integer> sel = new ArrayList<>();
-                    for (int i = 0; i < on.length; i++) if (on[i]) sel.add(i);
-                    dropSent();
-                    done.accept(sel);
-                    build();
-                })
-                .setNegativeButton(T.s("cancel"), null).show();
-    }
-
-    /** বসানো অ্যাপের APK; কয়েক টুকরোয় (split) বসানো অ্যাপ এভাবে পাঠানো যায় না, তাই তালিকায় নেই */
-    private void apps() {
-        if (Share.sending) return;
-        ArrayList<String> names = new ArrayList<>();
-        ArrayList<File> files = new ArrayList<>();
-        Intent main = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> all = a.getPackageManager().queryIntentActivities(main, 0);
-        java.util.Collections.sort(all, new ResolveInfo.DisplayNameComparator(a.getPackageManager()));
-        for (ResolveInfo r : all) {
-            android.content.pm.ApplicationInfo ai = r.activityInfo.applicationInfo;
-            if (ai.splitSourceDirs != null && ai.splitSourceDirs.length > 0) continue;
-            if ((ai.flags & android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0) continue;
-            File f = new File(ai.sourceDir);
-            if (files.contains(f) || !f.canRead()) continue;
-            names.add(String.valueOf(ai.loadLabel(a.getPackageManager())));
-            files.add(f);
-        }
-        choose(T.s("sh_apps"), names, sel -> { for (int i : sel) Share.picked.add(Share.item(files.get(i), names.get(i) + ".apk")); });
-    }
-
-    /** SmartDM-এ নামানো ফাইল */
-    private void downloads() {
-        if (Share.sending) return;
-        ArrayList<String> names = new ArrayList<>();
-        ArrayList<Uri> uris = new ArrayList<>();
-        for (Item it : Hub.snapshot()) {
-            if (it.status != Item.DONE || it.finalUri == null || !it.finalUri.startsWith("content:")) continue;
-            names.add(it.name);
-            uris.add(Uri.parse(it.finalUri));
-        }
-        choose("SmartDM", names, sel -> { for (int i : sel) Share.picked.add(Share.item(a, uris.get(i), names.get(i))); });
     }
 
     // ---------- যন্ত্রের সাথে জোড়া ----------
@@ -355,15 +344,17 @@ public class TabShare {
     }
 
     void onQr(int result, Intent data) {
+        boolean only = connectOnly;
+        connectOnly = false;
         if (result == android.app.Activity.RESULT_CANCELED) return;   // ব্যবহারকারী ফিরে এসেছেন
         if (result != android.app.Activity.RESULT_OK || data == null) {
             Ui.toast(a, T.s(result == ScanActivity.RESULT_DENIED ? "sh_cam_denied" : "pc_scan_fail"));
-            if (qrForLink) linkManual(); else manual("");
+            if (qrForLink) linkManual(); else if (only) connectManual(); else manual("");
             return;
         }
         String[] q = PcLink.parseQr(data.getStringExtra("qr"));
         if (q == null) { Ui.toast(a, T.s("pc_bad_qr")); return; }
-        if (qrForLink) link(q[0], q[1], q[2], q[3]); else sendTo(q);
+        if (qrForLink) link(q[0], q[1], q[2], q[3]); else sendTo(q, only);
     }
 
     /** QR-এর কয়েকটা ঠিকানার যেটায় সাড়া মেলে সেটায় পাঠানো */
@@ -371,20 +362,30 @@ public class TabShare {
         if (ready()) scanQr(false);
     }
 
-    private void sendTo(String[] q) {
+    private void connectManual() {
+        addrDialog(T.s("sh_pc_connect"), "", (addr, code) -> connect(addr, code, false));
+    }
+
+    private void sendTo(String[] q, boolean only) {
         new Thread(() -> {
             String[] addrs = q[0].split(",");
             String hit = addrs[0];
+            boolean pc = only;
             for (String s : addrs) {
                 try {
                     java.net.HttpURLConnection c = PcLink.open(PcLink.hostPort(s, q[1]), "/hello", q[2], "GET");
                     int st = c.getResponseCode();
+                    if (st == 200) {
+                        hit = s;
+                        pc |= !"phone".equals(new org.json.JSONObject(PcLink.read(c)).optString("kind"));
+                    }
                     c.disconnect();
-                    if (st == 200) { hit = s; break; }
+                    if (st == 200) break;
                 } catch (Exception ignored) { }
             }
             String to = PcLink.hostPort(hit, q[1]);
-            a.runOnUiThread(() -> send(to, q[2]));
+            boolean ask = pc;
+            a.runOnUiThread(() -> { if (ask) connect(to, q[2], !only); else send(to, q[2]); });
         }, "share-qr").start();
     }
 
@@ -438,12 +439,10 @@ public class TabShare {
         ArrayList<Share.Xfer> files = new ArrayList<>(Share.picked);
         new Thread(() -> {
             String err = Share.send(a.getApplicationContext(), addr, code, files);
-            Log(err);
+            Log.i("SmartDM", "SHARE send finished " + (err == null ? "ok" : err));
             a.runOnUiThread(() -> { Share.sending = false; Ui.toast(a, err == null ? T.s("sh_done") : err); build(); });
         }, "share-send").start();
     }
-
-    private static void Log(String err) { android.util.Log.i("SmartDM", "SHARE send finished " + (err == null ? "ok" : err)); }
 
     private static Bitmap qr(String text) {
         try {

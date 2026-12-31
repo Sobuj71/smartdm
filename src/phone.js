@@ -102,7 +102,7 @@ function takeOffer(req, json, onOffer) {
   });
 }
 
-function start({ code, port = PORT, host = '0.0.0.0', onLink, saveDir, onFile = () => {}, onProgress = () => {}, onOffer = () => {}, open = () => true }) {
+function start({ code, port = PORT, host = '0.0.0.0', onLink, saveDir, onFile = () => {}, onProgress = () => {}, onOffer = () => {}, open = () => true, onConnect, onBye = () => {} }) {
   const hits = new Map(); // ঠিকানা অনুযায়ী মিনিটে কতবার
   const server = http.createServer((req, res) => {
     const json = (st, o) => { res.writeHead(st, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
@@ -110,9 +110,28 @@ function start({ code, port = PORT, host = '0.0.0.0', onLink, saveDir, onFile = 
     const now = Date.now(), h = hits.get(ip) || { t: now, n: 0, bad: 0 };
     if (now - h.t > 60000) { h.t = now; h.n = 0; h.bad = 0; }
     h.n++; hits.set(ip, h);
-    if (h.n > 600 || h.bad > 10) return json(429, { ok: false, error: 'too many' });
+    // অনুমতি পাওয়া ফোন অনেক ছোট ফাইল পাঠাতে পারে, তার জন্য সংখ্যার সীমা নেই
+    if ((h.n > 600 && !(open(ip) === 'linked')) || h.bad > 10) return json(429, { ok: false, error: 'too many' });
     if (!same(req.headers['x-smartdm-code'], code())) { h.bad++; return json(403, { ok: false, error: 'wrong code' }); }
-    if (req.method === 'GET' && req.url === '/hello') return json(200, { ok: true, app: 'SmartDM', pc: os.hostname(), kind: 'pc', files: !!saveDir, closed: !open() });
+    if (req.method === 'GET' && req.url === '/hello') return json(200, { ok: true, app: 'SmartDM', pc: os.hostname(), kind: 'pc', files: !!saveDir, closed: !open(ip) });
+    // ফোন থেকে কানেক্টের অনুরোধ: পিসিতে Accept / Refuse চাপা পর্যন্ত উত্তর আটকে থাকে
+    if (req.method === 'POST' && onConnect && (req.url === '/connect' || req.url === '/bye')) {
+      let body = '';
+      req.on('data', (d) => { body += d; if (body.length > 4000) req.destroy(); });
+      req.on('end', async () => {
+        let d; try { d = JSON.parse(body); } catch (e) { return json(400, { ok: false, error: 'bad request' }); }
+        const token = norm(d && d.token);
+        if (token.length < 24 || token.length > 64) return json(400, { ok: false, error: 'bad request' });
+        if (req.url === '/bye') { onBye(token); return json(200, { ok: true }); }
+        const port = Number(d.port);
+        if (!Number.isInteger(port) || port < 1 || port > 65535) return json(400, { ok: false, error: 'bad request' });
+        const gone = new AbortController();
+        res.on('close', () => { if (!res.writableEnded) gone.abort(); });
+        const accepted = await onConnect({ ip: ip.replace(/^::ffff:/, ''), port, token, name: String(d.name || '').slice(0, 40) || 'Phone', signal: gone.signal }).catch(() => false);
+        if (!gone.signal.aborted) json(200, { ok: true, accepted: !!accepted, pc: os.hostname().slice(0, 40) });
+      });
+      return;
+    }
     if (req.method === 'POST' && req.url === '/send') {
       let body = '';
       req.on('data', (d) => { body += d; if (body.length > 20000) req.destroy(); });
@@ -128,7 +147,7 @@ function start({ code, port = PORT, host = '0.0.0.0', onLink, saveDir, onFile = 
       return;
     }
     // এক দফা ফাইল এসে গেলে ফাইল নেওয়া বন্ধ থাকে, "আবার নিন" চাপা পর্যন্ত; লিংক নেওয়া চলতেই থাকে
-    if (req.method === 'POST' && saveDir && !open() && (req.url === '/offer' || req.url.startsWith('/file?'))) { req.resume(); return json(409, { ok: false, error: 'closed' }); }
+    if (req.method === 'POST' && saveDir && !open(ip) && (req.url === '/offer' || req.url.startsWith('/file?'))) { req.resume(); return json(409, { ok: false, error: 'closed' }); }
     if (req.method === 'POST' && saveDir && req.url.startsWith('/file?')) {
       const q = new URL(req.url, 'http://x').searchParams, i = Number(q.get('i') ?? -1);
       return takeFile(req, json, q.get('name'), saveDir(), onProgress, onFile, q.get('batch'), Number.isInteger(i) ? i : -1);
