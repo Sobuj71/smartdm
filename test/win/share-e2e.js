@@ -42,7 +42,7 @@ async function connect() {
   const slowOut = throttle(6900, 6899, 900 * 1024);
   const peer = await phone.start({ code: () => 'WXYZ6789', port: 6899, onLink() {}, saveDir: () => other });
   try {
-    const { run, shot } = await connect();
+    const { run, shot } = await relink();
     const until = async (expr, what) => { for (let i = 0; i < 100; i++) { if (await run(expr)) return; await sleep(300); } throw new Error('timeout: ' + what); };
     await run(`document.querySelectorAll('dialog[open]').forEach((d) => d.close()); localStorage.setItem('wizShown', '1'); sessionStorage.setItem('bannerX', '1'); document.querySelector('#banner').hidden = true`);
     await sleep(2000);
@@ -121,14 +121,14 @@ async function connect() {
     console.log('PASS the PC sees the phone photos and downloads the chosen ones');
     await sleep(500); await shot('8-downloaded.png');
     console.log('PASS the connection closes by itself after the download');
-    const connect = async () => {
+    const relink = async () => {
       const a = fetch('http://127.0.0.1:6801/connect', { method: 'POST', headers: { 'X-SmartDM-Code': 'ABCD2345' }, body: JSON.stringify({ name: 'Galaxy A54', port: 6898, token }) }).then((r) => r.json());
       await until(`document.querySelector('#sdmxAsk').open`, 'ask again');
       await run(`document.querySelector('#sdmxAccept').click()`);
       assert.strictEqual((await a).accepted, true);
       await until(`!document.querySelector('#sdmxLink').hidden`, 'linked again');
     };
-    await connect();
+    await relink();
     await run(`document.querySelector('#sdmxKinds [data-k="docs"]').click()`);
     await until(`document.querySelectorAll('#sdmxGrid .sdmx-tile').length === 2`, 'docs');
     await run(`document.querySelector('#sdmxPage').scrollTop = 0`);
@@ -145,7 +145,7 @@ async function connect() {
     await until(`document.querySelector('#sdmxLink').hidden`, 'closed after upload');
     console.log('PASS the connection closes after the last file from the phone');
     await run(`document.querySelector('#sdmxAgain').click()`);
-    await connect();
+    await relink();
     await run(`document.querySelector('#sdmxLinkEnd').click()`);
     await until(`document.querySelector('#sdmxLink').hidden`, 'unlinked');
     console.log('PASS disconnect works');
