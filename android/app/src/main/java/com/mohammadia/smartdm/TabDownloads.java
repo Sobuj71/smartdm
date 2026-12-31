@@ -156,7 +156,7 @@ public class TabDownloads {
             tileCount[i] = Ui.one(a, "", 11.5f, Pal.sub, false);
             t.addView(tileCount[i]);
             Ui.press(t, 20);
-            t.setOnClickListener(v -> types.pick(kind));
+            t.setOnClickListener(v -> pickType(kind));
             tiles.addView(t, Ui.margins(Ui.lpw(1), 0, 0, i < 2 ? 8 : 0, 0));
         }
         over.addView(tiles, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 14, 0, 0));
@@ -244,6 +244,8 @@ public class TabDownloads {
                     Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 0, 8, 0));
         }
     }
+
+    private void pickType(int kind) { types.pick(kind); }
 
     void restyleChips() {
         String[] fl = {T.s("f_all"), T.s("tab_queue"), T.s("f_done")};
