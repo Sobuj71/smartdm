@@ -252,6 +252,33 @@ if [ "$SUITE" = "pc" ]; then
   kill $SRV 2>/dev/null
   start_main --es test_theme dark --ei tab 5
   shot 93-share-dark 3
+  # ৪) অগ্রগতি: ধীর পথে পিসি → ফোন, তারপর ফোন → পিসি, মাঝখানে ছবি
+  adb shell am force-stop $PKG; adb logcat -c
+  head -c 6291456 /dev/urandom > /tmp/big-one.bin; cp /tmp/big-one.bin /tmp/big-two.bin
+  start_main --es test_lang bn --es test_theme light --es test_share_receive ABCD2345 --ei tab 5
+  wait_log "SHARE receiving" 40 || log "SHARE SERVER NOT SEEN"
+  node test/throttle.js 6812 6811 900000 > /dev/null 2>&1 &
+  T1=$!
+  sleep 1
+  node -e "const s=require('./src/share'),a='127.0.0.1:6812',c='ABCD2345';(async()=>{await s.offer(a,c,'emu',[{name:'big-one.bin',size:6291456},{name:'big-two.bin',size:6291456}]);console.log('one',await s.sendFile(a,c,'/tmp/big-one.bin',()=>{},{batch:'emu',index:0}));console.log('two',await s.sendFile(a,c,'/tmp/big-two.bin',()=>{},{batch:'emu',index:1}))})()" > /tmp/p3.log 2>&1 &
+  S1=$!
+  shot 97-receiving-progress 6
+  wait $S1
+  if wait_log "SHARE offer files=2 total=12582912" 5 && grep -q "one true" /tmp/p3.log && grep -q "two true" /tmp/p3.log; then log "PROGRESS RECEIVE OK"; else log "PROGRESS RECEIVE FAILED: $(cat /tmp/p3.log)"; FAIL=1; fi
+  shot 98-received-summary 3
+  kill $T1 2>/dev/null
+  adb shell am force-stop $PKG; adb logcat -c
+  node -e "require('./src/phone.js').start({port:6802,code:()=>'ABCD2345',onLink(){},saveDir:()=>'/tmp/pc-inbox2',onOffer:(o)=>console.log('OFFER',o.files.length)})" > /tmp/pc3.log 2>&1 &
+  SRV=$!
+  node test/throttle.js 6803 6802 600000 > /dev/null 2>&1 &
+  T2=$!
+  sleep 2
+  start_main --es test_share_send "'10.0.2.2:6803|ABCD-2345'"
+  shot 99-sending-progress 5
+  if wait_log "SHARE send finished ok" 120 && grep -q "OFFER 2" /tmp/pc3.log; then log "PROGRESS SEND OK"; else log "PROGRESS SEND FAILED"; FAIL=1; fi
+  shot 99b-sent-summary 3
+  kill $SRV $T2 2>/dev/null
+
   # ৩) নেওয়া ফাইল Downloads তালিকায় আছে আর পড়া যায়; ক্যামেরার স্ক্যানার খোলে আর QR পড়ে
   adb shell am force-stop $PKG; adb logcat -c
   start_main --ez test_read_done true --ei tab 0

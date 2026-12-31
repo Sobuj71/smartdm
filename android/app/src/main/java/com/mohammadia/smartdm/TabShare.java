@@ -30,8 +30,8 @@ public class TabShare {
     final ScrollView view;
     private final LinearLayout root;
     private int mode;   // 0 = শুরু, 1 = নিন, 2 = পাঠান
-    private LinearLayout transfers;
-    private String drawn = "";
+    private LinearLayout panels;
+    private int seenSessions;
     private List<Share.Peer> peers;
     private boolean searching;
 
@@ -58,8 +58,7 @@ public class TabShare {
 
     void build() {
         root.removeAllViews();
-        transfers = null;
-        drawn = "";
+        panels = null;
         root.addView(Ui.one(a, T.s("sh_title"), 22, Pal.text, true));
         root.addView(Ui.text(a, T.s("sh_sub"), 13, Pal.sub, false), row(2));
 
@@ -67,6 +66,16 @@ public class TabShare {
         modes.addView(Ui.button(a, Icon.OPEN, T.s("sh_send"), mode == 2 ? 0 : 2, v -> open(2)), Ui.lpw(1));
         modes.addView(Ui.button(a, Icon.DOWNLOAD, T.s("sh_recv"), mode == 1 ? 0 : 2, v -> open(1)), Ui.margins(Ui.lpw(1), 10, 0, 0, 0));
         root.addView(modes, row(14));
+
+        // অগ্রগতি সবার ওপরে, যাতে স্ক্রল না করেই চোখে পড়ে
+        panels = Ui.col(a);
+        root.addView(panels);
+        seenSessions = stamp();
+        drawPanels();
+        // বাতিলের বোতাম আলাদা: অগ্রগতির কার্ড বারবার নতুন করে আঁকা হয়, তার ভেতরে থাকলে চাপ ফসকে যেত
+        if (Share.sending) root.addView(Ui.button(a, Icon.CLOSE, T.s("sh_cancel"), 1, v -> {
+            for (Share.Session x : Share.sessions) if (!x.in) x.cancel = true;
+        }), row(10));
 
         if (mode == 1) buildReceive(); else if (mode == 2) buildSend();
         buildPc();
@@ -107,7 +116,6 @@ public class TabShare {
             c.addView(Ui.button(a, Icon.CLOSE, T.s("sh_stop"), 1, v -> { Share.stop(); mode = 0; build(); }), row(12));
         }
         c.addView(Ui.button(a, 0, T.s("sh_hotspot"), 2, v -> hotspot()), row(8));
-        transferCard(Share.incoming);
     }
 
     private void buildSend() {
@@ -137,7 +145,6 @@ public class TabShare {
         }
         p.addView(Ui.button(a, 0, T.s("pc_manual"), 2, v -> manual("")), row(8));
         p.addView(Ui.button(a, 0, T.s("sh_hotspot"), 2, v -> hotspot()), row(8));
-        transferCard(Share.picked);
     }
 
     /** পিসিতে লিংক পাঠানোর জোড়া (আগে সেটিংসে ছিল) */
@@ -153,33 +160,75 @@ public class TabShare {
         }
     }
 
-    private void transferCard(List<Share.Xfer> list) {
-        if (list.isEmpty()) return;
-        transfers = card(null, null);
-        refresh();
-    }
+    private static int stamp() { return Share.sessions.isEmpty() ? 0 : System.identityHashCode(Share.sessions.get(0)); }
 
     /** চলার সময় অগ্রগতি (MainActivity-র টিকার থেকে) */
     void refresh() {
-        if (mode == 1 && !Share.incoming.isEmpty() && transfers == null) { build(); return; }
-        if (transfers == null) return;
-        List<Share.Xfer> list = mode == 1 ? Share.incoming : Share.picked;
-        StringBuilder k = new StringBuilder();
-        for (Share.Xfer x : list) k.append(x.state).append(':').append(x.done).append(';');
-        if (k.toString().equals(drawn)) return;
-        drawn = k.toString();
-        transfers.removeAllViews();
-        int n = 0;
-        for (Share.Xfer x : list) {
-            if (n++ >= 60) break;
-            String s = x.state == 2 ? "✔ " + Fmt.size(Math.max(0, x.size)) : x.state == 3 ? T.s("sh_failed") : x.state == 1 ? (x.size > 0 ? (x.done * 100 / x.size) + "%" : "…") : x.size >= 0 ? Fmt.size(x.size) : "";
+        if (panels == null) return;
+        if (stamp() != seenSessions) {   // নতুন পাঠানো বা নেওয়া শুরু হলো: ওপরে নিয়ে দেখানো
+            seenSessions = stamp();
+            view.scrollTo(0, 0);
+        }
+        boolean live = false;
+        for (Share.Session s : Share.sessions) { s.expire(); live |= s.endedAt == 0; }
+        if (live) drawPanels();
+    }
+
+    private void drawPanels() {
+        panels.removeAllViews();
+        boolean in = false, out = false;
+        for (Share.Session s : Share.sessions) {   // দুই দিকের সবচেয়ে নতুনটা, আর যেগুলো এখনো চলছে
+            boolean newest = s.in ? !in : !out;
+            if (s.in) in = true; else out = true;
+            if (newest || !s.finished()) panels.addView(panel(s), row(12));
+        }
+    }
+
+    private android.widget.ProgressBar bar(float frac, int color) {
+        android.widget.ProgressBar p = new android.widget.ProgressBar(a, null, android.R.attr.progressBarStyleHorizontal);
+        p.setMax(1000);
+        p.setProgress(Math.round(frac * 1000));
+        p.setProgressTintList(android.content.res.ColorStateList.valueOf(color));
+        p.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Pal.track));
+        return p;
+    }
+
+    private LinearLayout panel(Share.Session s) {
+        LinearLayout c = Ui.card(a);
+        boolean fin = s.finished();
+        int failed = s.count(3), ok = s.count(2), total = s.files.size();
+        long speed = fin ? 0 : s.speed(), ms = s.millis(), bytes = s.done(), all = s.total();
+        int color = fin ? (failed == 0 ? Pal.green : Pal.red) : Pal.accent;
+
+        LinearLayout head = Ui.row(a);
+        String title = T.s(fin ? (failed > 0 ? (s.cancel ? "sh_cancelled" : "sh_partial") : s.in ? "sh_got_all" : "sh_done") : s.in ? "sh_receiving" : "sh_sending");
+        head.addView(Ui.text(a, title, 15.5f, Pal.text, true), Ui.lpw(1));
+        head.addView(Ui.one(a, (int) (s.frac() * 100) + "%", 24, color, true), Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 10, 0, 0, 0));
+        c.addView(head);
+        if (s.peer != null && !s.peer.isEmpty()) c.addView(Ui.one(a, T.f(s.in ? "sh_from" : "sh_to", s.peer), 12.5f, Pal.sub, false));
+        c.addView(bar(s.frac(), color), row(8));
+        c.addView(Ui.text(a, T.f("sh_bytes", Fmt.size(bytes), Fmt.size(all)) + "  •  " + T.f("sh_count", ok, total), 14, Pal.text, true), row(6));
+        String line;
+        if (fin) line = T.f("sh_took", Fmt.time(Math.max(1, ms / 1000)), Fmt.speed(ms > 0 ? bytes * 1000 / ms : bytes));
+        else line = speed > 0 ? Fmt.speed(speed) + "  •  " + T.f("sh_left", Fmt.time(Math.max(1, (all - bytes) / speed))) : T.s("sh_starting");
+        c.addView(Ui.text(a, line, 13, Pal.sub, false), row(2));
+
+        int shown = 0;
+        for (Share.Xfer x : s.files) {
+            if (shown++ >= 40) { c.addView(Ui.text(a, T.f("sh_more", total - 40), 12.5f, Pal.sub, false), row(6)); break; }
             LinearLayout r = Ui.row(a);
             r.addView(Ui.one(a, x.name, 13.5f, Pal.text, false), Ui.lpw(1));
-            r.addView(Ui.one(a, s, 13, x.state == 3 ? Pal.red : x.state == 2 ? Pal.green : Pal.sub, false), Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 10, 0, 0, 0));
-            r.setPadding(0, Ui.dp(5), 0, Ui.dp(5));
+            String st = x.state == 2 ? "✔ " + Fmt.size(Math.max(0, x.size))
+                    : x.state == 3 ? T.s("sh_failed")
+                    : x.state == 1 ? (x.size > 0 && x.done >= x.size ? T.s("sh_saving") : Fmt.size(x.done) + " / " + Fmt.size(Math.max(0, x.size)))
+                    : T.s("sh_waiting") + (x.size > 0 ? " • " + Fmt.size(x.size) : "");
+            r.addView(Ui.one(a, st, 12.5f, x.state == 3 ? Pal.red : x.state == 2 ? Pal.green : x.state == 1 ? Pal.accent : Pal.sub, false),
+                    Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 10, 0, 0, 0));
             if (x.savedUri != null && x.savedUri.startsWith("content:")) r.setOnClickListener(v -> openFile(x));
-            transfers.addView(r);
+            c.addView(r, row(10));
+            if (x.state == 1) c.addView(bar(x.size > 0 ? Math.min(1f, x.done / (float) x.size) : 0, Pal.accent), row(3));
         }
+        return c;
     }
 
     private void openFile(Share.Xfer x) {

@@ -49,7 +49,7 @@ function freePath(dir, name) {
 }
 
 // ফাইল নেওয়া: আগে .part নামে, পুরো আকার এলে তবেই আসল নামে
-function takeFile(req, json, name, dir, onProgress, onFile) {
+function takeFile(req, json, name, dir, onProgress, onFile, batch = null, index = -1) {
   const size = Number(req.headers['content-length']);
   if (!Number.isSafeInteger(size) || size < 0) return json(411, { ok: false, error: 'no size' });
   let dest, out;
@@ -60,7 +60,7 @@ function takeFile(req, json, name, dir, onProgress, onFile) {
     out = fs.createWriteStream(dest + '.part', { flags: 'wx' });
   } catch (e) { return json(500, { ok: false, error: 'cannot save' }); }
   let done = 0, ended = false;
-  const info = { name: path.basename(dest), path: dest, size };
+  const info = { name: path.basename(dest), path: dest, size, batch, index };
   const fail = () => {
     if (ended) return; ended = true;
     out.destroy(); fs.rm(dest + '.part', { force: true }, () => {});
@@ -88,7 +88,21 @@ function answerFind(port, findPort = FIND_PORT) {
   return s;
 }
 
-function start({ code, port = PORT, host = '0.0.0.0', onLink, saveDir, onFile = () => {}, onProgress = () => {} }) {
+// পাঠানোর আগে পুরো তালিকা: যাতে নেওয়ার দিকেও মোট কত আসবে আর কোনটা বাকি দেখানো যায়
+function takeOffer(req, json, onOffer) {
+  const parts = []; let n = 0;
+  req.on('data', (d) => { n += d.length; if (n > 512 * 1024) return req.destroy(); parts.push(d); });
+  req.on('end', () => {
+    try {
+      const o = JSON.parse(Buffer.concat(parts).toString('utf8'));
+      const files = o.files.slice(0, 2000).map((f) => ({ name: safeName(f.name), size: Math.max(0, Math.round(+f.size || 0)) }));
+      onOffer({ batch: String(o.batch).slice(0, 64), from: String(o.from || '').slice(0, 40), files });
+      json(200, { ok: true });
+    } catch (e) { json(400, { ok: false, error: 'bad request' }); }
+  });
+}
+
+function start({ code, port = PORT, host = '0.0.0.0', onLink, saveDir, onFile = () => {}, onProgress = () => {}, onOffer = () => {} }) {
   const hits = new Map(); // ঠিকানা অনুযায়ী মিনিটে কতবার
   const server = http.createServer((req, res) => {
     const json = (st, o) => { res.writeHead(st, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
@@ -114,8 +128,10 @@ function start({ code, port = PORT, host = '0.0.0.0', onLink, saveDir, onFile = 
       return;
     }
     if (req.method === 'POST' && saveDir && req.url.startsWith('/file?')) {
-      return takeFile(req, json, new URL(req.url, 'http://x').searchParams.get('name'), saveDir(), onProgress, onFile);
+      const q = new URL(req.url, 'http://x').searchParams, i = Number(q.get('i') ?? -1);
+      return takeFile(req, json, q.get('name'), saveDir(), onProgress, onFile, q.get('batch'), Number.isInteger(i) ? i : -1);
     }
+    if (req.method === 'POST' && saveDir && req.url === '/offer') return takeOffer(req, json, onOffer);
     json(404, { ok: false });
   });
   server.requestTimeout = 0; // বড় ফাইল ৫ মিনিটের বেশি লাগতে পারে

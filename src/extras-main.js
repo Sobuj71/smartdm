@@ -1,9 +1,10 @@
 'use strict';
 // নতুন সুবিধার মূল (main process) অংশ: ডেটার হিসাব ও দৈনিক সীমা, নেট ফিরলে নিজে চালু,
 // প্লেলিস্ট আর ফোন থেকে লিংক নেওয়া। main.js শুধু setup() ডাকে, যাতে মূল ফাইলে বদল কম থাকে।
-const { ipcMain, net, powerMonitor, Notification, dialog, shell } = require('electron');
+const { ipcMain, net, powerMonitor, Notification, dialog, shell, BrowserWindow } = require('electron');
 const phone = require('./phone');
 const share = require('./share');
+const { Session } = require('./transfer');
 const I18N = require('./i18n');
 const { playlistOnly, isPlaylistUrl } = require('./engine');
 
@@ -37,11 +38,22 @@ function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon }) {
   opt.phone = { enabled: false, code: '', ...(opt.phone || {}) };
   if (!opt.phone.code) { opt.phone.code = phone.newCode(); saveCfg(); }
   let server = null, finder = null, lastError = '';
-  const incoming = [], outgoing = []; // এই চালুর মধ্যে নেওয়া আর পাঠানো ফাইল
+  const incoming = [], outgoing = []; // এই চালুর মধ্যে নেওয়া আর পাঠানোর দফা, নতুনটা আগে
+  const keep = (list, s) => { list.unshift(s); list.length = Math.min(list.length, 6); return s; };
+  // ফাইল আসা শুরু হলে মূল জানালাকে জানানো, যাতে অগ্রগতির পর্দা নিজে খোলে
+  const announce = (id) => BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('dm:shareIncoming', id));
+  const onOffer = ({ batch, from, files }) => { keep(incoming, new Session({ id: batch, dir: 'in', peer: from, files })); announce(batch); };
+  const slots = new Map(); // জমা হওয়ার পথ → কোন দফার কত নম্বর ফাইল
   const onProgress = (p) => {
-    let t = incoming.find((x) => x.path === p.path && x.state === 'running');
-    if (!t) { incoming.unshift(t = {}); incoming.length = Math.min(incoming.length, 100); }
-    Object.assign(t, p);
+    let at = slots.get(p.path);
+    if (!at) {
+      let s = p.batch && incoming.find((x) => x.id === p.batch);
+      if (!s) { s = keep(incoming, new Session({ id: p.batch || p.path, dir: 'in' })); announce(s.id); } // পুরনো ভার্সনের প্রেরক
+      const i = p.index >= 0 && p.index < s.files.length ? p.index : s.add({ name: p.name, size: p.size });
+      slots.set(p.path, at = { s, i });
+    }
+    at.s.set(at.i, { name: p.name, size: p.size, done: p.done, state: p.state, path: p.path });
+    if (p.state !== 'running') slots.delete(p.path);
   };
   const onFile = (f) => {
     manager.addReceived(f.path, f.size);
@@ -62,14 +74,14 @@ function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon }) {
   const startServer = async () => {
     await stop(); lastError = '';
     if (!opt.phone.enabled) return;
-    try { server = await phone.start({ code: () => opt.phone.code, onLink, saveDir: () => manager.settings.defaultDir, onFile, onProgress }); finder = phone.answerFind(phone.PORT); } catch (e) { lastError = e.code === 'EADDRINUSE' ? 'পোর্ট ' + phone.PORT + ' অন্য প্রোগ্রাম ব্যবহার করছে' : e.message; server = null; }
+    try { server = await phone.start({ code: () => opt.phone.code, onLink, saveDir: () => manager.settings.defaultDir, onFile, onProgress, onOffer }); finder = phone.answerFind(phone.PORT); } catch (e) { lastError = e.code === 'EADDRINUSE' ? 'পোর্ট ' + phone.PORT + ' অন্য প্রোগ্রাম ব্যবহার করছে' : e.message; server = null; }
   };
   const state = () => ({ enabled: opt.phone.enabled, running: !!server, code: opt.phone.code, addrs: phone.lanAddrs(), port: phone.PORT, pair: phone.pairText(opt.phone.code), error: lastError });
   ipcMain.handle('dm:phone', () => state());
   ipcMain.handle('dm:phoneSet', async (e, on) => { opt.phone.enabled = !!on; saveCfg(); await startServer(); return state(); });
   ipcMain.handle('dm:phoneNewCode', async () => { opt.phone.code = phone.newCode(); saveCfg(); return state(); });
-  ipcMain.handle('dm:shareLists', () => ({ incoming, outgoing, dir: manager.settings.defaultDir }));
-  ipcMain.handle('dm:shareShow', (e, p) => { if (incoming.some((x) => x.path === p && x.state === 'done')) shell.showItemInFolder(p); });
+  ipcMain.handle('dm:shareLists', () => ({ incoming: incoming.map((x) => x.view()), outgoing: outgoing.map((x) => x.view()), dir: manager.settings.defaultDir }));
+  ipcMain.handle('dm:shareShow', (e, p) => { if (incoming.some((x) => x.files.some((f) => f.path === p && f.state === 'done'))) shell.showItemInFolder(p); });
   ipcMain.handle('dm:shareFind', () => share.find());
   const picked = []; // শুধু ব্যবহারকারী নিজে বেছে দেওয়া ফাইলই পাঠানো যায়
   ipcMain.handle('dm:sharePick', async (e, clear) => {
@@ -80,27 +92,32 @@ function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon }) {
     if (!r.canceled) for (const p of r.filePaths) if (!picked.includes(p)) picked.push(p);
     return picked.map((p) => require('path').basename(p));
   });
-  let sending = false;
+  let sending = null; // চলতে থাকা পাঠানোর AbortController
+  ipcMain.handle('dm:shareCancel', () => { if (sending) sending.abort(); });
   ipcMain.handle('dm:shareSend', async (e, addr, code) => {
     if (sending) return { ok: false, error: 'busy' };
     if (!picked.length) return { ok: false, error: 'nofile' };
-    sending = true;
+    const stop = sending = new AbortController();
     try {
       const h = await share.hello(addr, code);
       if (!h.ok) return h;
       if (!h.files) return { ok: false, error: 'old' };
-      outgoing.length = 0;
       const files = picked.slice();
-      for (const f of files) outgoing.push({ name: require('path').basename(f), done: 0, size: 0, state: 'waiting' });
+      const list = files.map((f) => { let size = 0; try { size = require('fs').statSync(f).size; } catch (err) { /* পরে "হয়নি" দেখাবে */ } return { name: require('path').basename(f), size }; });
+      const batch = require('crypto').randomBytes(8).toString('hex');
+      const session = keep(outgoing, new Session({ id: batch, dir: 'out', peer: h.name, files: list }));
+      await share.offer(addr, code, batch, list);
       let failed = 0;
       for (let i = 0; i < files.length; i++) {
-        const t = outgoing[i]; t.state = 'running';
-        const ok = await share.sendFile(addr, code, files[i], (done, size) => { t.done = done; t.size = size; });
-        t.state = ok ? 'done' : 'failed'; if (!ok) failed++;
+        if (stop.signal.aborted) break;
+        session.set(i, { state: 'running' });
+        const ok = await share.sendFile(addr, code, files[i], (done) => session.set(i, { done }), { batch, index: i, signal: stop.signal });
+        session.set(i, { state: ok ? 'done' : 'failed' }); if (!ok) failed++;
       }
+      if (stop.signal.aborted) { session.cancel(); return { ok: false, error: 'cancelled' }; }
       if (!failed) picked.length = 0;
       return { ok: !failed, error: failed ? 'some' : '' };
-    } finally { sending = false; }
+    } finally { sending = null; }
   });
   startServer();
 }

@@ -80,6 +80,8 @@ contextBridge.exposeInMainWorld('dm', {
   shareFind: () => ipcRenderer.invoke('dm:shareFind'),
   sharePick: (clear) => ipcRenderer.invoke('dm:sharePick', clear),
   shareSend: (addr, code) => ipcRenderer.invoke('dm:shareSend', addr, code),
+  shareCancel: () => ipcRenderer.invoke('dm:shareCancel'),
+  onShareIncoming: (fn) => ipcRenderer.on('dm:shareIncoming', (e, id) => fn(id)),
   phoneSet: (on) => ipcRenderer.invoke('dm:phoneSet', on),
   phoneNewCode: () => ipcRenderer.invoke('dm:phoneNewCode'),
   thumb: (id) => ipcRenderer.invoke('dm:thumb', id),

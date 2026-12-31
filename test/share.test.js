@@ -47,6 +47,35 @@ const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest
   m.saveNow(); clearInterval(m._tick); clearInterval(m._sched);
   console.log('PASS a received file is listed as done and is never wiped by download-again');
 
+  const { Session } = require('../src/transfer');
+  let clock = 1000;
+  const s = new Session({ id: 'x', dir: 'out', files: [{ name: 'a', size: 1000 }, { name: 'b', size: 3000 }] }, () => clock);
+  s.set(0, { state: 'running' }); s.view();
+  clock += 1000; s.set(0, { done: 500 });
+  let pv = s.view();
+  assert.deepStrictEqual([pv.percent, pv.done, pv.total, pv.speed, pv.eta, pv.finished], [12, 500, 4000, 500, 7, false]);
+  clock += 1000; s.set(0, { done: 1000, state: 'done' }); s.set(1, { done: 3000, state: 'done' });
+  pv = s.view();
+  assert.deepStrictEqual([pv.percent, pv.ok, pv.finished, pv.elapsed, pv.average], [100, 2, true, 2000, 2000]);
+  const cut = new Session({ id: 'y', dir: 'in', files: [{ name: 'a', size: 10 }] }, () => clock);
+  clock += 30000; assert.strictEqual(cut.view().failed, 1);
+  console.log('PASS progress: percent, speed, time left, and an abandoned batch ends');
+
+  const offers = [], seen = [];
+  const rx = await phone.start({ code: () => 'ABCD2345', port: 0, host: '127.0.0.1', onLink() {}, saveDir: () => path.join(tmp, 'in2'), onOffer: (o) => offers.push(o), onProgress: (p) => seen.push(p) });
+  const to = '127.0.0.1:' + rx.address().port;
+  assert(await share.offer(to, 'ABCD2345', 'b1', [{ name: '../a.bin', size: 5 }]));
+  assert(!(await share.offer(to, 'ZZZZ9999', 'b2', [])));
+  assert(await share.sendFile(to, 'ABCD2345', file, () => {}, { batch: 'b1', index: 0 }));
+  assert.strictEqual(offers.length, 1); assert.strictEqual(offers[0].files[0].name, '_a.bin');
+  assert(seen.length && seen.every((p) => p.batch === 'b1' && p.index === 0) && seen[seen.length - 1].state === 'done');
+  const stop = new AbortController();
+  assert(!(await share.sendFile(to, 'ABCD2345', file, () => stop.abort(), { signal: stop.signal })));
+  await new Promise((r) => setTimeout(r, 300));
+  assert.strictEqual(fs.readdirSync(path.join(tmp, 'in2')).length, 1, 'cancelled file must not stay');
+  rx.close(); rx.closeAllConnections();
+  console.log('PASS the list is announced first, and cancelling leaves nothing behind');
+
   const find = phone.answerFind(port, 47803);
   await new Promise((r) => find.once('listening', r));
   const list = await share.find({ findPort: 47803, targets: ['127.0.0.1'], self: 'someone-else', ms: 500 });
