@@ -3,9 +3,13 @@
 // কোনো অনলাইন সার্ভার লাগে না, তাই খরচও নেই। জোড়া দেওয়ার কোড ছাড়া কেউ লিংক পাঠাতে পারে না।
 const http = require('http');
 const os = require('os');
+const fs = require('fs');
+const path = require('path');
+const dgram = require('dgram');
 const crypto = require('crypto');
 
 const PORT = 6801;
+const FIND_PORT = 6803; // কাছের যন্ত্র খোঁজা (UDP)
 const ALPHA = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'; // গুলিয়ে যায় এমন অক্ষর (O/0, I/1/L) বাদ
 function newCode(n = 8) { const b = crypto.randomBytes(n); let s = ''; for (let i = 0; i < n; i++) s += ALPHA[b[i] % ALPHA.length]; return s; }
 const norm = (c) => String(c || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
@@ -32,7 +36,59 @@ function pairText(code, port = PORT) {
   return `smartdm://pc?a=${lanAddrs().join(',')}&p=${port}&t=${norm(code)}&n=${encodeURIComponent(os.hostname().slice(0, 40))}`;
 }
 
-function start({ code, port = PORT, host = '0.0.0.0', onLink }) {
+// অন্য যন্ত্র থেকে আসা ফাইলের নাম নিরাপদ করা: ফোল্ডারের পথ, নিষিদ্ধ অক্ষর আর Windows-এর সংরক্ষিত নাম বাদ
+function safeName(n) {
+  let s = String(n || '').replace(/[\\/:*?"<>|\x00-\x1f]/g, '_').replace(/^[. ]+/, '').replace(/[. ]+$/, '');
+  if (s.length > 150) { const e = path.extname(s).slice(0, 10); s = s.slice(0, 150 - e.length) + e; }
+  if (/^(con|prn|aux|nul|com\d|lpt\d)(\.|$)/i.test(s)) s = '_' + s;
+  return s || 'file';
+}
+function freePath(dir, name) {
+  const e = path.extname(name), b = name.slice(0, name.length - e.length);
+  for (let i = 0; ; i++) { const p = path.join(dir, i ? `${b} (${i})${e}` : name); if (!fs.existsSync(p) && !fs.existsSync(p + '.part')) return p; }
+}
+
+// ফাইল নেওয়া: আগে .part নামে, পুরো আকার এলে তবেই আসল নামে
+function takeFile(req, json, name, dir, onProgress, onFile) {
+  const size = Number(req.headers['content-length']);
+  if (!Number.isSafeInteger(size) || size < 0) return json(411, { ok: false, error: 'no size' });
+  let dest, out;
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+    if (fs.statfsSync) { const v = fs.statfsSync(dir); if (v.bavail * v.bsize < size + 50 * 1048576) return json(507, { ok: false, error: 'disk full' }); }
+    dest = freePath(dir, safeName(name));
+    out = fs.createWriteStream(dest + '.part', { flags: 'wx' });
+  } catch (e) { return json(500, { ok: false, error: 'cannot save' }); }
+  let done = 0, ended = false;
+  const info = { name: path.basename(dest), path: dest, size };
+  const fail = () => {
+    if (ended) return; ended = true;
+    out.destroy(); fs.rm(dest + '.part', { force: true }, () => {});
+    onProgress({ ...info, done, state: 'failed' });
+  };
+  req.socket.setTimeout(60000, () => req.destroy());
+  req.on('data', (d) => { done += d.length; onProgress({ ...info, done, state: 'running' }); });
+  req.on('aborted', fail); req.on('error', fail); out.on('error', () => { fail(); json(500, { ok: false, error: 'cannot save' }); });
+  out.on('finish', () => {
+    if (ended) return;
+    if (done !== size) { fail(); return json(400, { ok: false, error: 'short' }); }
+    ended = true;
+    try { fs.renameSync(dest + '.part', dest); } catch (e) { onProgress({ ...info, done, state: 'failed' }); return json(500, { ok: false, error: 'cannot save' }); }
+    onProgress({ ...info, done, state: 'done' }); onFile(info); json(200, { ok: true });
+  });
+  req.pipe(out);
+}
+
+// কাছের যন্ত্রের "কে আছেন?" প্রশ্নের উত্তর: শুধু নাম আর পোর্ট, কোড নয়
+function answerFind(port, findPort = FIND_PORT) {
+  const s = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+  s.on('error', () => { try { s.close(); } catch (e) { /* ignore */ } });
+  s.on('message', (m, r) => { if (m.toString() === 'SMARTDM?1') s.send(`SMARTDM!1\n${port}\n${os.hostname().slice(0, 40)}\npc`, r.port, r.address); });
+  s.bind(findPort);
+  return s;
+}
+
+function start({ code, port = PORT, host = '0.0.0.0', onLink, saveDir, onFile = () => {}, onProgress = () => {} }) {
   const hits = new Map(); // ঠিকানা অনুযায়ী মিনিটে কতবার
   const server = http.createServer((req, res) => {
     const json = (st, o) => { res.writeHead(st, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
@@ -40,9 +96,9 @@ function start({ code, port = PORT, host = '0.0.0.0', onLink }) {
     const now = Date.now(), h = hits.get(ip) || { t: now, n: 0, bad: 0 };
     if (now - h.t > 60000) { h.t = now; h.n = 0; h.bad = 0; }
     h.n++; hits.set(ip, h);
-    if (h.n > 60 || h.bad > 10) return json(429, { ok: false, error: 'too many' });
+    if (h.n > 600 || h.bad > 10) return json(429, { ok: false, error: 'too many' });
     if (!same(req.headers['x-smartdm-code'], code())) { h.bad++; return json(403, { ok: false, error: 'wrong code' }); }
-    if (req.method === 'GET' && req.url === '/hello') return json(200, { ok: true, app: 'SmartDM', pc: os.hostname() });
+    if (req.method === 'GET' && req.url === '/hello') return json(200, { ok: true, app: 'SmartDM', pc: os.hostname(), kind: 'pc', files: !!saveDir });
     if (req.method === 'POST' && req.url === '/send') {
       let body = '';
       req.on('data', (d) => { body += d; if (body.length > 20000) req.destroy(); });
@@ -57,9 +113,13 @@ function start({ code, port = PORT, host = '0.0.0.0', onLink }) {
       });
       return;
     }
+    if (req.method === 'POST' && saveDir && req.url.startsWith('/file?')) {
+      return takeFile(req, json, new URL(req.url, 'http://x').searchParams.get('name'), saveDir(), onProgress, onFile);
+    }
     json(404, { ok: false });
   });
+  server.requestTimeout = 0; // বড় ফাইল ৫ মিনিটের বেশি লাগতে পারে
   return new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, () => resolve(server)); });
 }
 
-module.exports = { start, newCode, pairText, lanAddrs, norm, same, PORT };
+module.exports = { start, newCode, pairText, lanAddrs, norm, same, safeName, answerFind, PORT, FIND_PORT };

@@ -17,6 +17,9 @@
   Pop $0
   nsExec::Exec '"$SYSDIR\netsh.exe" advfirewall firewall add rule name="SmartDM Phone Link" dir=in action=allow program="$appExe" protocol=TCP localport=6801 remoteip=localsubnet profile=any enable=yes'
   Pop $0
+  ; কাছের যন্ত্র যেন এই পিসিকে খুঁজে পায়
+  nsExec::Exec '"$SYSDIR\netsh.exe" advfirewall firewall add rule name="SmartDM Phone Link" dir=in action=allow program="$appExe" protocol=UDP localport=6803 remoteip=localsubnet profile=any enable=yes'
+  Pop $0
   ${if} ${FileExists} "$newDesktopLink"
     CreateShortCut "$newDesktopLink" "$appExe" "" "$INSTDIR\resources\smartdm-bolt.ico" 0 "" "" "${APP_DESCRIPTION}"
     WinShell::SetLnkAUMI "$newDesktopLink" "${APP_ID}"
