@@ -147,6 +147,8 @@ public class VideoJob implements Hub.Job {
             r.addOption("-N", String.valueOf(Math.max(1, Math.min(16, it.conns))));
             r.addOption("--retries", "10");
             r.addOption("--fragment-retries", "10");
+            // কোনো টুকরা না এলে yt-dlp নিজে থেকে সেটা বাদ দিয়ে ছোট ভিডিও বানায়; তার বদলে থামুক, পরে সেখান থেকেই আবার ধরবে
+            r.addOption("--abort-on-unavailable-fragments");
             if (it.limit > 0) r.addOption("-r", String.valueOf(it.limit));
             if (it.referer != null && !it.referer.isEmpty()) r.addOption("--referer", it.referer);
             VideoX.apply(r, it, mp3, audio, dir);   // লগইন, গানের কভার, অংশ কাটা (VideoX.java)
@@ -251,6 +253,7 @@ public class VideoJob implements Hub.Job {
         String m = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
         String low = m.toLowerCase(Locale.ROOT);
         if (low.contains("ip address is blocked") || low.contains("not a bot") || low.contains("rate-limit") || low.contains("too many requests") || low.contains("http error 429")) return T.s("err_blocked");
+        if (low.contains("unable to continue")) return T.s("err_frag");
         if (low.contains("login") || low.contains("log in") || low.contains("private") || low.contains("cookies")) return T.s(PrefsX.useLogin() ? "err_private_login" : "err_private");
         if (low.contains("unsupported url")) return T.s("err_unsupported");
         if (low.contains("unable to download webpage") || low.contains("network") || low.contains("resolve")) return T.s("err_net");

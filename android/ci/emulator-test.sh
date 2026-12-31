@@ -186,6 +186,17 @@ if [ "$SUITE" = "gd" ]; then
   share "http://10.0.2.2:8099/master.m3u8" --ez test_autostart true --es test_alang hi --es test_subs en
   for i in $(seq 1 120); do adb logcat -d -s SmartDM:* | grep -qE 'DONE id=[0-9]+ kind=1' && break; sleep 1; done
   if adb logcat -d -s SmartDM:* | grep -qE 'DONE id=[0-9]+ kind=1' && grep -q "GET /ahi_0.ts" /tmp/gd-server.log && ! grep -q "GET /aen_0.ts" /tmp/gd-server.log && adb shell ls /sdcard/Download/SmartDM/ | grep -qE '\.(srt|vtt)'; then log "TRACKS OK"; else log "TRACKS FAILED: $(grep -oE 'GET /(a|sub|master)[^ ]*' /tmp/gd-server.log | tr '\n' ' ')"; FAIL=1; fi
+  # মাঝের টুকরা না এলে ছোট ভিডিও "সম্পন্ন" হবে না; আবার চেষ্টায় পুরো ২০ সেকেন্ড
+  adb logcat -c
+  adb shell am force-stop $PKG
+  share "http://10.0.2.2:8099/flaky.m3u8" --ez test_autostart true
+  if wait_log "DONE id=[0-9]+ kind=1 " 240; then
+    NAME=$(adb logcat -d -s SmartDM:* | grep -E 'DONE id=[0-9]+ kind=1 ' | tail -1 | sed -E 's/.* name=(.*) uri=.*/\1/')
+    adb pull "/sdcard/Download/SmartDM/$NAME" /tmp/flaky.mp4 > /dev/null
+    DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/flaky.mp4 | cut -d. -f1)
+    if [ "${DUR:-0}" -ge 19 ] && adb logcat -d -s SmartDM:* | grep -q "NETWAIT"; then log "FRAGMENT RETRY OK: ${DUR}s"; else log "FRAGMENT RETRY FAILED: ${DUR:-0}s"; FAIL=1; fi
+  else log "FRAGMENT RETRY FAILED: $(adb logcat -d -s SmartDM:* | grep -E 'NETWAIT|ERROR' | tail -2 | cut -c1-200)"; FAIL=1; fi
+  adb logcat -c
   # লিংক বদলানো: ধীরে নামতে থাকা ফাইল থামিয়ে অন্য ঠিকানা বসানো
   share "http://10.0.2.2:8099/big.bin" --ez test_autostart true --ei test_limit_kb 200 --ei test_stop_ms 5000 --es test_relink "http://10.0.2.2:8099/big2.bin"
   if wait_log "DONE id=[0-9]+ kind=0 size=4194304 " 180 && adb logcat -d -s SmartDM:* | grep -q "RELINK ok"; then log "RELINK OK"; else log "RELINK FAILED: $(adb logcat -d -s SmartDM:* | grep -E 'RELINK|PAUSED' | tail -2 | cut -c1-200)"; FAIL=1; fi
