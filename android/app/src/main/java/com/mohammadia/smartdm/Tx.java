@@ -59,6 +59,8 @@ final class Tx {
         // পিসিতে পাঠানো
         T.p("s_pc", "পিসি", "PC");
         T.p("tab_share", "শেয়ার", "Share");
+        T.p("sh_scan_hint", "অন্য যন্ত্রের QR কোডটা ক্যামেরার সামনে ধরুন", "Point the camera at the QR code on the other device");
+        T.p("sh_cam_denied", "ক্যামেরার অনুমতি দেওয়া হয়নি। ফোনের Settings → Apps → SmartDM → Permissions-এ Camera চালু করুন।", "Camera permission was not given. Turn it on in Settings → Apps → SmartDM → Permissions.");
         T.p("sh_title", "পাঠান / নিন", "Send / Receive");
         T.p("sh_sub", "একই Wi-Fi বা হটস্পটের ফোন আর পিসির সাথে। ইন্টারনেট বা MB লাগে না।", "With phones and PCs on the same Wi-Fi or hotspot. No internet or mobile data needed.");
         T.p("sh_send", "পাঠান", "Send");

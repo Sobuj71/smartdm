@@ -44,6 +44,7 @@ function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon }) {
     Object.assign(t, p);
   };
   const onFile = (f) => {
+    manager.addReceived(f.path, f.size);
     if (opt.notify !== false && Notification.isSupported()) {
       const n = new Notification({ title: opt.lang === 'en' ? 'File received' : 'ফাইল এসেছে', body: f.name, icon });
       n.on('click', () => shell.showItemInFolder(f.path)); n.show();

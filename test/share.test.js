@@ -38,6 +38,15 @@ const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest
   assert(!fs.existsSync(path.join(tmp, 'x.bin')));
   console.log('PASS unsafe names stay inside the folder, a cut transfer leaves nothing');
 
+  const { DownloadManager } = require('../src/engine');
+  const m = new DownloadManager({ dataDir: path.join(tmp, 'data'), defaultDir: inbox });
+  const v = m.addReceived(got[0].path, got[0].size);
+  assert(v.status === 'done' && v.percent === 100 && v.filename === path.basename(got[0].path));
+  m.redownload(v.id); // লিংক নেই: ফাইল যেন মুছে না যায়
+  assert(fs.existsSync(got[0].path) && m.list()[0].status === 'done');
+  m.saveNow(); clearInterval(m._tick); clearInterval(m._sched);
+  console.log('PASS a received file is listed as done and is never wiped by download-again');
+
   const find = phone.answerFind(port, 47803);
   await new Promise((r) => find.once('listening', r));
   const list = await share.find({ findPort: 47803, targets: ['127.0.0.1'], self: 'someone-else', ms: 500 });

@@ -66,6 +66,7 @@ public class MainActivity extends Activity {
             if (t != null) { Prefs.saveDir(t); if (tSet != null) tSet.build(); }
             return;
         }
+        if (req == TabShare.REQ_QR) { if (tSh == null) select(5); tSh.onQr(res, data); return; }
         if (req == TabShare.REQ) { if (res == RESULT_OK && data != null) { if (tSh == null) select(5); tSh.onPicked(data); } return; }
         if (req == Restore.REQ && res == RESULT_OK) Restore.onResult(this, data, () -> { if (tDl != null) tDl.rebuild(); });
     }
@@ -79,6 +80,17 @@ public class MainActivity extends Activity {
         if (i.hasExtra("test_tab")) i.putExtra("tab", i.getIntExtra("test_tab", 0));
         if (i.getBooleanExtra("test_pause_all", false)) Hub.pauseAll();
         if (i.getBooleanExtra("test_resume_all", false)) Hub.resumeAll();
+        if (i.getBooleanExtra("test_scan", false)) h.postDelayed(() -> startActivity(new Intent(this, ScanActivity.class)), 800);
+        if (i.getBooleanExtra("test_qr_selftest", false)) {   // আঁকা QR, পাশ ফেরানো অবস্থায় (ক্যামেরার মতো), স্ক্যানার পড়তে পারে কিনা
+            try {
+                String want = "smartdm://pc?a=192.168.0.5,10.0.0.2&p=6801&t=ABCD2345&n=Test%20PC";
+                com.google.zxing.common.BitMatrix m = new com.google.zxing.qrcode.QRCodeWriter().encode(want, com.google.zxing.BarcodeFormat.QR_CODE, 400, 400);
+                byte[] yuv = new byte[1280 * 720 * 3 / 2];
+                java.util.Arrays.fill(yuv, (byte) 200);
+                for (int y = 0; y < 400; y++) for (int x = 0; x < 400; x++) yuv[(160 + x) * 1280 + 800 - y] = (byte) (m.get(x, y) ? 20 : 235);
+                android.util.Log.i("SmartDM", "SCAN selftest " + (want.equals(ScanActivity.decode(yuv, 1280, 720)) ? "ok" : "failed"));
+            } catch (Exception e) { android.util.Log.i("SmartDM", "SCAN selftest failed " + e); }
+        }
         if (i.hasExtra("test_share_receive")) {   // ঠিক করা কোডে "নিন" চালু
             try { Share.start(this, i.getStringExtra("test_share_receive")); } catch (Exception e) { android.util.Log.i("SmartDM", "SHARE start failed " + e); }
         }
