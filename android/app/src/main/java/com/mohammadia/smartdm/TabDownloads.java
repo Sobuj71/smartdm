@@ -446,13 +446,16 @@ public class TabDownloads {
         String[] p = Fmt.speedParts(Hub.totalSpeed);
         heroId = top == null ? -1 : top.id;
         heroBar.setVisibility(top == null ? View.GONE : View.VISIBLE);
-        heroState.setText(T.s(top != null ? "x_running" : "gl_idle"));
-        heroName.setText(top == null ? T.s("tagline") : top.name.isEmpty() ? top.url : top.name);
+        // কিছু না নামলে কার্ডে শুধু সেই কথা আর মোট হিসাব, ফাঁকা "0 B/s" নয়
+        heroState.setVisibility(top == null ? View.GONE : View.VISIBLE);
+        ((View) heroPct.getParent()).setVisibility(top == null ? View.GONE : View.VISIBLE);
+        heroState.setText(T.s("x_running"));
+        heroName.setText(top == null ? T.s("gl_idle") : top.name.isEmpty() ? top.url : top.name);
         if (top != null) {
             heroBar.set(top.frac(), 0);
             heroPct.setText(top.total > 0 ? Fmt.pct0(top.frac()) : Fmt.size(top.done));
-        } else heroPct.setText(p[0] + " " + p[1]);
-        heroSpeed.setText(top == null ? "" : p[0] + " " + p[1]);
+        }
+        heroSpeed.setText(p[0] + " " + p[1]);
         counts.setText(T.f("counts", act, wait, done) + "  •  " + Usage.shortLine());
         playAll.set(running ? Icon.PAUSE : waiting ? Icon.PLAY : Icon.PLUS, T.s(running ? "pause" : waiting ? "resume" : "add"));
 

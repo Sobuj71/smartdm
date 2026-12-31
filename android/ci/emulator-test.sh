@@ -64,6 +64,26 @@ finish() {
 
 # ডাউনলোডের অ্যানিমেশন: ভিডিও রেকর্ড (গেলা → ধূমকেতু → বিরতি → টিক)
 # টরেন্ট, ZIP-এর ভেতরের ফাইল আর লাইভ রেকর্ড: রানারের নিজের ছোট সার্ভার থেকে (ইমুলেটরে ঠিকানা 10.0.2.2)
+# নতুন চেহারা: নড়াচড়া চালু রেখে ভিডিও, আর পাঠান / নিন পাতার ছবি
+if [ "$SUITE" = "look" ]; then
+  adb shell settings put global hide_error_dialogs 1
+  for k in animator_duration_scale transition_animation_scale window_animation_scale; do adb shell settings put global $k 1; done
+  start_main --es test_theme dark --es test_lang bn --ei tab 0; sleep 25
+  share "https://proof.ovh.net/files/100Mb.dat" --ez test_autostart true --ei test_limit_kb 400
+  sleep 8
+  start_main --ei tab 3; sleep 2
+  adb shell screenrecord --time-limit 16 --size 720x1600 /sdcard/look.mp4 &
+  REC=$!
+  sleep 2; start_main --ei tab 0; sleep 5; start_main --ei tab 5; sleep 3; start_main --ei test_share_mode 2; sleep 4
+  wait $REC; adb pull /sdcard/look.mp4 "$OUT/look.mp4" > /dev/null
+  start_main --ei tab 0; shot 40-look-downloads 5
+  adb shell am force-stop $PKG
+  start_main --ei tab 5; shot 41-look-share-start 6
+  start_main --ei test_share_mode 2; shot 42-look-share-send 4
+  start_main --ei test_share_mode 1; shot 43-look-share-receive 6
+  finish
+fi
+
 if [ "$SUITE" = "gd" ]; then
   python3 android/ci/gd-server.py 8099 > /tmp/gd-server.log 2>&1 &
   SRV=$!

@@ -92,6 +92,7 @@ public class MainActivity extends Activity {
         if (i.hasExtra("test_share_receive")) {   // ঠিক করা কোডে "নিন" চালু
             try { Share.start(this, i.getStringExtra("test_share_receive")); } catch (Exception e) { android.util.Log.i("SmartDM", "SHARE start failed " + e); }
         }
+        if (i.hasExtra("test_share_mode")) { int m = i.getIntExtra("test_share_mode", 0); h.postDelayed(() -> { select(5); tSh.open(m); }, 800); }
         if (i.hasExtra("test_link")) {   // "ঠিকানা|কোড": পিসির সাথে যুক্ত হওয়া
             String[] q = i.getStringExtra("test_link").split("\\|");
             h.postDelayed(() -> { select(5); tSh.testConnect(q[0], q[1]); }, 800);

@@ -164,7 +164,7 @@ public class TabShare {
 
     void testConnect(String addr, String code) { connect(addr, code, false); }
 
-    private void open(int m) {
+    void open(int m) {
         mode = m;
         if (m == 1 && !Share.receiving()) {
             // বন্ধের পর "আবার নিন": আগের কোডই থাকে
