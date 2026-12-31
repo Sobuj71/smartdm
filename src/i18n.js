@@ -205,6 +205,7 @@
     'ডেটার হিসাব ও দৈনিক সীমা': 'Data usage and daily limit',
     'একই Wi-Fi-র ফোন বা পিসির সাথে ফাইল দেওয়া-নেওয়া': 'Exchange files with a phone or PC on the same Wi-Fi',
     'পাঠান / নিন': 'Send / Receive',
+    '← ডাউনলোড তালিকা': '← Download list', 'সব ফাইল এসে গেছে। সংযোগ বন্ধ।': 'All files received. Disconnected.', 'আবার ফাইল নিতে চাইলে চাপুন। লিংক নেওয়া চালুই আছে।': 'Press to receive files again. Receiving links stays on.', 'আবার নিন': 'Receive again', 'ফাইল নেওয়া বন্ধ': 'File receiving is off', 'অন্য যন্ত্রে সংযোগ বন্ধ হয়ে গেছে। সেখানে "আবার নিন" চাপতে বলুন।': 'The other device has disconnected. Ask them to press "Receive again".',
     'একই Wi-Fi বা হটস্পটে থাকা ফোন আর পিসির মধ্যে ফাইল দেওয়া-নেওয়া। ইন্টারনেট বা MB লাগে না।': 'Move files between phones and PCs on the same Wi-Fi or hotspot. No internet or mobile data needed.',
     'নিন': 'Receive',
     'পাঠান': 'Send',

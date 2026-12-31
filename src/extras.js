@@ -87,10 +87,12 @@
       <div class="chips4" id="sdmxCapChips"><button class="btn" data-m="0">সীমা নেই</button><button class="btn" data-m="500">500 MB</button><button class="btn" data-m="1024">1 GB</button><button class="btn" data-m="2048">2 GB</button><button class="btn" data-m="5120">5 GB</button></div>
       <div class="frow"><span class="lbl">দৈনিক সীমা (MB)</span><input id="sdmxCapVal" class="in" type="number" min="0" step="100"></div>
       <div class="dfoot"><div class="grow"></div><button class="btn ghost" id="sdmxUClose">বন্ধ</button><button class="btn green" id="sdmxUSave">সেভ</button></div></dialog>`));
-    document.body.appendChild(el(`<dialog id="sdmxDlgPhone" class="glass"><div class="dhead">পাঠান / নিন</div>
+    // পপ-আপ নয়, ডাউনলোড তালিকার জায়গায় পুরো পেজ
+    q('#shell').appendChild(el(`<section id="sdmxPage" hidden><div class="sdmx-wrap"><div class="sdmx-phead"><button class="btn ghost" id="sdmxPhClose">← ডাউনলোড তালিকা</button><h2>পাঠান / নিন</h2></div>
       <div class="muted">একই Wi-Fi বা হটস্পটে থাকা ফোন আর পিসির মধ্যে ফাইল দেওয়া-নেওয়া। ইন্টারনেট বা MB লাগে না।</div>
       <div class="sdmx-modes"><button class="btn green" id="sdmxModeRecv">নিন</button><button class="btn ghost" id="sdmxModeSend">পাঠান</button></div>
       <div id="sdmxRecv">
+        <div class="sdmx-closed" id="sdmxClosed" hidden><div><b>সব ফাইল এসে গেছে। সংযোগ বন্ধ।</b><small class="muted">আবার ফাইল নিতে চাইলে চাপুন। লিংক নেওয়া চালুই আছে।</small></div><button class="btn green" id="sdmxAgain">আবার নিন</button></div>
         <div class="sdmx-panels" id="sdmxIn"></div>
         <div class="frow"><label class="chk"><input type="checkbox" id="sdmxPhOn"> নেওয়া চালু রাখুন</label><span class="grow"></span><span class="muted" id="sdmxPhState"></span></div>
         <div id="sdmxPhBody" hidden><div class="sdmx-ph"><div id="sdmxQr" class="sdmx-qr"></div><div><div class="muted">ফোনের SmartDM-এ নিচের "শেয়ার" ট্যাব → "পাঠান" → ফাইল বাছুন → "QR স্ক্যান করে যুক্ত করুন"। স্ক্যান না হলে ঠিকানা আর কোড লিখুন:</div>
@@ -109,7 +111,7 @@
         <div class="frow"><span class="lbl">কোড</span><input id="sdmxToCode" class="in" maxlength="12"></div>
         <div class="frow"><span class="grow"></span><button class="btn green" id="sdmxSendGo">পাঠান</button></div>
       </div>
-      <div class="err" id="sdmxPhErr"></div><div class="dfoot"><div class="grow"></div><button class="btn green" id="sdmxPhClose">বন্ধ</button></div></dialog>`));
+      <div class="err" id="sdmxPhErr"></div></div></section>`));
 
     let usage = null;
     const refresh = async () => {
@@ -126,16 +128,22 @@
     q('#sdmxUClose').onclick = () => q('#sdmxDlgUsage').close();
     q('#sdmxUSave').onclick = async () => { await dm.setCap(Math.max(0, +q('#sdmxCapVal').value || 0)); await refresh(); q('#sdmxDlgUsage').close(); };
 
+    const page = q('#sdmxPage');
+    const showPage = (on) => { page.hidden = !on; q('#pane').hidden = on; ph.classList.toggle('on', on); };
     const showPhone = (st) => {
-      q('#sdmxPhOn').checked = st.enabled; q('#sdmxPhoneOn').hidden = !st.running; q('#sdmxPhBody').hidden = !st.enabled;
-      q('#sdmxPhState').textContent = st.enabled ? (st.running ? 'চালু আছে' : 'চালু হয়নি') : 'বন্ধ আছে';
+      q('#sdmxPhOn').checked = st.enabled; q('#sdmxPhoneOn').hidden = !st.running || st.closed; q('#sdmxPhBody').hidden = !st.enabled || st.closed;
+      q('#sdmxClosed').hidden = !st.closed;
+      q('#sdmxPhState').textContent = st.enabled ? (st.running ? (st.closed ? 'ফাইল নেওয়া বন্ধ' : 'চালু আছে') : 'চালু হয়নি') : 'বন্ধ আছে';
       q('#sdmxPhErr').textContent = st.error || (st.enabled && !st.addrs.length ? 'এই পিসি কোনো Wi-Fi বা LAN-এ যুক্ত নেই।' : '');
       q('#sdmxPhAddr').textContent = st.addrs.length ? st.addrs.map((a) => a + ':' + st.port).join('  /  ') : '—';
       q('#sdmxPhCode').textContent = st.code.replace(/(.{4})/, '$1-');
       if (st.enabled && window.qrcode) { const qr = qrcode(0, 'M'); qr.addData(st.pair); qr.make(); q('#sdmxQr').innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); }
     };
-    dm.phone().then((st) => { q('#sdmxPhoneOn').hidden = !st.running; });
-    ph.onclick = async () => { showPhone(await dm.phone()); q('#sdmxDlgPhone').showModal(); };
+    dm.phone().then(showPhone);
+    dm.onShareState(async () => showPhone(await dm.phone()));
+    ph.onclick = async () => { showPhone(await dm.phone()); showPage(true); await update(); };
+    q('#sdmxAgain').onclick = async () => showPhone(await dm.shareReopen());
+    q('#navs').addEventListener('click', (e) => { if (e.target.closest('.nav')) showPage(false); });
     q('#sdmxPhOn').onchange = async (e) => showPhone(await dm.phoneSet(e.target.checked));
     q('#sdmxPhNew').onclick = async () => showPhone(await dm.phoneNewCode());
 
@@ -187,7 +195,7 @@
       const now = box.querySelector('.xf-list'); if (now) now.scrollTop = y;
     };
     const update = async () => {
-      if (!q('#sdmxDlgPhone').open) return;
+      if (page.hidden) return;
       const l = await dm.shareLists();
       panels(q('#sdmxIn'), l.incoming); panels(q('#sdmxOut'), l.outgoing);
       q('#sdmxCancelRow').hidden = !l.outgoing.some((t) => !t.finished);
@@ -198,8 +206,8 @@
     q('#sdmxCancel').onclick = () => dm.shareCancel();
     // ফাইল আসা শুরু হলে পর্দাটা নিজে খোলে (অন্য কোনো জানালা খোলা না থাকলে)
     dm.onShareIncoming(async () => {
-      if (!q('#sdmxDlgPhone').open) { if (document.querySelector('dialog[open]')) return; showPhone(await dm.phone()); q('#sdmxDlgPhone').showModal(); }
-      mode(false); await update(); q('#sdmxDlgPhone').scrollTop = 0;
+      if (page.hidden) { if (document.querySelector('dialog[open]')) return; showPhone(await dm.phone()); showPage(true); }
+      mode(false); await update(); page.scrollTop = 0;
     });
     const picked = (names) => { q('#sdmxPicked').textContent = names.length ? '✔ ' + names.length : ''; q('#sdmxPicked').title = names.join('\n'); };
     q('#sdmxPick').onclick = async () => picked(await dm.sharePick(false));
@@ -214,14 +222,14 @@
         box.appendChild(b);
       }
     };
-    const ERR = { code: 'কোড মেলেনি। অন্য যন্ত্রে দেখানো কোডটা দিন।', unreachable: 'যন্ত্রটা পাওয়া যায়নি। দুটো একই Wi-Fi-তে আছে কিনা আর সেখানে "নিন" চালু কিনা দেখুন।', nofile: 'আগে ফাইল বাছুন।', old: 'অন্য যন্ত্রের SmartDM পুরনো। সেটা আপডেট করুন।', some: 'কিছু ফাইল যায়নি। আবার পাঠান চাপুন।', busy: 'আগের পাঠানো এখনো চলছে।', cancelled: 'পাঠানো বাতিল করা হয়েছে।' };
+    const ERR = { code: 'কোড মেলেনি। অন্য যন্ত্রে দেখানো কোডটা দিন।', unreachable: 'যন্ত্রটা পাওয়া যায়নি। দুটো একই Wi-Fi-তে আছে কিনা আর সেখানে "নিন" চালু কিনা দেখুন।', nofile: 'আগে ফাইল বাছুন।', old: 'অন্য যন্ত্রের SmartDM পুরনো। সেটা আপডেট করুন।', some: 'কিছু ফাইল যায়নি। আবার পাঠান চাপুন।', busy: 'আগের পাঠানো এখনো চলছে।', closed: 'অন্য যন্ত্রে সংযোগ বন্ধ হয়ে গেছে। সেখানে "আবার নিন" চাপতে বলুন।', cancelled: 'পাঠানো বাতিল করা হয়েছে।' };
     q('#sdmxSendGo').onclick = async () => {
       q('#sdmxPhErr').textContent = '';
       const r = await dm.shareSend(q('#sdmxToAddr').value, q('#sdmxToCode').value);
       q('#sdmxPhErr').textContent = r.ok ? '' : (ERR[r.error] || ERR.unreachable);
       if (r.ok) picked([]);
     };
-    q('#sdmxPhClose').onclick = () => q('#sdmxDlgPhone').close();
+    q('#sdmxPhClose').onclick = () => showPage(false);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mainWindow); else mainWindow();
   // তালিকায় শেষ হওয়া ফাইলের আসল ছবি/আইকন (ভিডিওর দৃশ্য, ছবি, প্রোগ্রামের আইকন); না পেলে আগের রঙিন ঘর

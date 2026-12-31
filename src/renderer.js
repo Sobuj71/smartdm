@@ -180,7 +180,7 @@ $('#list').addEventListener('click', (e) => { const x = e.target.closest('input.
 $('#list').addEventListener('dblclick', (e) => { const c = e.target.closest('tr.row'); if (!c || e.target.closest('button, input')) return; const i = items.get(c.dataset.id); if (i.status === 'done') dm.openFile(i.id); else dm.popup(i.id); });
 document.addEventListener('keydown', (e) => {
   const t = document.activeElement;
-  if (document.querySelector('dialog[open]') || (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && t.type !== 'checkbox')) return;
+  if (document.querySelector('dialog[open]') || $('#pane').hidden || (t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) && t.type !== 'checkbox')) return;
   if (e.key === 'Delete') removePicked();
   else if (e.key === 'F2') { if (selected) openRename(selected); }
   else if (e.key === 'Escape') pickNone();

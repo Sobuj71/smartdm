@@ -42,7 +42,15 @@ function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon }) {
   const keep = (list, s) => { list.unshift(s); list.length = Math.min(list.length, 6); return s; };
   // ফাইল আসা শুরু হলে মূল জানালাকে জানানো, যাতে অগ্রগতির পর্দা নিজে খোলে
   const announce = (id) => BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('dm:shareIncoming', id));
-  const onOffer = ({ batch, from, files }) => { keep(incoming, new Session({ id: batch, dir: 'in', peer: from, files })); announce(batch); };
+  // আগে তালিকা পাঠানো এক দফার সব ফাইল এসে গেলে ফাইল নেওয়া বন্ধ হয় (সংযোগ ঝুলে থাকে না)
+  let recvClosed = false;
+  const tell = () => BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send('dm:shareState'));
+  const closeIfDone = (s) => {
+    if (recvClosed || !s.offered || !s.files.every((f) => f.state === 'done')) return;
+    if (incoming.some((x) => x !== s && x.offered && !x.view().finished)) return; // আরেকজনের ফাইল তখনো আসছে
+    recvClosed = true; tell();
+  };
+  const onOffer = ({ batch, from, files }) => { if (!files.length) return; keep(incoming, new Session({ id: batch, dir: 'in', peer: from, files })).offered = true; announce(batch); };
   const slots = new Map(); // জমা হওয়ার পথ → কোন দফার কত নম্বর ফাইল
   const onProgress = (p) => {
     let at = slots.get(p.path);
@@ -54,6 +62,7 @@ function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon }) {
     }
     at.s.set(at.i, { name: p.name, size: p.size, done: p.done, state: p.state, path: p.path });
     if (p.state !== 'running') slots.delete(p.path);
+    if (p.state === 'done') closeIfDone(at.s);
   };
   const onFile = (f) => {
     manager.addReceived(f.path, f.size);
@@ -74,11 +83,12 @@ function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon }) {
   const startServer = async () => {
     await stop(); lastError = '';
     if (!opt.phone.enabled) return;
-    try { server = await phone.start({ code: () => opt.phone.code, onLink, saveDir: () => manager.settings.defaultDir, onFile, onProgress, onOffer }); finder = phone.answerFind(phone.PORT); } catch (e) { lastError = e.code === 'EADDRINUSE' ? 'পোর্ট ' + phone.PORT + ' অন্য প্রোগ্রাম ব্যবহার করছে' : e.message; server = null; }
+    try { server = await phone.start({ code: () => opt.phone.code, onLink, saveDir: () => manager.settings.defaultDir, onFile, onProgress, onOffer, open: () => !recvClosed }); finder = phone.answerFind(phone.PORT); } catch (e) { lastError = e.code === 'EADDRINUSE' ? 'পোর্ট ' + phone.PORT + ' অন্য প্রোগ্রাম ব্যবহার করছে' : e.message; server = null; }
   };
-  const state = () => ({ enabled: opt.phone.enabled, running: !!server, code: opt.phone.code, addrs: phone.lanAddrs(), port: phone.PORT, pair: phone.pairText(opt.phone.code), error: lastError });
+  const state = () => ({ enabled: opt.phone.enabled, running: !!server, closed: recvClosed && !!server, code: opt.phone.code, addrs: phone.lanAddrs(), port: phone.PORT, pair: phone.pairText(opt.phone.code), error: lastError });
   ipcMain.handle('dm:phone', () => state());
-  ipcMain.handle('dm:phoneSet', async (e, on) => { opt.phone.enabled = !!on; saveCfg(); await startServer(); return state(); });
+  ipcMain.handle('dm:shareReopen', () => { recvClosed = false; tell(); return state(); });
+  ipcMain.handle('dm:phoneSet', async (e, on) => { recvClosed = false; opt.phone.enabled = !!on; saveCfg(); await startServer(); return state(); });
   ipcMain.handle('dm:phoneNewCode', async () => { opt.phone.code = phone.newCode(); saveCfg(); return state(); });
   ipcMain.handle('dm:shareLists', () => ({ incoming: incoming.map((x) => x.view()), outgoing: outgoing.map((x) => x.view()), dir: manager.settings.defaultDir }));
   ipcMain.handle('dm:shareShow', (e, p) => { if (incoming.some((x) => x.files.some((f) => f.path === p && f.state === 'done'))) shell.showItemInFolder(p); });
@@ -102,6 +112,7 @@ function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon }) {
       const h = await share.hello(addr, code);
       if (!h.ok) return h;
       if (!h.files) return { ok: false, error: 'old' };
+      if (h.closed) return { ok: false, error: 'closed' };
       const files = picked.slice();
       const list = files.map((f) => { let size = 0; try { size = require('fs').statSync(f).size; } catch (err) { /* পরে "হয়নি" দেখাবে */ } return { name: require('path').basename(f), size }; });
       const batch = require('crypto').randomBytes(8).toString('hex');

@@ -102,7 +102,7 @@ function takeOffer(req, json, onOffer) {
   });
 }
 
-function start({ code, port = PORT, host = '0.0.0.0', onLink, saveDir, onFile = () => {}, onProgress = () => {}, onOffer = () => {} }) {
+function start({ code, port = PORT, host = '0.0.0.0', onLink, saveDir, onFile = () => {}, onProgress = () => {}, onOffer = () => {}, open = () => true }) {
   const hits = new Map(); // ঠিকানা অনুযায়ী মিনিটে কতবার
   const server = http.createServer((req, res) => {
     const json = (st, o) => { res.writeHead(st, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
@@ -112,7 +112,7 @@ function start({ code, port = PORT, host = '0.0.0.0', onLink, saveDir, onFile = 
     h.n++; hits.set(ip, h);
     if (h.n > 600 || h.bad > 10) return json(429, { ok: false, error: 'too many' });
     if (!same(req.headers['x-smartdm-code'], code())) { h.bad++; return json(403, { ok: false, error: 'wrong code' }); }
-    if (req.method === 'GET' && req.url === '/hello') return json(200, { ok: true, app: 'SmartDM', pc: os.hostname(), kind: 'pc', files: !!saveDir });
+    if (req.method === 'GET' && req.url === '/hello') return json(200, { ok: true, app: 'SmartDM', pc: os.hostname(), kind: 'pc', files: !!saveDir, closed: !open() });
     if (req.method === 'POST' && req.url === '/send') {
       let body = '';
       req.on('data', (d) => { body += d; if (body.length > 20000) req.destroy(); });
@@ -127,6 +127,8 @@ function start({ code, port = PORT, host = '0.0.0.0', onLink, saveDir, onFile = 
       });
       return;
     }
+    // এক দফা ফাইল এসে গেলে ফাইল নেওয়া বন্ধ থাকে, "আবার নিন" চাপা পর্যন্ত; লিংক নেওয়া চলতেই থাকে
+    if (req.method === 'POST' && saveDir && !open() && (req.url === '/offer' || req.url.startsWith('/file?'))) { req.resume(); return json(409, { ok: false, error: 'closed' }); }
     if (req.method === 'POST' && saveDir && req.url.startsWith('/file?')) {
       const q = new URL(req.url, 'http://x').searchParams, i = Number(q.get('i') ?? -1);
       return takeFile(req, json, q.get('name'), saveDir(), onProgress, onFile, q.get('batch'), Number.isInteger(i) ? i : -1);
