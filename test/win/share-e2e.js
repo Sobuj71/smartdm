@@ -90,7 +90,7 @@ async function connect() {
     await until(mid('#sdmxOut'), 'sending progress');
     await shot('5-sending.png');
     console.log('PASS sending progress shows');
-    await until(`document.querySelector('#sdmxOut .sdmx-pct').textContent === '100%'`, 'sent');
+    await until(`!!document.querySelector('#sdmxOut .sdmx-card.good')`, 'sent'); // ১০০% দেখালেও অন্য প্রান্ত তখনো ফাইল গোছাতে পারে
     assert.strictEqual(sha(path.join(other, path.basename(file))), sha(file));
     console.log('PASS the app sends a picked file on real Windows');
     await shot('2-send.png');
