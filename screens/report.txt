@@ -1,0 +1,26 @@
+PAIR WITH WIFI AND MOBILE DATA OK: 12-31 02:17:39.825  4212  4260 I SmartDM : PC via Wi-Fi failed: java.net.SocketTimeoutException: failed to connect to /192.168.0.99 (port 6801) from /10.0.2.16 (port 52326) after 3500ms 12-31 02:17:43.389  4212  4260 I SmartDM : PCPAIR ok 10.0.2.2:6801 12-31 02:17:43.452  4212  4260 I SmartDM : PCSEND null 
+PC RECEIVED LINK OK
+PAIR OVER THE DEFAULT ROUTE (WIFI OFF) OK: 12-31 02:17:58.092  4918  4949 I SmartDM : PCPAIR ok 10.0.2.2:6801 12-31 02:17:58.098  4918  4949 I SmartDM : PCSEND null 
+NO WIFI MESSAGE OK: 12-31 02:18:05.836  5163  5202 I SmartDM : PCPAIR failed: This phone isn't on Wi-Fi. Join the same Wi-Fi or router as the PC (or connect the PC to this phone's hotspot). 
+PC OFF MESSAGE OK: 12-31 02:18:23.400  5514  5559 I SmartDM : PC via Wi-Fi failed: java.net.SocketTimeoutException: failed to connect to /192.168.0.99 (port 6801) from /10.0.2.16 (port 33790) after 3500ms 12-31 02:18:26.942  5514  5559 I SmartDM : PC via Wi-Fi failed: java.net.ConnectException: Failed to connect to /10.0.2.2:6801 12-31 02:18:26.963  5514  5559 I SmartDM : PCPAIR failed: Couldn't reach the PC. Check 
+---- SmartDM log ----
+--------- beginning of main
+12-31 02:18:19.758  5514  5514 I SmartDM : HUB loaded items=0 done=0
+12-31 02:18:19.807  5514  5550 I SmartDM : GATE open
+12-31 02:18:19.942  5514  5552 I SmartDM : YT ready
+12-31 02:18:22.532  5514  5568 I SmartDM : MUSIC search ytmusic n=30 q=top hits 2026
+12-31 02:18:23.400  5514  5559 I SmartDM : PC via Wi-Fi failed: java.net.SocketTimeoutException: failed to connect to /192.168.0.99 (port 6801) from /10.0.2.16 (port 33790) after 3500ms
+12-31 02:18:26.942  5514  5559 I SmartDM : PC via Wi-Fi failed: java.net.ConnectException: Failed to connect to /10.0.2.2:6801
+12-31 02:18:26.963  5514  5559 I SmartDM : PCPAIR failed: Couldn't reach the PC. Check that both are on the same Wi-Fi, "Receive" is on there, and Windows Firewall allows SmartDM.
+shot 90-share-receive
+PC TO PHONE OK
+shot 91-share-received
+PHONE TO PC OK
+shot 92-share-sent
+shot 93-share-dark
+---- SmartDM share log ----
+12-31 02:18:48.865  6315  6416 I SmartDM : SHARE sent name=phone one.bin ok=true
+12-31 02:18:49.997  6315  6416 I SmartDM : SHARE sent name=ছবি দুই.bin ok=true
+12-31 02:18:49.997  6315  6416 I SmartDM : SHARE send finished ok
+---- SmartDM log (music) ----
+result FAIL=0
