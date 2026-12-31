@@ -8,7 +8,7 @@ const { safeName } = require('./phone');
 const share = require('./share');
 const { Session } = require('./transfer');
 
-const KINDS = ['photos', 'videos', 'music', 'apps', 'files'];
+const KINDS = ['photos', 'videos', 'music', 'apps', 'docs', 'files'];
 const ASK_MS = 70000, PING_MS = 5000, LOST = 6;
 
 function request(phone, pathAndQuery, { method = 'GET', body, timeout = 30000, signal } = {}) {

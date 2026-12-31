@@ -100,6 +100,7 @@ async function connect() {
     const colors = ['logo.png'];
     const pic = fs.readFileSync(path.join(__dirname, '../../src', colors[0]));
     const shots = Array.from({ length: 8 }, (_, i) => { const f = path.join(profile, `IMG_${1001 + i}.png`); fs.writeFileSync(f, pic); return { kind: 'photos', id: String(i), name: path.basename(f), path: f }; });
+    for (const [i, name] of ['বেতনের হিসাব.xlsx', 'রিপোর্ট.pdf'].entries()) { const f = path.join(profile, name); fs.writeFileSync(f, pic); shots.push({ kind: 'docs', id: 'd' + i, name, path: f }); }
     const phoneSrv = await require('../fake-phone')({ token: () => token, thumb: pic, files: shots, port: 6898 });
     await run(`document.querySelector('#sdmxModeRecv').click(); document.querySelector('#sdmxPhClose').click()`);
     const asked = fetch('http://127.0.0.1:6801/connect', { method: 'POST', headers: { 'X-SmartDM-Code': 'ABCD2345' }, body: JSON.stringify({ name: 'Galaxy A54', port: 6898, token }) }).then((r) => r.json());
@@ -119,6 +120,11 @@ async function connect() {
     assert(fs.existsSync(path.join(dl, 'IMG_1002.png')));
     console.log('PASS the PC sees the phone photos and downloads the chosen ones');
     await sleep(500); await shot('8-downloaded.png');
+    await run(`document.querySelector('#sdmxKinds [data-k="docs"]').click()`);
+    await until(`document.querySelectorAll('#sdmxGrid .sdmx-tile').length === 2`, 'docs');
+    await run(`document.querySelector('#sdmxPage').scrollTop = 0`);
+    await sleep(500); await shot('9-phone-docs.png');
+    console.log('PASS the PC lists the phone documents');
     await run(`document.querySelector('#sdmxLinkEnd').click()`);
     await until(`document.querySelector('#sdmxLink').hidden`, 'unlinked');
     console.log('PASS disconnect works');

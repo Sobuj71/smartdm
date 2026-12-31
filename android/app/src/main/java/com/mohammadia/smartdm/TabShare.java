@@ -90,11 +90,13 @@ public class TabShare {
     private void buildLink() {
         builtLinked = Link.on();
         builtAsking = Link.asking;
+        builtDocs = Media.allowed(a, Media.DOCS);
         Link.Pc pc = Link.pc;
         if (Link.asking) card(T.s("sh_asking"), T.s("sh_asking_hint"));
         else if (pc != null) {
             LinearLayout c = card(T.f("sh_linked", pc.name), T.s("sh_link_sees"));
             c.addView(Ui.button(a, Icon.OPEN, T.s("sh_send_files"), 0, v -> { thenSend = true; pick(Media.PHOTOS); }), row(10));
+            if (!Media.allowed(a, Media.DOCS)) c.addView(Ui.button(a, Icon.FOLDER, T.s("sh_allow_docs"), 2, v -> allowDocs()), row(8));
             c.addView(Ui.button(a, Icon.CLOSE, T.s("sh_unlink"), 1, v -> { Link.disconnect(); build(); }), row(8));
         } else {
             LinearLayout c = card(T.s("sh_pc"), T.s("sh_pc_hint"));
@@ -102,7 +104,16 @@ public class TabShare {
         }
     }
 
-    private boolean connectOnly, thenSend;
+    /** পিসিকে ডকুমেন্ট দেখাতে Android-এর "সব ফাইল" অনুমতি; চালু করবেন ব্যবহারকারী নিজে */
+    private void allowDocs() {
+        if (android.os.Build.VERSION.SDK_INT < 30) { a.requestPermissions(Media.permissions(Media.DOCS), 9); return; }
+        try { a.startActivity(new Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:" + a.getPackageName()))); }
+        catch (Exception e) {
+            try { a.startActivity(new Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION)); } catch (Exception x) { Ui.toast(a, x.getMessage()); }
+        }
+    }
+
+    private boolean connectOnly, thenSend, builtDocs;
 
     /** পিসিতে অনুমতি চেয়ে যুক্ত হওয়া; বাছা ফাইল থাকলে তারপর পাঠানো */
     private void connect(String addr, String code, boolean sendAfter) {
@@ -218,7 +229,7 @@ public class TabShare {
             seenSessions = stamp();
             view.scrollTo(0, 0);
         }
-        if (builtReceiving != Share.receiving() || builtLinked != Link.on() || builtAsking != Link.asking) { build(); return; }   // সংযোগ নিজে বন্ধ হলো
+        if (builtReceiving != Share.receiving() || builtLinked != Link.on() || builtAsking != Link.asking || (builtLinked && builtDocs != Media.allowed(a, Media.DOCS))) { build(); return; }   // সংযোগ নিজে বন্ধ হলো
         boolean live = false;
         for (Share.Session s : Share.sessions) {
             s.expire();

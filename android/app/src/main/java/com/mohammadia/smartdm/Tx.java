@@ -73,10 +73,11 @@ final class Tx {
         T.p("sh_asking_hint", "পিসির SmartDM-এ Accept চাপুন।", "Press Accept in SmartDM on the PC.");
         T.p("sh_refused", "পিসিতে কানেক্টের অনুমতি দেওয়া হয়নি", "The PC did not accept the connection");
         T.p("sh_linked", "%1$s-এর সাথে কানেক্টেড", "Connected to %1$s");
-        T.p("sh_link_sees", "পিসিটা এখন এই ফোনের ছবি, ভিডিও, গান, অ্যাপ আর SmartDM-এর ফাইল দেখতে ও নিতে পারে।", "That PC can now see and copy this phone's photos, videos, music, apps and SmartDM files.");
+        T.p("sh_link_sees", "পিসিটা এখন এই ফোনের ছবি, ভিডিও, গান, অ্যাপ, SmartDM-এর ফাইল আর অনুমতি দিলে ডকুমেন্টও দেখতে ও নিতে পারে।", "That PC can now see and copy this phone's photos, videos, music, apps, SmartDM files and, if you allow it, documents.");
         T.p("sh_send_files", "ফাইল পাঠান", "Send files");
         T.p("sh_unlink", "সংযোগ কাটুন", "Disconnect");
         T.p("sh_link_channel", "পিসির সংযোগ", "PC connection");
+        T.p("sh_allow_docs", "পিসিকে ডকুমেন্ট দেখার অনুমতি দিন", "Let the PC see documents");
         T.p("sh_scan_hint", "অন্য যন্ত্রের QR কোডটা ক্যামেরার সামনে ধরুন", "Point the camera at the QR code on the other device");
         T.p("sh_cam_denied", "ক্যামেরার অনুমতি দেওয়া হয়নি। ফোনের Settings → Apps → SmartDM → Permissions-এ Camera চালু করুন।", "Camera permission was not given. Turn it on in Settings → Apps → SmartDM → Permissions.");
         T.p("sh_receiving", "ফাইল নেওয়া হচ্ছে", "Receiving files");

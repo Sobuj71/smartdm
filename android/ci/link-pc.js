@@ -14,7 +14,7 @@ const dl = '/tmp/pc-from-phone';
   if (!link.phone()) throw new Error('no phone');
   link.phone().ip = '127.0.0.1'; link.phone().port = 6811; // adb forward
   await sleep(12000); // ফোনের পর্দার ছবি তোলার সময়
-  for (const kind of ['photos', 'videos', 'music', 'apps', 'files']) {
+  for (const kind of ['photos', 'videos', 'music', 'apps', 'docs', 'files']) {
     const l = await link.list(kind);
     console.log(kind, l.ok ? l.total + (l.denied ? ' denied' : '') : 'no list');
     if (!l.ok || l.denied) throw new Error('list ' + kind);
@@ -29,6 +29,12 @@ const dl = '/tmp/pc-from-phone';
         if (fs.existsSync(want) && hash(want) !== hash(path.join(dl, f.name))) throw new Error('changed ' + f.name);
       }
       console.log('downloaded', fs.readdirSync(dl).join(', '));
+    }
+    if (kind === 'docs' || kind === 'music') {
+      const want = kind === 'docs' ? 'sdm-report.pdf' : 'sdm-song.mp3', f = l.items.find((x) => x.name === want);
+      if (!f) throw new Error('missing ' + want);
+      if (!(await link.get(kind, [f])).ok || fs.statSync(path.join(dl, want)).size !== 40000) throw new Error('get ' + want);
+      console.log('downloaded', want);
     }
   }
   if ((await link.thumb('files', '../../etc')) !== '') throw new Error('bad id answered');
