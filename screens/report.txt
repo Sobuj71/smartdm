@@ -1,0 +1,58 @@
+PAIR WITH WIFI AND MOBILE DATA OK: 12-31 14:18:46.963  4065  4115 I SmartDM : PC via Wi-Fi failed: java.net.SocketTimeoutException: failed to connect to /192.168.0.99 (port 6801) from /10.0.2.16 (port 47396) after 3500ms 12-31 14:18:50.728  4065  4115 I SmartDM : PCPAIR ok 10.0.2.2:6801 12-31 14:18:50.739  4065  4115 I SmartDM : PCSEND null 
+PC RECEIVED LINK OK
+PAIR OVER THE DEFAULT ROUTE (WIFI OFF) OK: 12-31 14:19:04.736  4894  4931 I SmartDM : PCPAIR ok 10.0.2.2:6801 12-31 14:19:04.741  4894  4931 I SmartDM : PCSEND null 
+NO WIFI MESSAGE OK: 12-31 14:19:11.600  5399  5458 I SmartDM : PCPAIR failed: This phone isn't on Wi-Fi. Join the same Wi-Fi or router as the PC (or connect the PC to this phone's hotspot). 
+PC OFF MESSAGE OK: 12-31 14:19:28.553  5994  6019 I SmartDM : PC via Wi-Fi failed: java.net.SocketTimeoutException: failed to connect to /192.168.0.99 (port 6801) from /10.0.2.16 (port 56484) after 3499ms 12-31 14:19:32.062  5994  6019 I SmartDM : PC via Wi-Fi failed: java.net.ConnectException: Failed to connect to /10.0.2.2:6801 12-31 14:19:32.064  5994  6019 I SmartDM : PCPAIR failed: Couldn't reach the PC. Check 
+---- SmartDM log ----
+--------- beginning of main
+12-31 14:19:24.947  5994  5994 I SmartDM : HUB loaded items=0 done=0
+12-31 14:19:25.014  5994  6011 I SmartDM : GATE open
+12-31 14:19:25.091  5994  6013 I SmartDM : YT ready
+12-31 14:19:26.366  5994  6021 I SmartDM : MUSIC search ytmusic n=30 q=top hits 2026
+12-31 14:19:28.553  5994  6019 I SmartDM : PC via Wi-Fi failed: java.net.SocketTimeoutException: failed to connect to /192.168.0.99 (port 6801) from /10.0.2.16 (port 56484) after 3499ms
+12-31 14:19:31.384  5994  6049 W SmartDM : MUSIC warm failed: WARNING: [youtube] No title found in player responses; falling back to title from initial data. Other metadata may also be missing
+12-31 14:19:31.384  5994  6049 W SmartDM : ERROR: [youtube] EHv-thkrwyg: Sign in to confirm you’re not a bot. This helps protect our community. Use --cookies-from-browser or --cookies for the authentication. See  https://github.com/yt-dlp/yt-dlp/wiki/FAQ#how-do-i-pass-cookies-to-yt-dlp  for how to manually pass cookies. Also see  https://github.com/yt-dlp/yt-dlp/wiki/Extractors#exporting-youtube-c
+12-31 14:19:32.062  5994  6019 I SmartDM : PC via Wi-Fi failed: java.net.ConnectException: Failed to connect to /10.0.2.2:6801
+12-31 14:19:32.064  5994  6019 I SmartDM : PCPAIR failed: Couldn't reach the PC. Check that both are on the same Wi-Fi, "Receive" is on there, and Windows Firewall allows SmartDM.
+shot 90-share-receive
+PC TO PHONE OK
+shot 91-share-received
+PHONE TO PC OK
+shot 92-share-sent
+shot 93-share-dark
+shot 97-receiving-progress
+PROGRESS RECEIVE OK
+shot 98-received-summary
+AUTO CLOSE OK
+shot 99-sending-progress
+PROGRESS SEND OK
+shot 99b-sent-summary
+SPLIT APP BUNDLE OK
+PICKER PHOTOS OK
+shot 80-picker-photos
+shot 81-picker-chosen
+shot 82-picker-apps
+LINK CONNECT OK
+shot 83-phone-connected
+photos 6
+videos 0
+music 1
+read sdm-song.mp3
+apps 1
+docs 1
+read sdm-report.pdf
+files 3
+downloaded photo_1.png, photo_6.png
+LINK DONE
+PC BROWSES PHONE OK
+shot 84-phone-after-browse
+PC DISCONNECT OK
+shot 85-phone-disconnected
+RECEIVED FILE IN DOWNLOADS OK
+shot 94-downloads-received
+QR SCANNER OK: 12-31 14:21:31.531  7140  7140 I SmartDM : SCAN camera open 1280x720
+shot 95-qr-scanner
+shot 96-share-buttons
+---- SmartDM share log ----
+---- SmartDM log (music) ----
+result FAIL=0
