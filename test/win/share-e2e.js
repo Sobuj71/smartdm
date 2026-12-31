@@ -3,7 +3,7 @@
 //   node test/win/share-e2e.js <ছবির ফোল্ডার>
 const path = require('path'), fs = require('fs'), os = require('os'), assert = require('assert'), crypto = require('crypto');
 const { spawn } = require('child_process');
-const phone = require('../../src/phone'), share = require('../../src/share');
+const phone = require('../../src/phone'), share = require('../../src/share'), throttle = require('../throttle');
 
 const out = path.resolve(process.argv[2] || 'share-shots');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -39,6 +39,7 @@ async function connect() {
   fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({ defaultDir: dl, autostart: false, opt: { stats: false, clipboard: false, doneDialog: false, askFirst: false, phone: { enabled: true, code: 'ABCD2345' } } }));
   const app = spawn(require('electron'), ['.', '--user-data-dir=' + profile, '--remote-debugging-port=9334'], { stdio: 'inherit', env: { ...process.env, SMARTDM_TEST_PICK: file } });
   // দ্বিতীয় যন্ত্র (ফোনের জায়গায়)
+  const slowOut = throttle(6900, 6899, 900 * 1024);
   const peer = await phone.start({ code: () => 'WXYZ6789', port: 6899, onLink() {}, saveDir: () => other });
   try {
     const { run, shot } = await connect();
@@ -48,28 +49,46 @@ async function connect() {
     await run(`document.querySelectorAll('dialog[open]').forEach((d) => d.close()); document.querySelector('#sdmxPhone').click()`);
     await until(`!!document.querySelector('#sdmxQr svg')`, 'QR');
 
-    assert(await share.sendFile('127.0.0.1:6801', 'ABCD2345', file));
+    // ধীর পথে দুটো ফাইল: মাঝখানে অগ্রগতি দেখা যায় কিনা। জানালা বন্ধ, তাই নিজে খোলাও যাচাই হয়
+    await run(`document.querySelector('#sdmxPhClose').click()`);
+    const slowIn = throttle(6902, 6801, 900 * 1024);
+    const list = [{ name: path.basename(file), size: fs.statSync(file).size }, { name: 'second.bin', size: fs.statSync(file).size }];
+    fs.copyFileSync(file, path.join(profile, 'second.bin'));
+    const sendBoth = (async () => {
+      assert(await share.offer('127.0.0.1:6902', 'ABCD2345', 'e2e', list));
+      assert(await share.sendFile('127.0.0.1:6902', 'ABCD2345', file, () => {}, { batch: 'e2e', index: 0 }));
+      assert(await share.sendFile('127.0.0.1:6902', 'ABCD2345', path.join(profile, 'second.bin'), () => {}, { batch: 'e2e', index: 1 }));
+    })();
+    const mid = (box) => `(() => { const p = parseInt((document.querySelector('${box} .sdmx-pct') || {}).textContent, 10); return document.querySelector('#sdmxDlgPhone').open && p >= 20 && p <= 80; })()`;
+    await until(mid('#sdmxIn'), 'receiving progress');
+    await shot('4-receiving.png');
+    console.log('PASS receiving progress shows and the window opens by itself');
+    await sendBoth; slowIn.close();
     assert.strictEqual(sha(path.join(dl, path.basename(file))), sha(file));
-    await until(`document.querySelector('#sdmxIn').textContent.includes('✔')`, 'received row');
+    await until(`document.querySelector('#sdmxIn .sdmx-pct').textContent === '100%'`, 'received');
     console.log('PASS the app receives a file on real Windows');
     await shot('1-receive.png');
     assert(await run(`dm.list().then((l) => l.some((i) => i.status === 'done' && i.filename === ${JSON.stringify(path.basename(file))} && i.percent === 100 && !i.url))`), 'not in the list');
     await run(`document.querySelector('#sdmxPhClose').click()`);
     await until(`[...document.querySelectorAll('tr.row .nm')].some((x) => x.textContent.includes(${JSON.stringify(path.basename(file))}))`, 'row');
+    await sleep(500);
     console.log('PASS the received file is in the download list');
     await shot('3-list.png');
     await run(`document.querySelector('#sdmxPhone').click()`);
 
     await run(`document.querySelector('#sdmxModeSend').click(); document.querySelector('#sdmxPick').click()`);
     await until(`document.querySelector('#sdmxPicked').textContent.includes('1')`, 'picked');
-    await run(`document.querySelector('#sdmxToAddr').value = '127.0.0.1:6899'; document.querySelector('#sdmxToCode').value = 'wxyz-6789'; document.querySelector('#sdmxSendGo').click()`);
-    await until(`document.querySelector('#sdmxOut').textContent.includes('✔')`, 'sent row');
+    await run(`document.querySelector('#sdmxToAddr').value = '127.0.0.1:6900'; document.querySelector('#sdmxToCode').value = 'wxyz-6789'; document.querySelector('#sdmxSendGo').click()`);
+    await until(mid('#sdmxOut'), 'sending progress');
+    await shot('5-sending.png');
+    console.log('PASS sending progress shows');
+    await until(`document.querySelector('#sdmxOut .sdmx-pct').textContent === '100%'`, 'sent');
     assert.strictEqual(sha(path.join(other, path.basename(file))), sha(file));
     console.log('PASS the app sends a picked file on real Windows');
     await shot('2-send.png');
     console.log('ALL WINDOWS SHARE TESTS PASSED');
   } finally {
-    app.kill(); peer.close(); peer.closeAllConnections();
+    app.kill(); slowOut.close(); peer.close(); peer.closeAllConnections();
   }
   process.exit(0);
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

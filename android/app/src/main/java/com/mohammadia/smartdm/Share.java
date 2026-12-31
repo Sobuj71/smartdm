@@ -54,10 +54,67 @@ final class Share {
         long size;
         volatile long done;
         volatile int state;
-        String savedUri;
+        volatile String savedUri;
         Uri uri;      // পাঠানোর ফাইল
         File file;
         Xfer(String name, long size) { this.name = name; this.size = size; }
+    }
+
+    /** একবারে পাঠানো বা নেওয়া ফাইলগুলো: অগ্রগতি, গতি আর বাকি সময়ের হিসাব */
+    static final class Session {
+        final boolean in;
+        final String id;
+        volatile String peer;
+        final CopyOnWriteArrayList<Xfer> files = new CopyOnWriteArrayList<>();
+        long startedAt, endedAt;
+        volatile long touched = System.currentTimeMillis();
+        volatile boolean cancel;
+        volatile HttpURLConnection current;
+        private final java.util.ArrayDeque<long[]> samples = new java.util.ArrayDeque<>();
+        Session(boolean in, String id, String peer) {
+            this.in = in;
+            this.id = id;
+            this.peer = peer;
+            startedAt = System.currentTimeMillis();
+        }
+
+        long total() { long t = 0; for (Xfer x : files) t += Math.max(0, x.size); return t; }
+        long done() { long t = 0; for (Xfer x : files) t += x.state == 2 ? Math.max(0, x.size) : x.done; return t; }
+        int count(int state) { int n = 0; for (Xfer x : files) if (x.state == state) n++; return n; }
+        /** প্রেরক মাঝপথে থেমে গেলে বাকিগুলো চিরকাল "অপেক্ষায়" না থাকে */
+        void expire() {
+            if (in && count(1) == 0 && count(0) > 0 && System.currentTimeMillis() - touched > 20000)
+                for (Xfer x : files) if (x.state == 0) x.state = 3;
+        }
+        boolean finished() { return endedAt > 0 || (!files.isEmpty() && count(0) == 0 && count(1) == 0); }
+        float frac() { long t = total(); return t > 0 ? Math.min(1f, done() / (float) t) : finished() ? 1f : 0f; }
+
+        /** শেষ ৩ সেকেন্ডের গড় গতি (বাইট/সেকেন্ড); UI থ্রেড থেকে ডাকা হয় */
+        long speed() {
+            long now = System.currentTimeMillis(), d = done();
+            samples.add(new long[]{now, d});
+            while (samples.size() > 2 && now - samples.peekFirst()[0] > 3000) samples.pollFirst();
+            long[] a = samples.peekFirst();
+            return now - a[0] >= 300 ? Math.max(0, (d - a[1]) * 1000 / (now - a[0])) : 0;
+        }
+
+        /** শেষ হলে মোট সময় ধরে রাখা */
+        long millis() {
+            if (finished() && endedAt == 0) endedAt = System.currentTimeMillis();
+            return (endedAt > 0 ? endedAt : System.currentTimeMillis()) - startedAt;
+        }
+    }
+
+    static final CopyOnWriteArrayList<Session> sessions = new CopyOnWriteArrayList<>();   // নতুনটা আগে
+
+    private static void addSession(Session s) {
+        sessions.add(0, s);
+        while (sessions.size() > 6) sessions.remove(sessions.size() - 1);
+    }
+
+    private static Session incomingSession(String id) {
+        if (id != null) for (Session s : sessions) if (s.in && id.equals(s.id)) return s;
+        return null;
     }
 
     static final class Peer {
@@ -65,7 +122,6 @@ final class Share {
         Peer(String addr, String name, String kind) { this.addr = addr; this.name = name; this.kind = kind; }
     }
 
-    static final CopyOnWriteArrayList<Xfer> incoming = new CopyOnWriteArrayList<>();
     static final ArrayList<Xfer> picked = new ArrayList<>();   // শুধু UI থ্রেডে বদলায়
     static volatile boolean sending;
     static String code = "";
@@ -182,11 +238,23 @@ final class Share {
             }
             if (first[0].equals("GET") && first[1].equals("/hello")) {
                 reply(out, 200, new JSONObject().put("ok", true).put("app", "SmartDM").put("pc", deviceName()).put("kind", "phone").put("files", true).toString());
-            } else if (first[0].equals("POST") && first[1].startsWith("/file?name=")) {
+            } else if (first[0].equals("POST") && first[1].equals("/offer")) {
+                // পাঠানো শুরুর আগে পুরো তালিকা: যাতে এদিকে মোট কত আসবে আর কোনটা বাকি তা দেখানো যায়
+                long size = Long.parseLong(h.containsKey("content-length") ? h.get("content-length") : "-1");
+                if (size < 0 || size > 512 * 1024) { reply(out, 413, "{\"ok\":false}"); return; }
+                byte[] body = new byte[(int) size];
+                new java.io.DataInputStream(in).readFully(body);
+                offered(new JSONObject(new String(body, StandardCharsets.UTF_8)));
+                reply(out, 200, "{\"ok\":true}");
+            } else if (first[0].equals("POST") && first[1].startsWith("/file?")) {
                 long size = Long.parseLong(h.containsKey("content-length") ? h.get("content-length") : "-1");
                 if (size < 0) { reply(out, 411, "{\"ok\":false}"); return; }
-                String name = Store.clean(URLDecoder.decode(first[1].substring("/file?name=".length()), "UTF-8"));
-                reply(out, take(app, in, name, size) ? 200 : 500, "{\"ok\":true}");
+                Uri u = Uri.parse("http://x" + first[1]);
+                String raw = u.getEncodedQuery(), name = "file";
+                for (String kv : raw.split("&")) if (kv.startsWith("name=")) name = URLDecoder.decode(kv.substring(5), "UTF-8");
+                int at = -1;
+                try { at = Integer.parseInt(u.getQueryParameter("i")); } catch (Exception ignored) { }
+                reply(out, take(app, in, Store.clean(name), size, u.getQueryParameter("batch"), at) ? 200 : 500, "{\"ok\":true}");
             } else {
                 reply(out, 404, "{\"ok\":false}");
             }
@@ -195,10 +263,33 @@ final class Share {
         }
     }
 
-    private static boolean take(Context app, InputStream in, String name, long size) {
-        Xfer x = new Xfer(name, size);
+    private static void offered(JSONObject o) throws Exception {
+        org.json.JSONArray a = o.getJSONArray("files");
+        Session s = new Session(true, o.getString("batch"), o.optString("from", ""));
+        for (int i = 0; i < a.length() && i < 2000; i++) {
+            JSONObject f = a.getJSONObject(i);
+            s.files.add(new Xfer(Store.clean(f.optString("name", "file")), Math.max(0, f.optLong("size", 0))));
+        }
+        addSession(s);
+        Log.i("SmartDM", "SHARE offer files=" + s.files.size() + " total=" + s.total());
+    }
+
+    private static boolean take(Context app, InputStream in, String name, long size, String batch, int at) {
+        Session s = incomingSession(batch);
+        Xfer x;
+        if (s != null && at >= 0 && at < s.files.size()) {
+            x = s.files.get(at);
+            x.name = name;
+            x.size = size;
+            x.done = 0;
+        } else {   // পুরনো ভার্সনের প্রেরক: তালিকা আগে আসে না
+            x = new Xfer(name, size);
+            if (s == null) addSession(s = new Session(true, batch == null ? "one-" + System.nanoTime() : batch, ""));
+            s.files.add(x);
+        }
+        s.endedAt = 0;
+        s.touched = System.currentTimeMillis();
         x.state = 1;
-        incoming.add(0, x);
         File tmp = new File(Store.tempDir(app), "share-" + System.nanoTime() + ".part");
         try {
             // আগে temp ফাইলে, তারপর Download-এ কপি: তাই দ্বিগুণ জায়গা লাগে
@@ -215,11 +306,13 @@ final class Share {
             x.savedUri = Store.publish(app, tmp, name, null);
             listInDownloads(app, x);
             x.state = 2;
+            s.touched = System.currentTimeMillis();
             Log.i("SmartDM", "SHARE got name=" + name + " size=" + size);
             return true;
         } catch (Exception e) {
             tmp.delete();
             x.state = 3;
+            s.touched = System.currentTimeMillis();
             Log.w("SmartDM", "SHARE receive failed " + e);
             return false;
         }
@@ -334,6 +427,7 @@ final class Share {
     static String send(Context c, String addr, String pairCode, List<Xfer> files) {
         String hp = PcLink.hostPort(addr, String.valueOf(PORT)), k = PcLink.norm(pairCode);
         boolean viaLan;
+        String peerName;
         try {
             HttpURLConnection h = PcLink.open(hp, "/hello", k, "GET");
             int st = h.getResponseCode();
@@ -341,20 +435,57 @@ final class Share {
             h.disconnect();
             if (st == 403) return T.s("sh_bad_code");
             if (st != 200) return PcLink.failText();
-            if (!new JSONObject(body).optBoolean("files")) return T.s("sh_old");
+            JSONObject hello = new JSONObject(body);
+            if (!hello.optBoolean("files")) return T.s("sh_old");
+            peerName = hello.optString("pc", "");
             viaLan = PcLink.lan() != null && reachable(hp, k);
         } catch (Exception e) {
             return PcLink.failText();
         }
         int failed = 0;
         for (Xfer x : files) { x.state = 0; x.done = 0; }
+        Session s = new Session(false, newCode() + System.currentTimeMillis(), peerName);
+        s.files.addAll(files);
+        addSession(s);
+        offer(hp, k, s, viaLan);
+        int i = 0;
         for (Xfer x : files) {
+            if (s.cancel) { x.state = 3; continue; }
             x.state = 1;
-            x.state = upload(c, hp, k, x, viaLan) ? 2 : 3;
+            x.state = upload(c, hp, k, s, i++, x, viaLan) ? 2 : 3;
             if (x.state == 3) failed++;
             Log.i("SmartDM", "SHARE sent name=" + x.name + " ok=" + (x.state == 2));
         }
-        return failed == 0 ? null : T.s("sh_some");
+        s.millis();
+        return s.cancel ? T.s("sh_cancelled") : failed == 0 ? null : T.s("sh_some");
+    }
+
+    private static HttpURLConnection post(String url, String k, boolean viaLan) throws IOException {
+        URL u = new URL(url);
+        HttpURLConnection h = (HttpURLConnection) (viaLan ? PcLink.lan().openConnection(u) : u.openConnection());
+        h.setConnectTimeout(5000);
+        h.setReadTimeout(180000);
+        h.setRequestMethod("POST");
+        h.setDoOutput(true);
+        h.setRequestProperty("X-SmartDM-Code", k);
+        return h;
+    }
+
+    /** অন্য যন্ত্রকে আগেই তালিকাটা জানানো; পুরনো ভার্সন না বুঝলেও ফাইল যায় */
+    private static void offer(String hp, String k, Session s, boolean viaLan) {
+        try {
+            org.json.JSONArray a = new org.json.JSONArray();
+            for (Xfer x : s.files) a.put(new JSONObject().put("name", x.name).put("size", Math.max(0, x.size)));
+            byte[] body = new JSONObject().put("batch", s.id).put("from", deviceName()).put("files", a).toString().getBytes(StandardCharsets.UTF_8);
+            HttpURLConnection h = post("http://" + hp + "/offer", k, viaLan);
+            h.setReadTimeout(8000);
+            h.setRequestProperty("Content-Type", "application/json");
+            try (OutputStream o = h.getOutputStream()) { o.write(body); }
+            h.getResponseCode();
+            h.disconnect();
+        } catch (Exception e) {
+            Log.w("SmartDM", "SHARE offer failed " + e);
+        }
     }
 
     private static boolean reachable(String hp, String k) {
@@ -370,7 +501,7 @@ final class Share {
         }
     }
 
-    private static boolean upload(Context c, String hp, String k, Xfer x, boolean viaLan) {
+    private static boolean upload(Context c, String hp, String k, Session s, int index, Xfer x, boolean viaLan) {
         File tmp = null;
         try {
             if (x.size < 0) {
@@ -378,13 +509,8 @@ final class Share {
                 try (InputStream in = c.getContentResolver().openInputStream(x.uri); OutputStream o = new FileOutputStream(tmp)) { Store.copy(in, o); }
                 x.size = tmp.length();
             }
-            URL u = new URL("http://" + hp + "/file?name=" + URLEncoder.encode(x.name, "UTF-8"));
-            HttpURLConnection h = (HttpURLConnection) (viaLan ? PcLink.lan().openConnection(u) : u.openConnection());
-            h.setConnectTimeout(5000);
-            h.setReadTimeout(180000);
-            h.setRequestMethod("POST");
-            h.setDoOutput(true);
-            h.setRequestProperty("X-SmartDM-Code", k);
+            HttpURLConnection h = post("http://" + hp + "/file?name=" + URLEncoder.encode(x.name, "UTF-8") + "&batch=" + URLEncoder.encode(s.id, "UTF-8") + "&i=" + index, k, viaLan);
+            s.current = h;
             h.setRequestProperty("Content-Type", "application/octet-stream");
             h.setFixedLengthStreamingMode(x.size);
             File src = tmp != null ? tmp : x.file;
@@ -392,7 +518,11 @@ final class Share {
                  OutputStream o = h.getOutputStream()) {
                 byte[] b = new byte[256 * 1024];
                 int n;
-                while ((n = in.read(b)) > 0) { o.write(b, 0, n); x.done += n; }
+                while ((n = in.read(b)) > 0) {
+                    if (s.cancel) { h.disconnect(); return false; }
+                    o.write(b, 0, n);
+                    x.done += n;
+                }
             }
             int st = h.getResponseCode();
             h.disconnect();

@@ -91,22 +91,23 @@
       <div class="muted">একই Wi-Fi বা হটস্পটে থাকা ফোন আর পিসির মধ্যে ফাইল দেওয়া-নেওয়া। ইন্টারনেট বা MB লাগে না।</div>
       <div class="sdmx-modes"><button class="btn green" id="sdmxModeRecv">নিন</button><button class="btn ghost" id="sdmxModeSend">পাঠান</button></div>
       <div id="sdmxRecv">
+        <div class="sdmx-panels" id="sdmxIn"></div>
         <div class="frow"><label class="chk"><input type="checkbox" id="sdmxPhOn"> নেওয়া চালু রাখুন</label><span class="grow"></span><span class="muted" id="sdmxPhState"></span></div>
         <div id="sdmxPhBody" hidden><div class="sdmx-ph"><div id="sdmxQr" class="sdmx-qr"></div><div><div class="muted">ফোনের SmartDM-এ নিচের "শেয়ার" ট্যাব → "পাঠান" → ফাইল বাছুন → "QR স্ক্যান করে যুক্ত করুন"। স্ক্যান না হলে ঠিকানা আর কোড লিখুন:</div>
           <div class="sdmx-kv"><span>পিসির ঠিকানা</span><b id="sdmxPhAddr"></b></div><div class="sdmx-kv"><span>কোড</span><b id="sdmxPhCode"></b></div>
           <button class="btn ghost" id="sdmxPhNew" style="margin-top:8px">নতুন কোড (আগের ফোনগুলো আর পাঠাতে পারবে না)</button></div></div>
           <div class="warn" style="margin-top:12px">ফোন পিসি না পেলে: Windows Security → Firewall & network protection → Allow an app through firewall-এ SmartDM-এর Private আর Public দুটো ঘরেই টিক আছে কিনা দেখুন।</div>
           <div class="muted" style="margin-top:10px"><span>ফাইল জমা হবে:</span> <b id="sdmxInDir"></b></div></div>
-        <div class="sdmx-list" id="sdmxIn"></div>
       </div>
       <div id="sdmxSend" hidden>
+        <div class="sdmx-panels" id="sdmxOut"></div>
+        <div class="frow" id="sdmxCancelRow" hidden><span class="grow"></span><button class="btn ghost" id="sdmxCancel">পাঠানো বাতিল করুন</button></div>
         <div class="frow"><button class="btn" id="sdmxPick">ফাইল বাছুন</button><button class="btn ghost" id="sdmxPickClear">বাছা বাদ দিন</button><span class="grow"></span><span class="muted" id="sdmxPicked"></span></div>
         <div class="muted" style="margin-top:12px">যে ফোন বা পিসিতে পাঠাবেন সেখানে "নিন" চালু করুন। তারপর খুঁজুন চেপে বাছুন, অথবা ঠিকানা লিখুন, আর সেখানে দেখানো কোড দিন।</div>
         <div class="frow" style="margin-top:8px"><button class="btn ghost" id="sdmxFind">কাছের যন্ত্র খুঁজুন</button><span class="sdmx-found" id="sdmxFound"></span></div>
         <div class="frow"><span class="lbl">ঠিকানা</span><input id="sdmxToAddr" class="in" placeholder="192.168.0.5:6801"></div>
         <div class="frow"><span class="lbl">কোড</span><input id="sdmxToCode" class="in" maxlength="12"></div>
         <div class="frow"><span class="grow"></span><button class="btn green" id="sdmxSendGo">পাঠান</button></div>
-        <div class="sdmx-list" id="sdmxOut"></div>
       </div>
       <div class="err" id="sdmxPhErr"></div><div class="dfoot"><div class="grow"></div><button class="btn green" id="sdmxPhClose">বন্ধ</button></div></dialog>`));
 
@@ -144,23 +145,62 @@
       q('#sdmxModeRecv').className = 'btn ' + (send ? 'ghost' : 'green'); q('#sdmxModeSend').className = 'btn ' + (send ? 'green' : 'ghost');
     };
     q('#sdmxModeRecv').onclick = () => mode(false); q('#sdmxModeSend').onclick = () => mode(true);
-    const rows = (box, list) => {
-      box.textContent = '';
-      for (const t of list) {
-        const r = document.createElement('div'); r.className = 'sdmx-row';
-        const n = document.createElement('span'); n.className = 'sdmx-name'; n.textContent = t.name; n.title = t.name;
-        const s = document.createElement('small'); s.textContent = t.state === 'done' ? '✔ ' + fmt(t.size) : t.state === 'failed' ? '✖ হয়নি' : t.state === 'waiting' ? 'অপেক্ষায়' : (t.size ? Math.floor(t.done / t.size * 100) : 0) + '%';
-        r.append(n, s);
-        if (t.path && t.state === 'done') { r.classList.add('open'); r.onclick = () => dm.shareShow(t.path); }
-        box.appendChild(r);
+    // ===== অগ্রগতির কার্ড =====
+    // লেখাগুলো আলাদা টুকরোয়, যাতে ভাষা বদলালে অনুবাদ হয়
+    const node = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; };
+    const clock = (sec) => { sec = Math.max(0, Math.round(sec)); const h = Math.floor(sec / 3600), m = Math.floor(sec % 3600 / 60); return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(sec % 60).padStart(2, '0'); };
+    const bar = (pct, cls) => { const b = node('div', 'sdmx-bar' + (cls ? ' ' + cls : '')), i = node('i'); i.style.width = pct + '%'; b.appendChild(i); return b; };
+    const pair = (label, value) => { const p = node('span', 'sdmx-pair'); p.append(node('small', '', label), node('b', '', value)); return p; };
+    const card = (t) => {
+      const fin = t.finished, bad = fin && t.failed > 0;
+      const c = node('div', 'sdmx-card' + (fin ? (bad ? ' bad' : ' good') : ''));
+      const head = node('div', 'sdmx-head'), left = node('div', 'sdmx-title');
+      left.append(node('b', '', fin ? (bad ? (t.cancelled ? 'বাতিল করা হয়েছে' : 'কিছু ফাইল হয়নি') : t.dir === 'in' ? 'সব ফাইল এসে গেছে' : 'সব ফাইল গেছে') : t.dir === 'in' ? 'ফাইল নেওয়া হচ্ছে' : 'ফাইল পাঠানো হচ্ছে'));
+      if (t.peer) left.append(node('small', '', t.peer));
+      head.append(left, node('span', 'sdmx-pct', t.percent + '%'));
+      const stats = node('div', 'sdmx-stats');
+      stats.append(pair(t.dir === 'in' ? 'এসেছে' : 'গেছে', fmt(t.done) + ' / ' + fmt(t.total)), pair('ফাইল', t.ok + ' / ' + t.files.length));
+      if (fin) stats.append(pair('সময় লেগেছে', clock(t.elapsed / 1000)), pair('গড় গতি', fmt(t.average) + '/s'));
+      else stats.append(pair('গতি', t.speed ? fmt(t.speed) + '/s' : '—'), pair('বাকি সময়', t.speed ? clock(t.eta) : '—'));
+      c.append(head, bar(t.percent), stats);
+      const list = node('div', 'xf-list');
+      for (const f of t.files.slice(0, 100)) {
+        const r = node('div', 'xf-row ' + f.state), line = node('div', 'xf-line');
+        const n = node('span', 'xf-name', f.name); n.title = f.name;
+        const st = f.state === 'done' ? '✔ ' + fmt(f.size) : f.state === 'failed' ? '✖ হয়নি' : f.state === 'waiting' ? 'অপেক্ষায়' : f.size && f.done >= f.size ? 'সেভ হচ্ছে…' : fmt(f.done) + ' / ' + fmt(f.size);
+        line.append(n, node('small', '', st)); r.appendChild(line);
+        if (f.state === 'running') r.appendChild(bar(f.size ? Math.min(100, f.done / f.size * 100) : 0, 'thin'));
+        if (t.dir === 'in' && f.path && f.state === 'done') { r.classList.add('open'); r.dataset.path = f.path; }
+        list.appendChild(r);
       }
+      c.appendChild(list);
+      return c;
     };
-    setInterval(async () => {
+    const drawn = new WeakMap();
+    const panels = (box, sessions) => {
+      const show = sessions.filter((t, i) => i === 0 || !t.finished);
+      const key = JSON.stringify(show.map((t) => [t.id, t.done, t.speed, t.eta, t.finished, t.files.map((f) => f.state)]));
+      if (drawn.get(box) === key) return; // শেষ হওয়া কার্ড বারবার না আঁকা, যাতে ক্লিক ফসকে না যায়
+      drawn.set(box, key);
+      const top = box.querySelector('.xf-list'), y = top ? top.scrollTop : 0;
+      box.replaceChildren(...show.map(card));
+      const now = box.querySelector('.xf-list'); if (now) now.scrollTop = y;
+    };
+    const update = async () => {
       if (!q('#sdmxDlgPhone').open) return;
       const l = await dm.shareLists();
-      rows(q('#sdmxIn'), l.incoming); rows(q('#sdmxOut'), l.outgoing);
+      panels(q('#sdmxIn'), l.incoming); panels(q('#sdmxOut'), l.outgoing);
+      q('#sdmxCancelRow').hidden = !l.outgoing.some((t) => !t.finished);
       q('#sdmxInDir').textContent = l.dir;
-    }, 700);
+    };
+    setInterval(update, 500);
+    q('#sdmxIn').onclick = (e) => { const r = e.target.closest('[data-path]'); if (r) dm.shareShow(r.dataset.path); };
+    q('#sdmxCancel').onclick = () => dm.shareCancel();
+    // ফাইল আসা শুরু হলে পর্দাটা নিজে খোলে (অন্য কোনো জানালা খোলা না থাকলে)
+    dm.onShareIncoming(async () => {
+      if (!q('#sdmxDlgPhone').open) { if (document.querySelector('dialog[open]')) return; showPhone(await dm.phone()); q('#sdmxDlgPhone').showModal(); }
+      mode(false); await update(); q('#sdmxDlgPhone').scrollTop = 0;
+    });
     const picked = (names) => { q('#sdmxPicked').textContent = names.length ? '✔ ' + names.length : ''; q('#sdmxPicked').title = names.join('\n'); };
     q('#sdmxPick').onclick = async () => picked(await dm.sharePick(false));
     q('#sdmxPickClear').onclick = async () => picked(await dm.sharePick(true));
@@ -174,7 +214,7 @@
         box.appendChild(b);
       }
     };
-    const ERR = { code: 'কোড মেলেনি। অন্য যন্ত্রে দেখানো কোডটা দিন।', unreachable: 'যন্ত্রটা পাওয়া যায়নি। দুটো একই Wi-Fi-তে আছে কিনা আর সেখানে "নিন" চালু কিনা দেখুন।', nofile: 'আগে ফাইল বাছুন।', old: 'অন্য যন্ত্রের SmartDM পুরনো। সেটা আপডেট করুন।', some: 'কিছু ফাইল যায়নি। আবার পাঠান চাপুন।', busy: 'আগের পাঠানো এখনো চলছে।' };
+    const ERR = { code: 'কোড মেলেনি। অন্য যন্ত্রে দেখানো কোডটা দিন।', unreachable: 'যন্ত্রটা পাওয়া যায়নি। দুটো একই Wi-Fi-তে আছে কিনা আর সেখানে "নিন" চালু কিনা দেখুন।', nofile: 'আগে ফাইল বাছুন।', old: 'অন্য যন্ত্রের SmartDM পুরনো। সেটা আপডেট করুন।', some: 'কিছু ফাইল যায়নি। আবার পাঠান চাপুন।', busy: 'আগের পাঠানো এখনো চলছে।', cancelled: 'পাঠানো বাতিল করা হয়েছে।' };
     q('#sdmxSendGo').onclick = async () => {
       q('#sdmxPhErr').textContent = '';
       const r = await dm.shareSend(q('#sdmxToAddr').value, q('#sdmxToCode').value);

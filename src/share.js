@@ -58,12 +58,23 @@ function hello(addr, code, timeout = 4000) {
   });
 }
 
-function sendFile(addr, code, file, onProgress = () => {}) {
+// অন্য যন্ত্রকে আগেই তালিকাটা জানানো; পুরনো ভার্সন না বুঝলেও ফাইল যায়
+function offer(addr, code, batch, files) {
+  return new Promise((resolve) => {
+    const body = Buffer.from(JSON.stringify({ batch, from: os.hostname().slice(0, 40), files }));
+    const req = http.request({ ...hostPort(addr), method: 'POST', path: '/offer', headers: { 'X-SmartDM-Code': norm(code), 'Content-Type': 'application/json', 'Content-Length': body.length }, timeout: 8000 }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode === 200)); });
+    req.on('timeout', () => req.destroy(new Error('timeout')));
+    req.on('error', () => resolve(false));
+    req.end(body);
+  });
+}
+
+function sendFile(addr, code, file, onProgress = () => {}, { batch, index, signal } = {}) {
   return new Promise((resolve) => {
     let size;
     try { const st = fs.statSync(file); if (!st.isFile()) return resolve(false); size = st.size; } catch (e) { return resolve(false); }
     let done = 0;
-    const req = http.request({ ...hostPort(addr), method: 'POST', path: '/file?name=' + encodeURIComponent(path.basename(file)), headers: { 'X-SmartDM-Code': norm(code), 'Content-Length': size, 'Content-Type': 'application/octet-stream' } }, (res) => {
+    const req = http.request({ ...hostPort(addr), method: 'POST', signal, path: '/file?name=' + encodeURIComponent(path.basename(file)) + (batch ? '&batch=' + encodeURIComponent(batch) + '&i=' + index : ''), headers: { 'X-SmartDM-Code': norm(code), 'Content-Length': size, 'Content-Type': 'application/octet-stream' } }, (res) => {
       res.resume(); res.on('end', () => resolve(res.statusCode === 200));
     });
     req.setTimeout(180000, () => req.destroy(new Error('timeout'))); // অন্য প্রান্ত বড় ফাইল গুছিয়ে উত্তর দিতে সময় নেয়
@@ -75,4 +86,4 @@ function sendFile(addr, code, file, onProgress = () => {}) {
   });
 }
 
-module.exports = { find, hello, sendFile, hostPort, broadcasts };
+module.exports = { find, hello, offer, sendFile, hostPort, broadcasts };
