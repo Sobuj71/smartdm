@@ -1,0 +1,52 @@
+PAIR WITH WIFI AND MOBILE DATA OK: 12-31 12:42:24.565  4220  4328 I SmartDM : PC via Wi-Fi failed: java.net.SocketTimeoutException: failed to connect to /192.168.0.99 (port 6801) from /10.0.2.16 (port 36544) after 3500ms 12-31 12:42:28.141  4220  4328 I SmartDM : PCPAIR ok 10.0.2.2:6801 12-31 12:42:28.239  4220  4328 I SmartDM : PCSEND null 
+PC RECEIVED LINK OK
+PAIR OVER THE DEFAULT ROUTE (WIFI OFF) OK: 12-31 12:42:42.448  4879  4915 I SmartDM : PCPAIR ok 10.0.2.2:6801 12-31 12:42:42.457  4879  4915 I SmartDM : PCSEND null 
+NO WIFI MESSAGE OK: 12-31 12:42:49.933  5127  5161 I SmartDM : PCPAIR failed: This phone isn't on Wi-Fi. Join the same Wi-Fi or router as the PC (or connect the PC to this phone's hotspot). 
+PC OFF MESSAGE OK: 12-31 12:43:08.703  5485  5519 I SmartDM : PC via Wi-Fi failed: java.net.SocketTimeoutException: failed to connect to /192.168.0.99 (port 6801) from /10.0.2.16 (port 53774) after 3500ms 12-31 12:43:12.230  5485  5519 I SmartDM : PC via Wi-Fi failed: java.net.ConnectException: Failed to connect to /10.0.2.2:6801 12-31 12:43:12.240  5485  5519 I SmartDM : PCPAIR failed: Couldn't reach the PC. Check 
+---- SmartDM log ----
+--------- beginning of main
+12-31 12:43:05.051  5485  5485 I SmartDM : HUB loaded items=0 done=0
+12-31 12:43:05.245  5485  5508 I SmartDM : GATE open
+12-31 12:43:05.534  5485  5510 I SmartDM : YT ready
+12-31 12:43:08.440  5485  5537 I SmartDM : MUSIC search ytmusic n=30 q=top hits 2026
+12-31 12:43:08.703  5485  5519 I SmartDM : PC via Wi-Fi failed: java.net.SocketTimeoutException: failed to connect to /192.168.0.99 (port 6801) from /10.0.2.16 (port 53774) after 3500ms
+12-31 12:43:12.230  5485  5519 I SmartDM : PC via Wi-Fi failed: java.net.ConnectException: Failed to connect to /10.0.2.2:6801
+12-31 12:43:12.240  5485  5519 I SmartDM : PCPAIR failed: Couldn't reach the PC. Check that both are on the same Wi-Fi, "Receive" is on there, and Windows Firewall allows SmartDM.
+shot 90-share-receive
+PC TO PHONE OK
+shot 91-share-received
+PHONE TO PC OK
+shot 92-share-sent
+shot 93-share-dark
+shot 97-receiving-progress
+PROGRESS RECEIVE OK
+shot 98-received-summary
+AUTO CLOSE OK
+shot 99-sending-progress
+PROGRESS SEND OK
+shot 99b-sent-summary
+PICKER PHOTOS OK
+shot 80-picker-photos
+shot 81-picker-chosen
+shot 82-picker-apps
+LINK CONNECT OK
+shot 83-phone-connected
+photos 6
+downloaded photo_1.png, photo_2.png
+videos 0
+music 0
+apps 1
+files 3
+LINK DONE
+PC BROWSES PHONE OK
+shot 84-phone-after-browse
+PC DISCONNECT OK
+shot 85-phone-disconnected
+RECEIVED FILE IN DOWNLOADS OK
+shot 94-downloads-received
+QR SCANNER OK: 12-31 12:45:22.838  7249  7249 I SmartDM : SCAN camera open 1280x720
+shot 95-qr-scanner
+shot 96-share-buttons
+---- SmartDM share log ----
+---- SmartDM log (music) ----
+result FAIL=0
