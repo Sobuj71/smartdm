@@ -4,10 +4,9 @@ package com.mohammadia.smartdm;
 final class TxMore {
     static void load() {
         // লগইন দিয়ে প্রাইভেট ভিডিও
-        T.p("err_private_login", "এই ভিডিওটা পাবলিক নয় বা লগইন লাগে, তাই নামানো গেল না।",
-                "This video isn't public or needs a login, so it couldn't be downloaded.");
-        T.p("public_only", "শুধু পাবলিক ভিডিও নামানো যায়।",
-                "Only public videos can be downloaded.");
+        T.p("err_private_login", "ভিডিওটা পাবলিক নয়। SmartDM-এর ব্রাউজার ট্যাবে ওই সাইটে লগইন করে আবার চেষ্টা করুন, যে ভিডিও আপনি দেখতে পান সেটা নামবে।",
+                "This video isn't public. Log in to that site in SmartDM's Browser tab and try again; videos you can see will download.");
+        T.p("public_only", "প্রাইভেট ভিডিওর জন্য ব্রাউজার ট্যাবে লগইন করে নিন।", "For private videos, log in from the Browser tab first.");
         T.p("br_note", "Facebook, Instagram বা TikTok অ্যাপ থেকেও সরাসরি নামাতে পারেন: ভিডিওর Share → SmartDM। বন্ধুদের বা গ্রুপের ভিডিও নামাতে এখানে লগইন করে নিন।",
                 "You can also download from the Facebook, Instagram or TikTok app: Share → SmartDM. Log in here to download friends' or group videos.");
 
@@ -69,14 +68,12 @@ final class TxMore {
         T.p("wa_how", "নজর বন্ধ করতে পাশের মুছুন চিহ্নে চাপুন।", "Tap the delete icon to stop watching.");
 
         // ব্রাউজার ও গোপনীয়তা
-        T.p("s_browser", "গোপনীয়তা",
-                "Privacy");
+        T.p("s_browser", "ব্রাউজার ও গোপনীয়তা", "Browser & privacy");
         T.p("s_adblock", "বিজ্ঞাপন বন্ধ", "Block ads");
         T.p("s_adblock_hint", "ভেতরের ব্রাউজারে বিজ্ঞাপন আর হঠাৎ খুলে যাওয়া পাতা আটকায়", "Blocks ads and pop-ups in the built-in browser");
-        T.p("s_login", "আগের লগইন দিয়ে নামান",
-                "Use earlier browser login");
-        T.p("s_login_hint", "আগে অ্যাপের ব্রাউজারে কোনো সাইটে লগইন করা থাকলে সেটা দিয়ে নামাবে। বন্ধ করলে আর ব্যবহার হবে না।",
-                "If you logged in to a site in the app's old browser, downloads can still use it. Turn off to stop using it.");
+        T.p("s_login", "ব্রাউজারের লগইন দিয়ে নামান", "Use browser login");
+        T.p("s_login_hint", "ব্রাউজার ট্যাবে Facebook বা অন্য সাইটে লগইন থাকলে বন্ধুদের বা গ্রুপের ভিডিওও নামবে। লগইন তথ্য ফোনের বাইরে যায় না।",
+                "If you're logged in to Facebook or another site in the Browser tab, friends' and group videos download too. Login data stays on the phone.");
         T.p("s_vault", "গোপন ফোল্ডার", "Private folder");
         T.p("s_vault_hint", "%d টা ফাইল আছে। ডাউনলোড তালিকায় \"গোপন 🔒\" চাপুন; ফাইলে লম্বা চাপ দিয়ে \"গোপন ফোল্ডারে রাখুন\"।",
                 "%d files. Tap \"Private 🔒\" in the downloads list; long-press a file to move it in.");

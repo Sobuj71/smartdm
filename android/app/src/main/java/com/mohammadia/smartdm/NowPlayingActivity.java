@@ -36,6 +36,7 @@ public class NowPlayingActivity extends Activity {
     SurfaceView surf;
     ProgressBar spin;
     TextView title, artist, pos, dur, errText, speedChip, sleepChip, modeChip;
+    LinearLayout ytmBtn;
     ImageView bgArt;
     View bgShade;
     TextView repeatOne;
@@ -90,7 +91,7 @@ public class NowPlayingActivity extends Activity {
         lbl.setGravity(Gravity.CENTER);
         lbl.setLetterSpacing(0.08f);
         top.addView(lbl, Ui.lpw(1));
-        top.addView(new View(this), Ui.lp(Ui.dp(42), Ui.dp(42)));   // নাম মাঝখানে রাখতে
+        top.addView(Ui.iconBtn(this, Icon.HISTORY, Pal.text, 42, v -> startActivity(new Intent(this, HistoryActivity.class).putExtra("kind", History.PLAY))));
         col.addView(top);
 
         // ছবি বা ভিডিও
@@ -131,6 +132,11 @@ public class NowPlayingActivity extends Activity {
         errText = Ui.text(this, "", 12.5f, Pal.red, false);
         errText.setVisibility(View.GONE);
         col.addView(errText, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 6, 0, 0));
+        // SmartDM-এর প্লেয়ার না পারলে: একই গান YouTube Music-এর নিজের পাতায়, আপনার অ্যাকাউন্টে
+        ytmBtn = Ui.button(this, Icon.PLAY, T.s("mu_open_ytm"), 1, v -> YtAccount.openInBrowser(this, YtAccount.musicUrl(PlayerService.current())));
+        ytmBtn.setVisibility(View.GONE);
+        col.addView(ytmBtn, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 8, 0, 0));
+
         // চলার দাগ
         seek = new SeekBar(this);
         seek.setProgressTintList(android.content.res.ColorStateList.valueOf(Pal.accent));
@@ -302,7 +308,8 @@ public class NowPlayingActivity extends Activity {
         dur.setText(t(d));
         String err = PlayerService.error;
         errText.setVisibility(err != null && !PlayerService.loading ? View.VISIBLE : View.GONE);
-        if (err != null) errText.setText((err.equals(T.s("cant_play")) ? err : T.s("cant_play") + ": " + err));
+        if (err != null) errText.setText((err.equals(T.s("cant_play")) ? err : T.s("cant_play") + ": " + err) + " • " + T.s("mu_try_ytm"));
+        ytmBtn.setVisibility(err != null && !PlayerService.loading && Music.ytId(t.url) != null ? View.VISIBLE : View.GONE);
         speedChip.setText(String.format(Locale.US, "%.2gx", PrefsX.speed()));
         long left = PlayerService.sleepAt - System.currentTimeMillis();
         sleepChip.setText(PlayerService.sleepEndOfTrack ? T.s("mu_sleep_end") : PlayerService.sleepAt > 0 && left > 0 ? T.f("mu_sleep_left", (int) Math.ceil(left / 60000.0)) : T.s("mu_sleep"));

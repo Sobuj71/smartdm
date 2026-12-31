@@ -292,6 +292,7 @@ public class PlayerService extends Service {
                 noisy(true);
                 notifyNow();
                 updateSession();
+                if (!t.isLocal()) History.add(History.PLAY, t.title, t.url, t.artist, t.thumb);
                 android.util.Log.i(Music.TAG, "PLAYER playing id=" + t.id + " video=" + video + " waited=" + (System.currentTimeMillis() - loadStart) + "ms");
                 h.removeCallbacks(prefetchR);
                 h.postDelayed(prefetchR, 2500);   // এই গান চালু হলো, এবার পরের গানের ঠিকানা আগে থেকে
@@ -452,6 +453,7 @@ public class PlayerService extends Service {
         loadArt(n);
         notifyNow();
         updateSession();
+        if (!n.isLocal()) History.add(History.PLAY, n.title, n.url, n.artist, n.thumb);
         android.util.Log.i(Music.TAG, "PLAYER playing id=" + n.id + " video=false waited=" + (System.currentTimeMillis() - loadStart) + "ms ready=1");
         h.removeCallbacks(prefetchR);
         h.postDelayed(prefetchR, 2500);
