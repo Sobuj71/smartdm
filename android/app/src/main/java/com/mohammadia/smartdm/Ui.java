@@ -124,19 +124,19 @@ public final class Ui {
         b.setGravity(Gravity.CENTER);
         b.setPadding(dp(10), dp(10), dp(10), dp(10));
         int fg;
-        if (style == 0) { b.setBackground(grad(Pal.accent, Pal.dark ? 0xFF67E8F9 : 0xFF06B6D4, 12)); fg = Pal.onAccent; }
-        else if (style == 1) { b.setBackground(round(Pal.dark ? 0x22F05252 : 0x10DC2626, 12, Pal.red, 1.4f)); fg = Pal.red; }
-        else { b.setBackground(round(Pal.dark ? 0x10FFFFFF : 0xFFFFFFFF, 12, Pal.stroke, 1.2f)); fg = Pal.text; }
+        if (style == 0) { b.setBackground(grad(Pal.accent, Pal.accent2, 24)); fg = Pal.onAccent; }
+        else if (style == 1) { b.setBackground(round(Pal.tint(Pal.red, 0x18), 24, Pal.tint(Pal.red, 0x99), 1.2f)); fg = Pal.red; }
+        else { b.setBackground(round(Pal.card2, 24, Pal.stroke, 1)); fg = Pal.text; }
         if (iconType > 0) {
             ImageView iv = new ImageView(c);
             int ic = style == 0 ? iconType : iconType;
-            iv.setImageDrawable(new Icon(ic, style == 0 ? (Pal.dark ? 0xFF062530 : 0xFF0B3B49) : fg));
+            iv.setImageDrawable(new Icon(ic, fg));
             b.addView(iv, margins(lp(dp(20), dp(20)), 0, 0, 7, 0));
         }
         TextView t = one(c, label, 14.5f, fg, true);
         t.setEllipsize(TextUtils.TruncateAt.END);
         b.addView(t);
-        press(b, 12);
+        press(b, 24);
         b.setOnClickListener(l);
         return b;
     }
@@ -153,7 +153,7 @@ public final class Ui {
 
     public static LinearLayout card(Context c) {
         LinearLayout l = col(c);
-        l.setBackground(round(Pal.card, 18, Pal.stroke, 1));
+        l.setBackground(round(Pal.card, 24, Pal.stroke, 1));
         l.setPadding(dp(16), dp(14), dp(16), dp(14));
         return l;
     }
@@ -163,7 +163,7 @@ public final class Ui {
         s.setChecked(on);
         int[][] st = {{android.R.attr.state_checked}, {}};
         s.setThumbTintList(new ColorStateList(st, new int[]{Pal.dark ? 0xFFFFFFFF : 0xFFFFFFFF, Pal.dark ? 0xFFCBD5E1 : 0xFFFFFFFF}));
-        s.setTrackTintList(new ColorStateList(st, new int[]{Pal.accent, Pal.dark ? 0xFF334155 : 0xFFCBD5E1}));
+        s.setTrackTintList(new ColorStateList(st, new int[]{Pal.accent, Pal.dark ? 0xFF3A3A4E : 0xFFCBD5E1}));
         s.setOnCheckedChangeListener(l);
         return s;
     }
@@ -172,7 +172,7 @@ public final class Ui {
     public static TextView badge(Context c, String ext, float sizeDp) {
         TextView t = one(c, ext.length() > 4 ? ext.substring(0, 4) : ext, sizeDp / 4.2f, Pal.accent, true);
         t.setGravity(Gravity.CENTER);
-        t.setBackground(round(Pal.dark ? 0xFF10243A : 0xFFE0F5FA, sizeDp / 4.5f, Pal.dark ? 0xFF1E4C66 : 0xFFB6E3EE, 1.2f));
+        t.setBackground(round(Pal.tint(Pal.accent, 0x22), sizeDp / 4.5f, Pal.tint(Pal.accent, 0x55), 1.2f));
         t.setLayoutParams(lp(dp(sizeDp), dp(sizeDp)));
         return t;
     }

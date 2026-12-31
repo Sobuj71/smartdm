@@ -96,6 +96,10 @@ final class Tx {
         T.p("sh_saving", "সেভ হচ্ছে…", "Saving…");
         T.p("sh_waiting", "অপেক্ষায়", "Waiting");
         T.p("sh_cancel", "পাঠানো বাতিল করুন", "Cancel sending");
+        T.p("gl_month", "এ মাসে ডাউনলোডে গেছে", "Downloaded this month");
+        T.p("gl_days", "শেষ হওয়া ফাইল, গত ১০ দিন", "Finished files, last 10 days");
+        T.p("gl_idle", "এখন কিছু নামছে না", "Nothing is downloading");
+        T.p("gl_files", "%dটা ফাইল", "%d files");
         T.p("sh_title", "পাঠান / নিন", "Send / Receive");
         T.p("sh_sub", "একই Wi-Fi বা হটস্পটের ফোন আর পিসির সাথে। ইন্টারনেট বা MB লাগে না।", "With phones and PCs on the same Wi-Fi or hotspot. No internet or mobile data needed.");
         T.p("sh_send", "পাঠান", "Send");

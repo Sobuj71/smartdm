@@ -121,6 +121,8 @@ public final class Views {
 
         public Mini(Context c) { super(c); }
 
+        private float shown = -1;
+
         public void set(float f, int col) { frac = f; color = col; invalidate(); }
 
         @Override protected void onDraw(Canvas c) {
@@ -129,7 +131,10 @@ public final class Views {
             paint.setShader(null);
             paint.setColor(Pal.track);
             c.drawRoundRect(r, h / 2, h / 2, paint);
-            float x = w * Math.max(0, Math.min(1, frac));
+            // বার লাফিয়ে না গিয়ে মসৃণভাবে এগোয়
+            if (shown < 0 || frac < shown || Math.abs(frac - shown) < 0.002f || !android.animation.ValueAnimator.areAnimatorsEnabled()) shown = frac;
+            else { shown += (frac - shown) * 0.12f; postInvalidateOnAnimation(); }
+            float x = w * Math.max(0, Math.min(1, shown));
             if (x > 0) {
                 r.set(0, 0, Math.max(h, x), h);
                 if (color == 0) paint.setShader(new LinearGradient(0, 0, Math.max(h, x), 0, Pal.accent2, Pal.accent, Shader.TileMode.CLAMP));

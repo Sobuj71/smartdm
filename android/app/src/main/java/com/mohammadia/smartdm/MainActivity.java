@@ -30,8 +30,9 @@ public class MainActivity extends Activity {
     TabShare tSh;
     MiniPlayer mini;
     DoneBanner banner;
-    View navBar, navLine;
+    View navBar;
     long selfStart;   // নিজের পাতা খোলার সময় (তখন ভাসমান ভিডিও নয়)
+    static final int NAV_OFF = 0xFF5E5B72;
     static final int[] ORDER = {0, 1, 5, 3};   // নিচের সারিতে ট্যাবের ক্রম
     int tab;
     final LinearLayout[] navItems = new LinearLayout[6];
@@ -91,6 +92,7 @@ public class MainActivity extends Activity {
         if (i.hasExtra("test_share_receive")) {   // ঠিক করা কোডে "নিন" চালু
             try { Share.start(this, i.getStringExtra("test_share_receive")); } catch (Exception e) { android.util.Log.i("SmartDM", "SHARE start failed " + e); }
         }
+        if (i.hasExtra("test_share_mode")) { int m = i.getIntExtra("test_share_mode", 0); h.postDelayed(() -> { select(5); tSh.open(m); }, 800); }
         if (i.hasExtra("test_link")) {   // "ঠিকানা|কোড": পিসির সাথে যুক্ত হওয়া
             String[] q = i.getStringExtra("test_link").split("\\|");
             h.postDelayed(() -> { select(5); tSh.testConnect(q[0], q[1]); }, 800);
@@ -200,7 +202,6 @@ public class MainActivity extends Activity {
 
     void build() {
         LinearLayout root = Ui.col(this);
-        root.setBackgroundColor(Pal.bg);
         content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(Ui.MATCH, 0, 1));
         if (banner == null) banner = new DoneBanner(this);
@@ -208,41 +209,38 @@ public class MainActivity extends Activity {
         root.addView(banner.view);
         mini = new MiniPlayer(this);
         root.addView(mini.view);
-        navLine = Ui.hline(this);
-        root.addView(navLine);
         LinearLayout nav = Ui.row(this);
         navBar = nav;
-        nav.setBackgroundColor(Pal.dark ? Pal.bg2 : Pal.card);
-        nav.setPadding(Ui.dp(4), Ui.dp(6), Ui.dp(4), Ui.dp(6));
+        nav.setBackground(Ui.round(Pal.dark ? 0xFFF1F0F6 : 0xFFFFFFFF, 34));
+        nav.setElevation(Ui.dp(8));
+        nav.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(6), Ui.dp(6));
         int[] icons = {Icon.DOWNLOAD, Icon.GLOBE, 0, Icon.GEAR, 0, Icon.SHARE};
         String[] names = {T.s("tab_downloads"), T.s("tab_browser"), null, T.s("tab_settings"), null, T.s("tab_share")};
         for (int i : ORDER) {
             final int k = i;
             LinearLayout it = Ui.col(this);
             it.setGravity(Gravity.CENTER);
-            it.setPadding(0, Ui.dp(2), 0, Ui.dp(2));
-            FrameLayout pill = new FrameLayout(this);
-            pill.setTag("pill");
+            it.setPadding(0, Ui.dp(7), 0, Ui.dp(6));
             ImageView iv = new ImageView(this);
             iv.setTag("icon");
-            pill.addView(iv, new FrameLayout.LayoutParams(Ui.dp(24), Ui.dp(24), Gravity.CENTER));
-            it.addView(pill, Ui.lp(Ui.dp(50), Ui.dp(32)));
-            TextView tv = Ui.one(this, names[i], 11.5f, Pal.sub, false);
+            it.addView(iv, Ui.lp(Ui.dp(21), Ui.dp(21)));
+            TextView tv = Ui.one(this, names[i], 11.5f, NAV_OFF, false);
             tv.setTag("label");
-            it.addView(tv, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 3, 0, 0));
+            it.addView(tv, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 2, 0, 0));
             it.setTag(icons[i]);
-            Ui.press(it, 14);
+            Ui.press(it, 28);
             it.setOnClickListener(v -> select(k));
             navItems[i] = it;
             nav.addView(it, Ui.lpw(1));
         }
-        root.addView(nav);
+        root.addView(nav, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 14, 4, 14, 10));
         setContentView(root);
     }
 
     void select(int k) {
         boolean queue = k == 2;
         if (k != 1 && k != 3 && k != 5) k = 0;
+        boolean changed = k != tab || content.getChildCount() == 0;
         tab = k;
         content.removeAllViews();
         View v;
@@ -263,12 +261,13 @@ public class MainActivity extends Activity {
             LinearLayout it = navItems[i];
             ImageView iv = it.findViewWithTag("icon");
             TextView tv = it.findViewWithTag("label");
-            View pill = it.findViewWithTag("pill");
-            pill.setBackground(on ? Ui.round(Pal.glow, 16) : null);
-            iv.setImageDrawable(new Icon((Integer) it.getTag(), on ? Pal.accent : Pal.sub, on && i == 0));
-            tv.setTextColor(on ? Pal.accent : Pal.sub);
+            it.setBackground(on ? Ui.round(0xFF191726, 28) : null);
+            Ui.press(it, 28);
+            iv.setImageDrawable(new Icon((Integer) it.getTag(), on ? 0xFFFFFFFF : NAV_OFF));
+            tv.setTextColor(on ? 0xFFFFFFFF : NAV_OFF);
             tv.setTypeface(null, on ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
         }
+        if (changed && k != 1) Glass.enter(v);
         if (mini != null) mini.refresh();
         if (k == 1 && tBr != null) tBr.onShown();
         else { chrome(true); Pal.window(this); }
@@ -279,7 +278,6 @@ public class MainActivity extends Activity {
         if (navBar == null) return;
         int v = show ? View.VISIBLE : View.GONE;
         navBar.setVisibility(v);
-        navLine.setVisibility(v);
         if (mini != null) { mini.suppressed = !show; mini.refresh(); }
     }
 

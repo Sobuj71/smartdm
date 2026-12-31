@@ -54,7 +54,7 @@ public class Icon extends Drawable {
                     c.drawRoundRect(new RectF(3, 9, 21, 21), 3, 3, p);
                     p.setStyle(Paint.Style.STROKE);
                     int col = p.getColor();
-                    p.setColor(0xFF062530);
+                    p.setColor(Pal.onAccent);
                     line(c, 12, 4, 12, 16); line(c, 8, 12, 12, 16); line(c, 16, 12, 12, 16);
                     p.setColor(col);
                     line(c, 12, 2, 12, 9);

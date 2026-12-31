@@ -204,7 +204,7 @@ public class TabBrowser {
         TextView t = Ui.one(a, label, 14.5f, main ? Pal.onAccent : 0xFFFFFFFF, true);
         t.setGravity(Gravity.CENTER);
         t.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(18), Ui.dp(12));
-        t.setBackground(main ? Ui.grad(Pal.accent, Pal.dark ? 0xFF67E8F9 : 0xFF06B6D4, 26) : Ui.grad(0xFFDB2777, 0xFF7C3AED, 26));
+        t.setBackground(main ? Ui.grad(Pal.accent, Pal.accent2, 26) : Ui.grad(0xFFDB2777, 0xFF7C3AED, 26));
         t.setCompoundDrawablePadding(Ui.dp(8));
         Icon di = new Icon(icon, main ? Pal.onAccent : 0xFFFFFFFF);
         di.setBounds(0, 0, Ui.dp(20), Ui.dp(20));
@@ -218,7 +218,7 @@ public class TabBrowser {
     LinearLayout buildBar() {
         LinearLayout b = Ui.row(a);
         b.setPadding(Ui.dp(8), Ui.dp(8), Ui.dp(6), Ui.dp(7));
-        b.setBackgroundColor(Pal.dark ? Pal.bg2 : Pal.card);
+        b.setBackgroundColor(Pal.solid);
         boolean compact = PrefsX.barCompact();
         if (!compact) {
             b.addView(Ui.iconBtn(a, Icon.BACK, Pal.text, 38, v -> { if (web.canGoBack()) web.goBack(); }));
@@ -341,7 +341,7 @@ public class TabBrowser {
     static String hex(int c) { return String.format("#%06X", c & 0xFFFFFF); }
 
     void loadHome() {
-        String bg = hex(Pal.bg), card = hex(Pal.card), tx = hex(Pal.text), sub = hex(Pal.sub), st = hex(Pal.stroke), ac = hex(Pal.accent), ac2 = hex(Pal.accent2);
+        String bg = hex(Pal.bg), card = hex(Pal.solid), tx = hex(Pal.text), sub = hex(Pal.sub), st = hex(Pal.dark ? 0xFF35354A : 0xFFE2DEEC), ac = hex(Pal.accent), ac2 = hex(Pal.accent2);
         StringBuilder b = new StringBuilder();
         b.append("<html><head><meta name=viewport content='width=device-width,initial-scale=1'><style>")
                 .append("*{box-sizing:border-box}body{margin:0;background:").append(bg).append(";color:").append(tx).append(";font-family:sans-serif;padding:18px 16px 90px}")
@@ -470,7 +470,7 @@ public class TabBrowser {
         boolean same = t == tile;
         if (t == null) forceAddr = false;
         tile = t;
-        if (!same && t != null) appColor = parse(t[2], Pal.card);
+        if (!same && t != null) appColor = parse(t[2], Pal.solid);
         if (!same) { if (t != null) appBar = buildAppBar(); layout(); paintStatus(); }
         if (url.startsWith("https://smartdm.local") && barsHidden) bars(true);
     }
@@ -556,7 +556,7 @@ public class TabBrowser {
     void showSplash(String[] t) {
         if (t == null || !PrefsX.appMode()) return;
         splash.removeAllViews();
-        int col = parse(t[2], Pal.card);
+        int col = parse(t[2], Pal.solid);
         splash.setBackgroundColor(col);
         LinearLayout c = Ui.col(a);
         c.setGravity(android.view.Gravity.CENTER);

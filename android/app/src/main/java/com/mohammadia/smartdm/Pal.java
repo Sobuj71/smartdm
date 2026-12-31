@@ -11,7 +11,7 @@ import android.view.WindowInsetsController;
 /** ডার্ক আর লাইট মোডের রং */
 public final class Pal {
     public static boolean dark = true;
-    public static int bg, bg2, card, card2, stroke, text, sub, muted, accent, accent2, onAccent, green, red, amber, gold, track, glow;
+    public static int bg, bg2, card, card2, stroke, text, sub, muted, accent, accent2, onAccent, green, red, amber, gold, track, glow, solid;
 
     public static boolean wantDark(Context c) {
         String t = Prefs.theme();
@@ -24,24 +24,30 @@ public final class Pal {
     public static void apply(Context c) {
         dark = wantDark(c);
         if (dark) {
-            bg = 0xFF0A1020; bg2 = 0xFF0D1528; card = 0xFF131C30; card2 = 0xFF1A2440; stroke = 0xFF26324C;
-            text = 0xFFF1F5F9; sub = 0xFF9AA8BD; muted = 0xFF64748B; accent = 0xFF22D3EE; accent2 = 0xFF3B82F6;
-            onAccent = 0xFF062530; green = 0xFF22C55E; red = 0xFFF05252; amber = 0xFFF59E0B; gold = 0xFFF5B841;
-            track = 0xFF22304A; glow = 0x3322D3EE;
+            // কার্ডগুলো আধা-স্বচ্ছ, পেছনের রঙিন আলো (Ambient) দেখা যায়
+            bg = 0xFF0F0F17; bg2 = 0xFF1A1A28; card = 0x17FFFFFF; card2 = 0x22FFFFFF; stroke = 0x2EFFFFFF;
+            text = 0xFFF5F4FA; sub = 0xFFB7B5C8; muted = 0xFF85839A; accent = 0xFFFF9457; accent2 = 0xFFF06A4F;
+            onAccent = 0xFF2A1206; green = 0xFF34D399; red = 0xFFFF6B6B; amber = 0xFFFBBF24; gold = 0xFFF5B841;
+            track = 0x2BFFFFFF; glow = 0x33FF9457; solid = 0xFF22222F;
         } else {
-            bg = 0xFFF3F6FB; bg2 = 0xFFFFFFFF; card = 0xFFFFFFFF; card2 = 0xFFEEF2F8; stroke = 0xFFD9E1EC;
-            text = 0xFF0F172A; sub = 0xFF526077; muted = 0xFF8A97AB; accent = 0xFF0891B2; accent2 = 0xFF2563EB;
-            onAccent = 0xFFFFFFFF; green = 0xFF16A34A; red = 0xFFDC2626; amber = 0xFFD97706; gold = 0xFFC88A12;
-            track = 0xFFE2E8F0; glow = 0x220891B2;
+            bg = 0xFFF5F3F9; bg2 = 0xFFFFFFFF; card = 0xB8FFFFFF; card2 = 0xCCFFFFFF; stroke = 0x1F2A2140;
+            text = 0xFF17141F; sub = 0xFF55516A; muted = 0xFF8A869C; accent = 0xFFD9560F; accent2 = 0xFFC23A2A;
+            onAccent = 0xFFFFFFFF; green = 0xFF15803D; red = 0xFFDC2626; amber = 0xFFB45309; gold = 0xFFC88A12;
+            track = 0x1F2A2140; glow = 0x22D9560F; solid = 0xFFFFFFFF;
         }
     }
+
+    /** কোনো রঙের হালকা আভা (বাছা সারি, ব্যানার) */
+    static int tint(int color, int alpha) { return (color & 0x00FFFFFF) | (alpha << 24); }
 
     @SuppressWarnings("deprecation")
     public static void window(Activity a) {
         Window w = a.getWindow();
-        w.setStatusBarColor(bg);
-        w.setNavigationBarColor(dark ? bg2 : card);
-        w.getDecorView().setBackgroundColor(bg);
+        // অবস্থা-বার আর নিচের বার স্বচ্ছ, যাতে আলোটা পুরো পর্দায় থাকে
+        w.setStatusBarColor(0);
+        w.setNavigationBarColor(0);
+        android.graphics.drawable.Drawable now = w.getDecorView().getBackground();
+        if (!(now instanceof Ambient) || ((Ambient) now).dark != dark) w.setBackgroundDrawable(new Ambient(dark));
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController c = w.getInsetsController();
             if (c != null) {

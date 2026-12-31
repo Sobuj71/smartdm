@@ -53,7 +53,6 @@ public class PickActivity extends Activity {
         if (k != null) kind = k;
 
         LinearLayout root = Ui.col(this);
-        root.setBackgroundColor(Pal.bg);
         LinearLayout bar = Ui.row(this);
         bar.setPadding(Ui.dp(8), Ui.dp(10), Ui.dp(12), Ui.dp(4));
         bar.addView(Ui.iconBtn(this, Icon.BACK, Pal.text, 40, v -> finish()));
@@ -243,7 +242,7 @@ public class PickActivity extends Activity {
         FrameLayout f = new FrameLayout(this);
         f.setBackgroundColor(Pal.card2);
         f.addView(picture(e, ImageView.ScaleType.CENTER_CROP), new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
-        if (on) { View dim = new View(this); dim.setBackgroundColor(0x5522D3EE); f.addView(dim); }
+        if (on) { View dim = new View(this); dim.setBackgroundColor(Pal.tint(Pal.accent, 0x66)); f.addView(dim); }
         if (kind.equals(Media.VIDEOS)) {
             TextView s = Ui.one(this, "▶ " + Fmt.size(e.size), 11, 0xFFFFFFFF, true);
             s.setBackgroundColor(0x88000000);

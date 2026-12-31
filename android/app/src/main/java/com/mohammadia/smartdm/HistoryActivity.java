@@ -35,7 +35,6 @@ public class HistoryActivity extends Activity {
         Pal.window(this);
         kind = getIntent().getIntExtra("kind", History.WEB);
         LinearLayout root = Ui.col(this);
-        root.setBackgroundColor(Pal.bg);
         LinearLayout bar = Ui.row(this);
         bar.setPadding(Ui.dp(8), Ui.dp(10), Ui.dp(8), Ui.dp(6));
         bar.addView(Ui.iconBtn(this, Icon.BACK, Pal.text, 40, v -> finish()));
