@@ -1,5 +1,5 @@
 // SmartDM Web: ডাউনলোড প্রক্সি (Range সাপোর্টসহ) + স্ট্যাটিক সাইট + ভিজিটর/ব্যবহারের হিসাব
-import { FILES, APK, RELEASE_BASE, json, later, countable, statsStub, statsApi, fromR2, android, crossSite, parseTarget, probe, proxy, DL_KIND } from './core.js';
+import { FILES, json, later, countable, statsStub, statsApi, fromR2, unavailable, crossSite, parseTarget, probe, proxy, DL_KIND } from './core.js';
 import { call } from './stats.js';
 
 export default {
@@ -18,10 +18,8 @@ export default {
     if (FILES[u.pathname]) {
       if (!['GET', 'HEAD'].includes(req.method)) return json({ error: 'method' }, 405);
       if (countable(req, u)) { const st = statsStub(env); if (st) later(ctx, call(st, 'download', DL_KIND[u.pathname])); }
-      try { const r = await fromR2(req, env, FILES[u.pathname], u); if (r) return r; } catch (e) { /* R2-তে সমস্যা হলে GitHub থেকে */ }
-      if (APK[u.pathname]) { try { return await android(req, u); } catch (e) { return json({ error: 'সংযোগ ব্যর্থ: ' + (e.message || e) }, 502); } }
-      if (u.searchParams.has('check')) return json({ ok: false, size: 0, from: 'github' });
-      return new Response(null, { status: 302, headers: { Location: RELEASE_BASE + FILES[u.pathname].file, 'Cache-Control': 'no-store' } });
+      try { const r = await fromR2(req, env, FILES[u.pathname], u); if (r) return r; } catch (e) { /* নিচে জানানো হয় */ }
+      return unavailable(req, u);
     }
     if (u.pathname === '/api/probe' || u.pathname === '/api/dl') {
       if (!['GET', 'HEAD'].includes(req.method)) return json({ error: 'method' }, 405);

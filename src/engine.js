@@ -11,6 +11,7 @@ const { spawn, execFile, spawnSync } = require('child_process');
 const crypto = require('crypto');
 const netMod = require('net');
 const zip = require('./zip');
+const { extractZip } = require('./unzip');
 const torrent = require('./torrent');
 const rpc = require('./rpc');
 const links = require('./links');
@@ -200,9 +201,11 @@ class DownloadManager extends EventEmitter {
     try {
       const arr = JSON.parse(fs.readFileSync(this.stateFile, 'utf8'));
       for (const it of arr) {
-        if (it.status === 'downloading' || it.status === 'queued') it.status = 'paused';
+        // অ্যাপ বা PC বন্ধের সময় চলছিল/লাইনে ছিল: চিহ্ন থাকে, resumeInterrupted() আবার চালায়
+        if (it.status === 'downloading' || it.status === 'queued') { if (it.type !== 'live') it.autoResume = true; it.status = 'paused'; }
         if (it.status === 'waiting') it.retryAt = 0; // অপেক্ষার ডাউনলোড চালুর পর আবার দেখা হবে
         it.speed = 0;
+        if (it.unzip && it.unzip.state === 'busy') it.unzip = { state: 'fail', error: 'অ্যাপ বন্ধ হওয়ায় ZIP পুরোটা খোলা হয়নি' };
         // অ্যাপ বন্ধ হওয়ার সময় চলতে থাকা লাইভ রেকর্ড: যতটুকু ধরা হয়েছিল সেটাই ফাইল
         if (it.type === 'live' && it.recording) this._salvageLive(it);
         this.items.set(it.id, it);
@@ -284,7 +287,7 @@ class DownloadManager extends EventEmitter {
     return { id: i.id, url: i.url, filename: i.filename, dir: i.dir, size: i.size, type: i.type, status: i.status, error: i.error,
       downloaded: own ? i.downloaded || 0 : done, percent: own ? i.percent || 0 : (i.size > 0 ? Math.min(100, (done / i.size) * 100) : 0),
       speed: i.speed || 0, eta: (i.speed > 0 && i.size > 0) ? Math.max(0, (i.size - (own ? i.downloaded || 0 : done)) / i.speed) : 0, format: i.format || null, scheduledAt: i.scheduledAt || null, createdAt: i.createdAt, resumable: i.resumable,
-      inQueue: !!i.inQueue, scan: i.scan || null, finishedAt: i.finishedAt || null, wait: i.status === 'waiting' ? i.wait || null : null, subs: !!i.subs,
+      inQueue: !!i.inQueue, scan: i.scan || null, unzip: i.unzip || null, finishedAt: i.finishedAt || null, wait: i.status === 'waiting' ? i.wait || null : null, subs: !!i.subs,
       conns: i.status !== 'downloading' ? 0 : i.segments ? i.segments.filter((g) => g.end >= 0 && g.downloaded < g.end - g.start + 1).length : i.conns || 0,
       secs: i.secs || 0, check: i.check || null, seeds: i.status === 'downloading' ? i.seeds || 0 : 0,
       limit: i.limit || 0, note: i.note || '', category: i.category || '', maxSeg: i.maxSeg || 0,
@@ -292,7 +295,8 @@ class DownloadManager extends EventEmitter {
       segs: !own && i.segments && i.size > 0 ? i.segments.map((g) => [g.start / i.size, (g.end - g.start + 1) / i.size, Math.min(1, g.downloaded / (g.end - g.start + 1))]) : null };
   }
 
-  _emit(i) { this.emit('update', this._view(i)); this._saveSoon(); }
+  // মুছে ফেলা ডাউনলোডের পেছনের কাজ পরে শেষ হলেও তাকে আর তালিকায় ফেরত পাঠানো হয় না
+  _emit(i) { if (this.items.get(i.id) !== i) return; this.emit('update', this._view(i)); this._saveSoon(); }
 
   async add({ url, filename, dir, headers = {}, video = false, scheduledAt = null, referrer, cookie, format, user, pass, queue = false, subs = false, note = '', category = '', maxSegments = 0, limit = 0, paused = false, hash = '', record = false, zipEntry = null, subLangs: wantSubs = null, audioLang = '', cut = null, headerText = '', insecure = false }) {
     url = (url || '').trim();
@@ -452,8 +456,18 @@ class DownloadManager extends EventEmitter {
     return { promise, stop: () => done && done() };
   }
 
+  // অন্য যন্ত্র থেকে নেওয়া ফাইল (পাঠান / নিন): তালিকায় সম্পন্ন হিসেবে
+  addReceived(file, size) {
+    const id = crypto.randomBytes(5).toString('hex');
+    const it = { id, url: '', type: 'file', dir: path.dirname(file), filename: path.basename(file), headers: {}, status: 'done', createdAt: Date.now(), finishedAt: Date.now(),
+      format: null, size, downloaded: size, segments: null, speed: 0, scheduledAt: null, resumable: false, note: '', category: '', maxSeg: 0, limit: 0 };
+    this.items.set(id, it);
+    this._emit(it);
+    return this._view(it);
+  }
+
   redownload(id) {
-    const it = this.items.get(id); if (!it) return;
+    const it = this.items.get(id); if (!it || !it.url) return; // লিংক ছাড়া ফাইল (নেওয়া): মুছে ফেলা যাবে না
     const c = this.ctl.get(id); if (c) this._abort(c);
     if (it.type === 'torrent' || it.type === 'ftp') torrent.removeFiles(it.dir, it.tfiles);
     it.check = null; it.secs = 0;
@@ -612,7 +626,21 @@ class DownloadManager extends EventEmitter {
 
   _activeCount() { return [...this.items.values()].filter((i) => i.status === 'downloading').length; }
 
+  // PC রিস্টার্ট বা অ্যাপ বন্ধে থেমে যাওয়া ডাউনলোড আবার চালু (নিজে "বিরতি" দেওয়াগুলো নয়)
+  resumeInterrupted() {
+    let n = 0;
+    for (const it of this.items.values()) {
+      if (!it.autoResume) continue;
+      delete it.autoResume;
+      if (it.status === 'paused') { it.status = 'queued'; it.error = null; n++; this._emit(it); }
+    }
+    this._saveSoon();
+    if (n) this._pump();
+    return n;
+  }
+
   _pump() {
+    if (this.stopped) return; // বন্ধ হওয়ার সময় নতুন কিছু শুরু নয়
     if (this.capReached()) { if ([...this.items.values()].some((i) => i.status === 'queued')) this._holdForCap(); return; }
     for (const it of this.items.values()) {
       if (this._activeCount() >= this.settings.maxActive) break;
@@ -638,15 +666,36 @@ class DownloadManager extends EventEmitter {
   }
 
   remove(id, deleteFile = false) {
-    const it = this.items.get(id); if (!it) return;
+    const it = this.items.get(id);
+    if (!it) { this.emit('removed', id); return; } // পর্দায় থেকে যাওয়া পুরনো সারিও সরে যায়
     const c = this.ctl.get(id);
     if (c) this._abort(c);
     this.items.delete(id); this.ctl.delete(id);
-    if (deleteFile && (it.type === 'torrent' || it.type === 'ftp')) torrent.removeFiles(it.dir, it.tfiles);
-    else if (deleteFile && it.filename) {
-      for (const p of [path.join(it.dir, it.filename), path.join(it.dir, it.filename + '.sdm')]) { try { fs.unlinkSync(p); } catch (e) { /* ignore */ } }
+    if (deleteFile) {
+      // চলতে থাকা ডাউনলোডের ফাইল তখনও খোলা থাকে (বিশেষ করে Windows-এ), তাই কাজ থামার পরে মোছা
+      if (c && c.finished) {
+        let wiped = false; const once = () => { if (wiped) return; wiped = true; clearTimeout(t); this._deleteFiles(it); };
+        const t = setTimeout(once, 5000); c.finished.then(once);
+      } else this._deleteFiles(it);
     }
     this.emit('removed', id); this.saveNow();
+  }
+
+  _deleteFiles(it, tries = 0) {
+    if (it.type === 'torrent' || it.type === 'ftp') return torrent.removeFiles(it.dir, it.tfiles);
+    const paths = it.filename ? [path.join(it.dir, it.filename), path.join(it.dir, it.filename + '.sdm')] : [];
+    if (it.type === 'zip' && it.filename) paths.push(path.join(it.dir, it.filename + '.part'));
+    // yt-dlp-র অর্ধেক নামা টুকরো (.part, .ytdl, .f137.mp4); একই নামের অন্য ডাউনলোড থাকলে হাত দেওয়া হয় না
+    if (it.type === 'video' && it.vstem && ![...this.items.values()].some((o) => o.vstem === it.vstem && o.dir === it.dir)) {
+      try {
+        for (const n of fs.readdirSync(it.dir)) {
+          if (n.startsWith(it.vstem + '.') && /^\.(f[\w-]+\.|temp\.)\w+|\.(part|ytdl)$|\.part-Frag\d+/.test(n.slice(it.vstem.length))) paths.push(path.join(it.dir, n));
+        }
+      } catch (e) { /* ফোল্ডার নেই */ }
+    }
+    let busy = false;
+    for (const p of paths) try { fs.unlinkSync(p); } catch (e) { if (e.code !== 'ENOENT') busy = true; }
+    if (busy && tries < 5) setTimeout(() => this._deleteFiles(it, tries + 1), 700);
   }
 
   _abort(c) {
@@ -657,9 +706,10 @@ class DownloadManager extends EventEmitter {
   }
 
   async _start(it) {
-    const c = { aborted: false, reqs: new Set(), bytesTick: 0, fd: null, proc: null };
+    const c = { aborted: false, reqs: new Set(), live: new Map(), past: [], bytesTick: 0, fd: null, proc: null };
     this.ctl.set(it.id, c);
-    it.status = 'downloading'; it.error = null; this._emit(it);
+    let finished; c.finished = new Promise((r) => (finished = r));
+    it.status = 'downloading'; it.error = null; it.unzip = null; this._emit(it);
     try {
       // ব্রাউজার থেকে সরাসরি আসা লাইভ .m3u8: সাধারণ ভিডিওর বদলে রেকর্ড
       if (it.type === 'video' && this.settings.ffmpegPath && live.isM3u8(it.url) && await live.isLivePlaylist(open, it.url, it.headers).catch(() => false)) it.type = 'live';
@@ -677,6 +727,7 @@ class DownloadManager extends EventEmitter {
       }
     } finally {
       if (c.fd) { try { await c.fd.close(); } catch (e) { /* ignore */ } }
+      finished();
       this.ctl.delete(it.id);
       this._emit(it); this.saveNow();
       if (it.status === 'done' && !c.aborted && it.expect) { try { await this.verify(it.id, it.expect); } catch (e) { /* ফোল্ডার হলে যাচাই হয় না */ } }
@@ -768,6 +819,35 @@ class DownloadManager extends EventEmitter {
     return ns;
   }
 
+  // যে কানেকশন থেমে গেছে বা বাকিগুলোর তুলনায় অনেক ধীর, সেটা কেটে একই জায়গা থেকে নতুন কানেকশন খোলা (IDM-এর মতো)।
+  // সব কানেকশন সমান ধীর হলে (লাইনই ধীর) কিছু করা হয় না। স্পিড সীমা থাকলেও না।
+  _dropSlow(it, c, now = Date.now()) {
+    const every = this.settings.slowCheckMs || 8000;
+    if (!c.checkedAt) { c.checkedAt = now; return 0; }
+    const span = now - c.checkedAt;
+    if (span < every) return 0;
+    c.checkedAt = now;
+    const seen = [];
+    for (const [seg, l] of c.live) {
+      if (now - l.since >= span) seen.push({ seg, l, rate: (seg.downloaded - l.mark) / span }); // পুরো সময় ধরে চলছে এমনগুলোই
+      l.mark = seg.downloaded;
+    }
+    if (this.settings.speedLimit || it.limit) return 0;
+    const rates = seen.map((x) => x.rate).sort((a, b) => a - b);
+    // তুলনার মাপ: এখনকার আর সদ্য শেষ হওয়া কানেকশনগুলোর মাঝারি গতি
+    const all = rates.filter((r) => r > 0).concat(c.past).sort((a, b) => a - b);
+    if (all.length >= 3) c.typical = all[Math.floor(all.length / 2)];
+    if (!c.typical) return 0;
+    let n = 0;
+    for (const { seg, l, rate } of seen) {
+      const left = seg.end - seg.start + 1 - seg.downloaded;
+      if (rate >= c.typical / 4 || left < 256 * 1024 || (seg._drops || 0) >= 4) continue;
+      seg._drops = (seg._drops || 0) + 1; n++;
+      c.live.delete(seg); l.res.destroy(); // _runSegment বাকি অংশটা আবার চায়
+    }
+    return n;
+  }
+
   async _runSegment(it, c, seg) {
     const total = () => (seg.end >= 0 ? seg.end - seg.start + 1 : Infinity); // ভাগ হলে seg.end কমে যায়, তাই প্রতিবার নতুন করে হিসাব
     let fails = 0;
@@ -791,7 +871,13 @@ class DownloadManager extends EventEmitter {
         if (whole && it.size > 0 && +whole[1] !== it.size) { res.destroy(); throw new Error('সার্ভারের ফাইল বদলে গেছে, "আবার ডাউনলোড" করুন'); }
         if (!it.finalUrl) it.finalUrl = res.finalUrl;
         // শুরু থেকে আবার নামাতে হলে অল্প অগ্রগতিতে চেষ্টার হিসাব মুছে না যায়, নইলে অনন্তকাল ডেটা খরচ হতে পারে
-        await this._pipeSegment(it, c, seg, res, total, () => { if (it.resumable) fails = 0; });
+        if (it.resumable) c.live.set(seg, { res, mark: seg.downloaded, mark0: seg.downloaded, since: Date.now() }); // ধীর কানেকশন চেনার জন্য
+        try { await this._pipeSegment(it, c, seg, res, total, () => { if (it.resumable) fails = 0; }); }
+        finally {
+          const l = c.live.get(seg); c.live.delete(seg);
+          // শেষ হওয়া কানেকশনের গতি মনে রাখা: শেষের দিকে একটাই কানেকশন থাকলে তুলনার জন্য লাগে
+          if (l && !c.aborted && Date.now() - l.since > 300) { c.past.push((seg.downloaded - l.mark0) / (Date.now() - l.since)); if (c.past.length > 8) c.past.shift(); }
+        }
         c.reqs.delete(res);
         if (seg.end < 0) break; // অজানা সাইজ: স্ট্রিম শেষ
         if (!it.resumable && !c.aborted && seg.downloaded < total()) throw new Error('Connection reset');
@@ -977,7 +1063,88 @@ class DownloadManager extends EventEmitter {
     try { const size = fs.statSync(path.join(it.dir, it.filename)).size; if (size > 0) { it.status = 'done'; it.size = it.downloaded = size; it.percent = 100; it.finishedAt = Date.now(); } } catch (e) { /* ফাইল নেই */ }
   }
 
+  // ===== নাম বদলানো =====
+  // শেষ হওয়া ডাউনলোডের ফাইল; আগে থেকে থাকা কোনো ফাইলের ওপর কখনো লেখা হয় না
+  rename(id, name) {
+    const it = this.items.get(id);
+    if (!it || it.status !== 'done' || it.type === 'torrent' || (it.type === 'ftp' && (it.tfiles || []).length > 1) || (it.unzip && it.unzip.state === 'busy') || it.scan === 'scanning') throw new Error('এই ফাইলের নাম এখন বদলানো যাবে না');
+    const old = it.filename && this.resolveFile(it);
+    if (!old || !fs.statSync(old).isFile()) throw new Error('ফাইলটা পাওয়া যায়নি');
+    const typed = String(name || '').trim();
+    if (!typed.replace(/\./g, '').trim()) throw new Error('নতুন নাম দিন');
+    let next = sanitize(typed);
+    if (!next) throw new Error('নতুন নাম দিন');
+    const ext = path.extname(it.filename);
+    if (ext && ext.length <= 8 && !path.extname(next)) next += ext; // এক্সটেনশন না লিখলে আগেরটা থাকে
+    if (next === it.filename) return this._view(it);
+    const to = path.join(it.dir, next), taken = 'এই নামে ফাইল আগে থেকেই আছে';
+    const onlyCase = next.toLowerCase() === it.filename.toLowerCase();
+    if (!onlyCase) {
+      const reserved = [...this.items.values()].some((o) => o !== it && o.status !== 'done' && o.dir === it.dir && String(o.filename).toLowerCase() === next.toLowerCase());
+      if (reserved || fs.existsSync(to) || fs.existsSync(to + '.sdm')) throw new Error(taken);
+    }
+    try {
+      if (onlyCase) fs.renameSync(old, to);
+      else {
+        // link() আগে থেকে থাকা ফাইলের ওপর লেখে না (rename() লিখত)
+        let linked = false;
+        try { fs.linkSync(old, to); linked = true; } catch (e) { if (e.code === 'EEXIST') throw new Error(taken); }
+        if (linked) { try { fs.unlinkSync(old); } catch (e) { fs.unlinkSync(to); throw e; } }
+        else { if (fs.existsSync(to)) throw new Error(taken); fs.renameSync(old, to); } // FAT32/exFAT-এ link হয় না
+      }
+    } catch (e) {
+      if (e.message === taken) throw e;
+      throw new Error('নাম বদলানো গেল না। ফাইলটা অন্য কোনো প্রোগ্রামে খোলা থাকলে বন্ধ করে আবার চেষ্টা করুন।');
+    }
+    it.filename = next;
+    if (it.tfiles && it.type === 'ftp') it.tfiles = [next];
+    delete it.vstem; // পুরনো নামের টুকরো-ফাইলের হিসাব আর লাগে না
+    this._emit(it); this.saveNow();
+    return this._view(it);
+  }
+
+  // ===== ব্যাকআপ থেকে তালিকা ফেরানো =====
+  // আগের কোনো ডাউনলোড বদলায় না বা মোছে না; অসমাপ্তগুলো বিরতিতে থাকে, নিজে চালু হয় না
+  importItems(list) {
+    let added = 0;
+    const same = (a, b) => a.url === b.url && a.dir === b.dir && a.filename === b.filename;
+    for (const raw of list) {
+      const it = { ...raw };
+      if (this.items.has(it.id) || [...this.items.values()].some((o) => same(o, it))) continue;
+      it.headers = {}; it.speed = 0; it.createdAt = +it.createdAt || Date.now(); it.size = +it.size || 0;
+      it.filename = sanitize(it.filename || '') || '';
+      if (it.status !== 'done') {
+        it.status = 'paused';
+        it.scheduledAt = null; it.inQueue = false;
+        // একই নামের ফাইল থাকলে (অন্য কিছু হতে পারে) নতুন নামে শুরু, যাতে কিছু চাপা না পড়ে
+        if (it.filename && (it.type === 'file' || it.type === 'zip') && fs.existsSync(path.join(it.dir, it.filename))) { it.filename = this._freeName(it.dir, it.filename); it.segments = null; it.downloaded = 0; it.percent = 0; }
+        else if (it.filename && it.segments && !fs.existsSync(path.join(it.dir, it.filename + '.sdm'))) { it.segments = null; it.downloaded = 0; it.percent = 0; }
+      }
+      this.items.set(it.id, it);
+      this._emit(it); added++;
+    }
+    this.saveNow();
+    return added;
+  }
+
   // ===== ফাইল যাচাই (হ্যাশ) =====
+  // নামানো শেষ হওয়া .zip পাশের ফোল্ডারে খোলা; অন্য কিছু হলে কিছুই করে না
+  canUnzip(id) {
+    const it = this.items.get(id);
+    if (!it || it.status !== 'done' || !/\.zip$/i.test(it.filename || '') || (it.unzip && it.unzip.state === 'busy') || (it.check && !it.check.ok)) return false;
+    try { return fs.statSync(path.join(it.dir, it.filename)).isFile(); } catch (e) { return false; }
+  }
+
+  async unzip(id) {
+    if (!this.canUnzip(id)) return false;
+    const it = this.items.get(id);
+    it.unzip = { state: 'busy' }; this._emit(it);
+    try { it.unzip = { state: 'done', dir: await extractZip(path.join(it.dir, it.filename)) }; }
+    catch (e) { it.unzip = { state: 'fail', error: e.code === 'ENOSPC' ? 'ডিস্কে জায়গা কম, তাই ZIP খোলা হয়নি' : e.message || String(e) }; }
+    this._emit(it); this.saveNow();
+    return it.unzip.state === 'done';
+  }
+
   async hashOf(id, algo = 'sha256') {
     const it = this.items.get(id); if (!it) throw new Error('পাওয়া যায়নি');
     const f = this.resolveFile(it) || path.join(it.dir, it.filename || '');
@@ -1087,7 +1254,7 @@ class DownloadManager extends EventEmitter {
       const range = it.cut ? ` ${it.cut[0]}s-${it.cut[1]}s` : ''; // অংশের নাম আলাদা, যাতে পুরো ভিডিওর ফাইলের ওপর না পড়ে
       const tpl = 'download:SDM %(progress._percent_str)s|%(progress.downloaded_bytes)s|%(progress.total_bytes)s|%(progress.total_bytes_estimate)s|%(progress.speed)s';
       const args = ['--no-playlist', '--newline', '--no-colors', '--no-simulate', '-P', it.dir, '-o', `%(title).150B [%(id)s]${range}.%(ext)s`,
-        '--progress-template', tpl, '--print', 'after_move:SDMFILE %(filepath)s', '--print', 'pre_process:SDMTITLE %(title)s', '--print', 'pre_process:SDMID %(id)s', '--continue', '--progress'];  // --print চুপ করিয়ে দেয়, --progress দিলে স্পিড/শতাংশ আসে
+        '--progress-template', tpl, '--print', 'after_move:SDMFILE %(filepath)s', '--print', 'pre_process:SDMTITLE %(title)s', '--print', 'pre_process:SDMID %(id)s', '--print', 'before_dl:SDMDEST %(filename)s', '--continue', '--progress'];  // --print চুপ করিয়ে দেয়, --progress দিলে স্পিড/শতাংশ আসে
       const yb = this._ytBase(); args.push(...yb.args);
       const hq = /^h(\d{3,4})$/.exec(it.format || ''); if (hq) it.format = this._ytFormat(+hq[1]); // প্লেলিস্টে বাছাই করা মান (h720 ইত্যাদি)
       const mp3 = it.format === 'mp3';
@@ -1121,6 +1288,7 @@ class DownloadManager extends EventEmitter {
           const d = num(dl); this._count(d >= (c.lastDl || 0) ? d - (c.lastDl || 0) : d); c.lastDl = d; // ভিডিও আর অডিও আলাদা নামলে দ্বিতীয়টা শূন্য থেকে শুরু হয়
           it.percent = num(pct); it.downloaded = d; it.size = num(tb) || num(te) || it.size; it.speed = num(sp); c.bytesTick = 0;
         } else if (line.startsWith('SDMFILE ')) { const f = line.slice(8).trim(); it.filename = path.basename(f); it.dir = path.dirname(f); }
+        else if (line.startsWith('SDMDEST ')) { const f = path.basename(line.slice(8).trim()); it.vstem = f.slice(0, f.length - path.extname(f).length); this._saveSoon(); }
         else if (line.startsWith('SDMID ')) { c.vid = line.slice(6).trim(); }
         else if (line.startsWith('SDMTITLE ')) { if (!it.filename) it.filename = line.slice(9).trim(); }
       };
@@ -1150,15 +1318,17 @@ class DownloadManager extends EventEmitter {
   _tickAll() {
     for (const [id, c] of this.ctl) {
       const it = this.items.get(id); if (!it || it.status !== 'downloading') continue;
+      if (it.type === 'file') this._dropSlow(it, c);
       if (it.type === 'file' || it.type === 'zip') { it.speed = c.bytesTick * 2; c.bytesTick = 0; if (it.segments) for (const g of it.segments) { g.spd = (g._tick || 0) * 2; g._tick = 0; } }
       this.emit('update', this._view(it));
     }
   }
 
   shutdown() {
+    this.stopped = true;
     for (const c of this.ctl.values()) this._abort(c);
     // লাইভ রেকর্ডের ফাইল পরের বার চালুতে গোছানো হবে (it.recording থেকেই যায়)
-    for (const it of this.items.values()) if (it.status === 'downloading') it.status = 'paused';
+    for (const it of this.items.values()) if (it.status === 'downloading' || it.status === 'queued') { if (it.type !== 'live') it.autoResume = true; it.status = 'paused'; it.speed = 0; }
     clearInterval(this._tick); clearInterval(this._sched);
     this.saveNow();
   }
@@ -1245,7 +1415,7 @@ function expandBatch(text, max = 5000) {
 }
 
 // ব্রাউজার এক্সটেনশনের জন্য লোকাল API (শুধু chrome-extension:// অরিজিন)
-function startApi(manager, { port = 6800, onShow, onExtension, onBatch, onAsk, rpcSecret } = {}) {
+function startApi(manager, { port = 6800, onShow, onExtension, onBatch, onAsk, rpcSecret, bundledExt } = {}) {
   const server = http.createServer((req, res) => {
     if (/^\/jsonrpc(\?|$)/.test(req.url)) { // aria2-এর মতো API (rpc.js): চালু থাকলেই, আর গোপন কোড ছাড়া কিছু হয় না
       const secret = rpcSecret ? rpcSecret() : '';
@@ -1276,7 +1446,7 @@ function startApi(manager, { port = 6800, onShow, onExtension, onBatch, onAsk, r
     const fromExt = allowed || !origin;
     if (fromExt && req.headers['x-smartdm-ua']) setBrowserUA(req.headers['x-smartdm-ua']);
     if (fromExt && onExtension) { const m = /[?&]v=([\d.]{1,20})/.exec(req.url) || /^([\d.]{1,20})$/.exec(req.headers['x-smartdm-ver'] || ''); onExtension(m ? m[1] : (req.url === '/ping' ? '1.0.0' : null)); } // পুরনো এক্সটেনশন ভার্সন পাঠায় না
-    if (req.method === 'GET' && /^\/ping(\?|$)/.test(req.url)) return json(200, { ok: true, app: 'SmartDM' });
+    if (req.method === 'GET' && /^\/ping(\?|$)/.test(req.url)) return json(200, { ok: true, app: 'SmartDM', ext: (bundledExt && bundledExt()) || '' });
     if (req.method === 'POST' && req.url === '/batch') { // পেজের সব লিংক (IDM-এর "Download All")
       let body = '';
       req.on('data', (d) => { body += d; if (body.length > 4e6) req.destroy(); });

@@ -58,7 +58,6 @@ public class DetailActivity extends Activity {
 
     void build(Item it) {
         LinearLayout root = Ui.col(this);
-        root.setBackgroundColor(Pal.bg);
 
         // উপরের বার
         LinearLayout top = Ui.row(this);
@@ -111,7 +110,7 @@ public class DetailActivity extends Activity {
 
         // অবস্থার কার্ড
         LinearLayout card = Ui.card(this);
-        card.setBackground(Ui.round(Pal.dark ? 0xFF14233A : Pal.card, 20, Pal.dark ? 0xFF2A4566 : Pal.stroke, 1.2f));
+        card.setBackground(Ui.round(Pal.card, 24, Pal.stroke, 1));
         card.setPadding(Ui.dp(16), Ui.dp(16), Ui.dp(16), Ui.dp(16));
         LinearLayout sr = Ui.row(this);
         statusDot = new Views.Dot(this, Pal.green);
@@ -195,7 +194,7 @@ public class DetailActivity extends Activity {
         // নিচের বার
         root.addView(Ui.hline(this));
         LinearLayout bot = Ui.row(this);
-        bot.setBackgroundColor(Pal.dark ? Pal.bg2 : Pal.card);
+        bot.setBackgroundColor(Pal.card);
         bot.setPadding(Ui.dp(16), Ui.dp(10), Ui.dp(12), Ui.dp(10));
         LinearLayout of = Ui.row(this);
         of.addView(Ui.icon(this, Icon.FOLDER, Pal.accent, 22));
@@ -307,6 +306,8 @@ public class DetailActivity extends Activity {
         pm.getMenu().add(0, 2, 0, T.s("open_folder"));
         if (hasUrl) pm.getMenu().add(0, 3, 0, T.s("restart"));
         if (hasUrl && it.kind == Item.KIND_FILE && it.status != Item.DONE) pm.getMenu().add(0, 7, 0, T.s("gd_relink"));
+        if (Rename.can(it)) pm.getMenu().add(0, 8, 0, T.s("rn_menu"));
+        if (ZipOpen.isZip(it)) pm.getMenu().add(0, 9, 0, T.s("zip_menu"));
         pm.getMenu().add(0, 4, 0, T.s("remove_list"));
         if (it.status == Item.DONE) pm.getMenu().add(0, 5, 0, T.s("delete_file"));
         if (it.status == Item.DONE && it.finalUri != null) pm.getMenu().add(0, 6, 0, T.s("gd_hash"));
@@ -319,6 +320,8 @@ public class DetailActivity extends Activity {
                 case 5: Hub.remove(id, true); finish(); break;
                 case 6: GdUi.verify(this, it); break;
                 case 7: GdUi.relink(this, it); break;
+                case 8: Rename.ask(this, it, this::refresh); break;
+                case 9: ZipOpen.start(this, it); break;
             }
             return true;
         });
@@ -360,7 +363,8 @@ public class DetailActivity extends Activity {
         if (it == null) { finish(); return; }
         name.setText(it.name.isEmpty() ? T.s("st_preparing") : it.name);
         thumb.bind(it);
-        savedAt.setText(Vault.has(it) ? "" : T.f(it.status == Item.DONE ? "sv_at" : "sv_to", SaveDir.label(it.saveDir)));
+        String zip = it.status == Item.DONE ? ZipOpen.line(it.id) : "";
+        savedAt.setText(Vault.has(it) ? "" : T.f(it.status == Item.DONE ? "sv_at" : "sv_to", SaveDir.label(it.saveDir)) + (zip.isEmpty() ? "" : "\n" + zip));
         String[] p = Fmt.speedParts(it.isActive() ? it.speed : 0);
         speedNum.setText(p[0]);
         speedUnit.setText(p[1]);
@@ -417,7 +421,7 @@ public class DetailActivity extends Activity {
             doneRow.setVisibility(done ? View.VISIBLE : View.GONE);
             boolean running = it.isActive() || it.status == Item.QUEUED;
             pauseLabel.setText(running ? T.s(it.kind == Item.KIND_LIVE ? "gd_live_stop" : "pause") : T.s("resume"));
-            pauseIcon.setImageDrawable(new Icon(running ? Icon.PAUSE_CIRCLE : Icon.PLAY, Pal.dark ? 0xFF062530 : 0xFF0B3B49));
+            pauseIcon.setImageDrawable(new Icon(running ? Icon.PAUSE_CIRCLE : Icon.PLAY, Pal.onAccent));
         }
         boolean probed = it.total > 0 || it.done > 0 || it.status == Item.DONE;
         resumeTxt.setText(android.text.Html.fromHtml(T.s("resume_cap") + ": <font color='" + hex(it.resumable ? Pal.green : Pal.amber) + "'>"

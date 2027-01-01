@@ -32,6 +32,11 @@ final class PrefsX {
     static int typeFilter() { return sp().getInt("type_filter", 0); }
     static void typeFilter(int v) { sp().edit().putInt("type_filter", v).apply(); }
 
+    static String sort() { return sp().getString("sort", "date-desc"); }
+    static void sort(String v) { sp().edit().putString("sort", v).apply(); }
+    static boolean autoUnzip() { return sp().getBoolean("auto_unzip", true); }
+    static void autoUnzip(boolean v) { sp().edit().putBoolean("auto_unzip", v).apply(); }
+
     // যুক্ত পিসি
     static final String[] PROFILES = {"", "chrome", "firefox", "safari"};
     static String profile() { return sp().getString("ua_profile", ""); }
@@ -59,6 +64,11 @@ final class PrefsX {
     static void adblock(boolean v) { sp().edit().putBoolean("adblock", v).apply(); }
     static boolean useLogin() { return sp().getBoolean("use_login", true); }
     static void useLogin(boolean v) { sp().edit().putBoolean("use_login", v).apply(); }
+
+    // ব্রাউজারের ভাসমান ডাউনলোড বোতাম কোথায় রাখা (পাতার অনুপাতে; -1 = শুরুর জায়গা)
+    static float fabX() { return sp().getFloat("fab_x", -1f); }
+    static float fabY() { return sp().getFloat("fab_y", -1f); }
+    static void fabPos(float x, float y) { sp().edit().putFloat("fab_x", x).putFloat("fab_y", y).apply(); }
 
     // ব্রাউজারের বার: উপরে না নিচে, আর পুরো না ছোট
     static boolean barBottom() { return sp().getBoolean("bar_bottom", false); }

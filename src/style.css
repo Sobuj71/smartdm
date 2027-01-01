@@ -215,6 +215,14 @@ dialog.wiz{width:920px}
 .sdmx-cap{display:block;height:4px;border-radius:3px;background:var(--seg-bg);overflow:hidden;margin-top:3px}.sdmx-cap i{display:block;height:100%;width:0;background:var(--accent)}
 .sdmx-usage.full .sdmx-cap i{background:var(--danger)}.sdmx-usage.full b{color:var(--danger)}
 .sdmx-tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+#sdmxLink .sdmx-closed{gap:8px}#sdmxLink .sdmx-closed>div:first-child{flex:1;min-width:0}
+#sdmxKinds{grid-template-columns:repeat(6,1fr);gap:6px;margin:8px 0}.sdmx-linkbar{margin:8px 0;--tone:var(--accent)}.sdmx-linkbar small{color:var(--muted)}
+.sdmx-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px;max-height:420px;overflow:auto;padding:2px}
+.sdmx-tile{display:flex;flex-direction:column;gap:3px;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink);cursor:pointer;text-align:left;font:inherit;font-size:11.5px;min-width:0}
+.sdmx-tile.on{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent) inset}
+.sdmx-pic{display:grid;place-items:center;height:92px;border-radius:7px;background:var(--seg-bg);overflow:hidden;color:var(--muted);font-weight:700}
+.sdmx-pic img{width:100%;height:100%;object-fit:cover}
+.sdmx-tname{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sdmx-ph{display:flex;gap:16px;align-items:flex-start;margin-top:12px}
 .sdmx-qr{width:180px;height:180px;flex:none;background:#fff;border-radius:10px;padding:6px}.sdmx-qr svg{width:100%;height:100%}
 .sdmx-kv{display:flex;gap:10px;align-items:baseline;margin-top:10px}.sdmx-kv span{width:100px;color:var(--muted);font-size:12.5px}.sdmx-kv b{font-size:20px;letter-spacing:1px;font-family:ui-monospace,Consolas,monospace}
@@ -253,7 +261,7 @@ body:not(.t-brutal):not(.t-mac) .toolbar .btn:not(.primary):hover{background:var
 .grid th{padding:8px 9px;border-right:1px solid var(--line2)}
 .grid td{padding:7px 9px;border-right:1px solid var(--line2)}
 .grid th:last-child,.grid td:last-child{border-right:0}
-.c-name{width:22%}.c-size{width:12%}.c-st{width:10%}.c-prog{width:17%}.c-spd{width:12%}.c-eta{width:10%}.c-cat{width:10%}.c-q{width:7%}
+.c-name{width:28%}.c-size{width:12%}.c-st{width:10%}.c-prog{width:14%}.c-spd{width:11%}.c-eta{width:9%}.c-cat{width:10%}.c-q{width:6%}
 .fname{gap:8px}
 .ft{width:26px;height:30px}
 .ft.c-video{background:rgba(75,141,240,.16)}.ft.c-music{background:rgba(224,89,122,.16)}.ft.c-program{background:rgba(154,107,234,.18)}.ft.c-compressed{background:rgba(217,154,43,.18)}.ft.c-document{background:rgba(229,128,60,.18)}.ft.c-image{background:rgba(34,169,145,.18)}.ft.c-other{background:transparent}
@@ -439,7 +447,7 @@ body.t-mac dialog.glass .dhead{background:#faf9fb}
 #dlgSched .lbl{width:104px}
 /* ইংরেজি শব্দ লম্বা, তাই একটু বেশি জায়গা */
 html[lang=en] .toolbar .selwrap select{max-width:150px}
-html[lang=en] .c-name{width:19%}html[lang=en] .c-cat{width:12%}html[lang=en] .c-q{width:8%}
+html[lang=en] .c-name{width:26%}html[lang=en] .c-cat{width:11%}html[lang=en] .c-q{width:7%}
 
 /* ZIP-এর ভেতরের ফাইলের তালিকা */
 .ziplist { max-height: 220px; overflow: auto; display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
@@ -450,3 +458,56 @@ html[lang=en] .c-name{width:19%}html[lang=en] .c-cat{width:12%}html[lang=en] .c-
 
 /* ভিডিওর সাবটাইটেল বাছাই */
 .sdmx-subs { display: flex; flex-wrap: wrap; gap: 6px 14px; max-height: 96px; overflow: auto; margin-top: 4px; }
+
+/* তালিকার প্রতিটা সারির বিরতি / আবার চালু / মুছুন বোতাম */
+.fname .ract{margin-left:auto;display:flex;gap:2px;flex:none;overflow:visible}
+.ract button{display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;padding:0;border:1px solid var(--line);border-radius:7px;background:transparent;color:inherit;cursor:pointer}
+.ract button:hover{background:var(--accent-soft);border-color:var(--accent)}
+.ract .i{width:14px;height:14px}
+.ract button[data-r=resume]{color:var(--ok)}.ract button[data-r=del]:hover{color:var(--danger)}
+
+/* লম্বা ফাইলের নাম: দুই লাইনে ভাঙে, পুরোটা মাউস রাখলে দেখা যায় */
+.fname .nmbox{flex:1;min-width:0}
+.fname .nm{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;overflow-wrap:anywhere;line-height:1.35}
+.fname .note{display:block}
+.fname .tags{display:flex;flex-wrap:wrap;gap:4px;margin-top:2px}
+.fname .tag{margin-left:0;white-space:nowrap;text-overflow:ellipsis;max-width:100%}
+/* ছোট জানালায় কিউ কলাম লুকিয়ে নামের জায়গা বাড়ানো */
+@media (max-width:1000px){.grid th:nth-child(8),.grid td:nth-child(8){display:none}.grid th.c-name,html[lang=en] .grid th.c-name{width:34%}}
+.fname .pick,#pickAll{flex:none;width:15px;height:15px;margin:0;accent-color:var(--accent);cursor:pointer}
+#pickAll{vertical-align:-3px;margin-right:8px}
+/* সাজানো আর বাছাইয়ের সারি */
+.listbar{display:flex;align-items:center;gap:12px;flex:none;min-height:30px;margin:-4px 0 -6px;font-size:12.5px}
+.listbar .grow{flex:1}
+.lsort{display:flex;align-items:center;gap:6px;color:var(--muted)}
+.lsort select{height:28px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font:inherit;padding:0 6px}
+.selbar{display:flex;align-items:center;gap:8px}
+.selbar[hidden]{display:none}
+.grid th.sortable{cursor:pointer;user-select:none}
+.grid th.sortable .arrow{font-style:normal;font-size:9px}
+
+/* পাঠান / নিন */
+#sdmxPage { flex: 1; min-width: 0; overflow: auto; padding: 14px 16px 20px; }
+.sdmx-wrap { max-width: 720px; margin: 0 auto; }
+.sdmx-phead { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; } .sdmx-phead h2 { margin: 0; font-size: 18px; }
+.sdmx-closed { display: flex; align-items: center; gap: 12px; border: 1px solid #22c55e; border-radius: 14px; padding: 12px 14px; margin-bottom: 12px; }
+.sdmx-closed div { flex: 1; } .sdmx-closed small { display: block; margin-top: 2px; }
+.side-link.on { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
+.sdmx-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.sdmx-found { display: flex; flex-wrap: wrap; gap: 6px; margin-left: 8px; }
+.sdmx-panels { display: grid; gap: 10px; }
+.sdmx-card { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; --tone: var(--accent); }
+.sdmx-card.good { --tone: #22c55e; } .sdmx-card.bad { --tone: #ef4444; }
+.sdmx-head { display: flex; align-items: center; gap: 10px; }
+.sdmx-title { flex: 1; min-width: 0; display: flex; flex-direction: column; } .sdmx-title small { color: var(--muted); }
+.sdmx-pct { font-size: 30px; font-weight: 800; color: var(--tone); font-variant-numeric: tabular-nums; }
+.sdmx-bar { height: 10px; border-radius: 6px; background: var(--seg-bg); overflow: hidden; margin: 8px 0; }
+.sdmx-bar i { display: block; height: 100%; background: var(--tone); transition: width .4s linear; }
+.sdmx-bar.thin { height: 4px; margin: 4px 0 0; }
+.sdmx-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.sdmx-pair { display: flex; flex-direction: column; } .sdmx-pair small { color: var(--muted); font-size: 11px; } .sdmx-pair b { font-size: 13px; font-variant-numeric: tabular-nums; }
+.xf-list { max-height: 170px; overflow: auto; margin-top: 8px; }
+.xf-row { padding: 5px 2px; } .xf-row.open { cursor: pointer; }
+.xf-row.done small { color: #22c55e; } .xf-row.failed small { color: #ef4444; }
+.xf-line { display: flex; gap: 10px; }
+.xf-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

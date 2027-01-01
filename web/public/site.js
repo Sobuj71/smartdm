@@ -20,7 +20,7 @@
   var ab = document.getElementById('apkBtn'); ab.href = S.android; document.getElementById('apk32').href = S.android32;
   fetch(S.android + '?check=1').then(function (r) { return r.json(); }).then(function (j) {
     if (j.ok) { if (j.size) ab.textContent = '📱 Android APK ডাউনলোড (' + Math.round(j.size / 1048576) + ' MB)'; }
-    else { ab.textContent = 'Android অ্যাপ শীঘ্রই আসছে'; ab.removeAttribute('href'); ab.classList.add('off'); document.getElementById('apkInfo').textContent = 'নতুন ভার্সন প্রকাশ হলেই এখান থেকে নামানো যাবে।'; }
+    else { ab.textContent = 'Android APK এখন পাওয়া যাচ্ছে না'; ab.removeAttribute('href'); ab.classList.add('off'); document.getElementById('apkInfo').textContent = 'কয়েক মিনিট পরে পাতাটা আবার খুলুন।'; }
   }).catch(function () {});
   // সবশেষ Windows ভার্সনের নম্বর (R2-তে থাকলে)
   fetch(S.installer + '?check=1').then(function (r) { return r.json(); }).then(function (j) {

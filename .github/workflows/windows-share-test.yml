@@ -1,0 +1,26 @@
+name: Windows send and receive test
+on:
+  push:
+    branches: ['fix/**', 'feat/**']
+    paths: ['src/**', 'test/win/share-e2e.js', '.github/workflows/windows-share-test.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  e2e:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm ci
+      - run: npm test
+      - run: node test/win/share-e2e.js share-shots
+      - name: প্রিভিউ শাখায় ছবি রাখা (অন্য Windows পরীক্ষার মতো)
+        if: always()
+        shell: bash
+        run: |
+          cd share-shots && git init -q -b p && git config user.name "github-actions" && git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -q -m "Windows share screenshots ${GITHUB_SHA}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/windows-preview-share

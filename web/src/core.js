@@ -70,13 +70,6 @@ export async function proxy(req, target, nameOverride) {
   return new Response(up.body, { status: up.status, headers: out });
 }
 
-// Android APK: GitHub Release-এর ফাইল নিজের সাইটের ঠিকানা দিয়ে দেওয়া হয়, যাতে ফোনে GitHub লিংক না খুললেও নামে
-export const APK = {
-  '/api/android': { file: 'SmartDM-Android.apk' },
-  '/api/android32': { file: 'SmartDM-Android-32bit.apk' },
-};
-export const RELEASE_BASE = 'https://github.com/Sobuj71/smartdm/releases/latest/download/';
-
 // Cloudflare R2: প্রতিটা নতুন Release-এ GitHub Actions একই নামে নতুন ফাইল তোলে আর বাকি সব মুছে দেয়, তাই R2-তে শুধু সবশেষ ফাইল থাকে
 export const FILES = {
   '/api/windows': { file: 'SmartDM-Setup.exe', type: 'application/vnd.microsoft.portable-executable' },
@@ -110,23 +103,11 @@ export async function fromR2(req, env, f, u) {
   return new Response(obj.body, { status: 200, headers: h });
 }
 
-export async function android(req, u) {
-  const a = APK[u.pathname];
-  const target = new URL(RELEASE_BASE + a.file);
-  if (u.searchParams.has('check')) {
-    try {
-      const r = await fetch(target.href, { method: 'HEAD', headers: { 'User-Agent': UA }, redirect: 'follow' });
-      return json({ ok: r.ok, size: +r.headers.get('content-length') || 0 });
-    } catch (e) { return json({ ok: false, size: 0 }); }
-  }
-  const res = await proxy(req, target, a.file);
-  if (res.status === 404) {
-    await res.body?.cancel();
-    return new Response(null, { status: 302, headers: { Location: '/#android', 'Cache-Control': 'no-store' } });
-  }
-  const h = new Headers(res.headers);
-  h.set('Content-Type', 'application/vnd.android.package-archive');
-  return new Response(res.body, { status: res.status, headers: h });
+// R2-তে ফাইল না পেলে অন্য কোনো জায়গার (যেমন GitHub-এর) পুরনো ফাইল দেওয়া হয় না: পুরনো ভার্সন নেমে গেলে কেউ টের পায় না
+export function unavailable(req, u) {
+  if (u.searchParams.has('check')) return json({ ok: false, size: 0, version: '' });
+  const html = '<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>SmartDM</title><p>ফাইলটা এই মুহূর্তে পাওয়া যাচ্ছে না। কয়েক মিনিট পরে আবার চেষ্টা করুন।</p><p><a href="/">SmartDM-এর পাতায় ফিরুন</a></p>';
+  return new Response(req.method === 'HEAD' ? null : html, { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '300' } });
 }
 
 // হিসাবের D1 ডাটাবেজ; না থাকলে (লোকাল টেস্ট) চুপচাপ বাদ

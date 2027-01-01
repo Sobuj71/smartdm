@@ -19,6 +19,38 @@ public final class T {
     static void p(String k, String b, String e) { M.put(k, new String[]{b, e}); }
 
     static {
+        p("sel_start", "বাছুন", "Select");
+        p("sel_count", "%dটা বাছা", "%d selected");
+        p("sel_all", "সব বাছুন", "Select all");
+        p("sel_remove", "সরান", "Remove");
+        p("sel_q", "%dটা ডাউনলোড সরাবেন?", "Remove %d downloads?");
+        p("sel_q_hint", "\"ফাইলসহ মুছুন\" বাছলে ফাইলগুলো ফোন থেকে স্থায়ীভাবে মুছে যাবে।", "\"Delete files too\" permanently deletes the files from the phone.");
+        p("sel_list_only", "শুধু তালিকা থেকে", "List only");
+        p("sel_with_files", "ফাইলসহ মুছুন", "Delete files too");
+        p("sort_by", "সাজান: %s", "Sort: %s");
+        p("sort_date-desc", "নতুন আগে", "Newest first");
+        p("sort_date-asc", "পুরনো আগে", "Oldest first");
+        p("sort_name-asc", "নাম: ক থেকে", "Name A to Z");
+        p("sort_name-desc", "নাম: উল্টো", "Name Z to A");
+        p("sort_size-desc", "বড় আগে", "Largest first");
+        p("sort_size-asc", "ছোট আগে", "Smallest first");
+        p("clear_done", "সম্পন্ন পরিষ্কার", "Clear completed");
+        p("clear_q", "সম্পন্ন %dটা তালিকা থেকে সরাবেন? ফাইল ফোনেই থাকবে।", "Remove %d completed downloads from the list? Files stay on the phone.");
+        p("rn_menu", "নাম বদলান", "Rename");
+        p("rn_title", "নতুন নাম", "New name");
+        p("rn_taken", "এই নামে ফাইল আগে থেকেই আছে", "A file with this name already exists");
+        p("rn_fail", "নাম বদলানো গেল না", "Could not rename the file");
+        p("zip_menu", "ZIP খুলুন", "Extract ZIP");
+        p("zip_set", "ZIP নিজে খুলবে", "Extract ZIP files automatically");
+        p("zip_set_hint", "ডাউনলোড শেষ হলে নতুন ফোল্ডারে খুলবে; ZIP ফাইলটাও থাকবে", "Into a new folder when the download finishes; the ZIP stays too");
+        p("zip_busy", "ZIP খোলা হচ্ছে…", "Extracting ZIP…");
+        p("zip_cut", "ZIP পুরোটা খোলা হয়নি", "ZIP was not fully extracted");
+        p("zip_ok", "খোলা হয়েছে: %s", "Extracted to: %s");
+        p("zip_why1", "ZIP-এ অনিরাপদ পথ, খোলা হয়নি", "Unsafe path in ZIP, not extracted");
+        p("zip_why2", "পাসওয়ার্ড দেওয়া বা ভাঙা ZIP, খোলা হয়নি", "Password protected or damaged ZIP");
+        p("zip_why3", "জায়গা কম, ZIP খোলা হয়নি", "Not enough space to extract");
+        p("zip_why4", "ZIP-এ অনেক বেশি ফাইল, খোলা হয়নি", "Too many files in the ZIP");
+        p("zip_why5", "ZIP খোলা যায়নি", "Could not extract the ZIP");
         p("mu_hi_morning", "সুপ্রভাত", "Good morning");
         p("mu_hi_day", "শুভ দিন", "Good afternoon");
         p("mu_hi_evening", "শুভ সন্ধ্যা", "Good evening");
@@ -95,6 +127,7 @@ public final class T {
 
         p("err_expired", "লিংকের মেয়াদ শেষ বা অনুমতি নেই, পেজ থেকে নতুন করে নামান", "The link expired or access was denied; start again from the page");
         p("err_404", "ফাইলটা সার্ভারে নেই (404)", "File not found on the server (404)");
+        p("err_frag", "ভিডিওর কিছু অংশ সার্ভার থেকে আসেনি। আবার চেষ্টা করুন", "Some parts of the video did not arrive. Please retry");
         p("err_net", "ইন্টারনেট সংযোগ পাওয়া যাচ্ছে না", "No internet connection");
         p("err_timeout", "সার্ভার সাড়া দিচ্ছে না", "The server is not responding");
         p("err_space", "ফোনে জায়গা নেই", "Not enough storage space");
@@ -186,8 +219,14 @@ public final class T {
 
         p("addr_hint", "ঠিকানা বা খোঁজ লিখুন", "Address or search");
         p("br_title", "কোথায় যাবেন?", "Where to?");
-        p("br_sub", "পেজ খুলে ভিডিও চালান, তারপর নিচের বোতাম চেপে নামান।", "Open a page, play the video, then tap the button below.");
+        p("br_sub", "পেজ খুলে ভিডিও চালান, তারপর ভাসমান নামানোর বোতাম চাপুন।", "Open a page, play the video, then tap the floating download button.");
         p("br_note", "ফেসবুক, ইনস্টাগ্রাম বা টিকটক অ্যাপ থেকেও সরাসরি নামাতে পারেন: ভিডিওর Share → Copy link বা SmartDM.", "You can also download straight from the Facebook, Instagram or TikTok app: Share → Copy link or SmartDM.");
+        p("br_m_chrome", "Chrome-এ খুলুন", "Open in Chrome");
+        p("br_google_note", "Google অ্যাপের ভেতরের ব্রাউজারে লগইন করতে দেয় না। Chrome-এ খুললে লগইন হবে, তবে সেই লগইন SmartDM-এ আসবে না।", "Google blocks sign-in inside an app's browser. It works in Chrome, but that sign-in does not carry back to SmartDM.");
+        p("br_open_app_q", "পাতাটা আপনাকে অন্য অ্যাপে নিতে চাইছে।", "This page wants to open another app.");
+        p("br_open_app", "অ্যাপ খুলুন", "Open app");
+        p("br_stay", "এখানেই থাকুন", "Stay here");
+        p("br_no_app", "এটা খোলার অ্যাপ নেই", "No app can open this");
         p("grab_video", "এই পেজের ভিডিও নামান", "Download this video");
         p("grab_media", "পাওয়া মিডিয়া নামান (%d)", "Download found media (%d)");
 

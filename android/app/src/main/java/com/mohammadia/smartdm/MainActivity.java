@@ -21,21 +21,21 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** মূল স্ক্রিন: নিচে পাঁচটা ট্যাব — ডাউনলোড, ব্রাউজার, মিউজিক, কিউ, সেটিংস (ক্রমিক নম্বর: মিউজিক = ৪, যাতে পুরনো নম্বর না বদলায়) */
+/** মূল স্ক্রিন: নিচে চারটা ট্যাব — ডাউনলোড, ব্রাউজার, পাঠান / নিন, সেটিংস (ক্রমিক নম্বর পুরনোই: ০, ১, ৫, ৩; ২ মানে ডাউনলোডের "কিউ") */
 public class MainActivity extends Activity {
     FrameLayout content;
     TabDownloads tDl;
     TabBrowser tBr;
-    TabQueue tQ;
     TabSettings tSet;
-    TabMusic tMu;
+    TabShare tSh;
     MiniPlayer mini;
     DoneBanner banner;
-    View navBar, navLine;
+    View navBar;
     long selfStart;   // নিজের পাতা খোলার সময় (তখন ভাসমান ভিডিও নয়)
-    static final int[] ORDER = {0, 1, 4, 2, 3};   // নিচের সারিতে ট্যাবের ক্রম
+    static final int NAV_OFF = 0xFF5E5B72;
+    static final int[] ORDER = {0, 1, 5, 3};   // নিচের সারিতে ট্যাবের ক্রম
     int tab;
-    final LinearLayout[] navItems = new LinearLayout[5];
+    final LinearLayout[] navItems = new LinearLayout[6];
     final Handler h = new Handler(Looper.getMainLooper());
     boolean running;
 
@@ -59,12 +59,13 @@ public class MainActivity extends Activity {
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req == GoogleAccount.REQ) { if (res == RESULT_OK && data != null) GoogleAccount.onResult(this, res, data); return; }
         if (req == SaveDir.REQ && res == RESULT_OK) {
             String t = SaveDir.accept(this, data);
             if (t != null) { Prefs.saveDir(t); if (tSet != null) tSet.build(); }
             return;
         }
+        if (req == TabShare.REQ_QR) { if (tSh == null) select(5); tSh.onQr(res, data); return; }
+        if (req == TabShare.REQ) { if (res == RESULT_OK) { if (tSh == null) select(5); tSh.onPicked(data); } return; }
         if (req == Restore.REQ && res == RESULT_OK) Restore.onResult(this, data, () -> { if (tDl != null) tDl.rebuild(); });
     }
 
@@ -77,6 +78,64 @@ public class MainActivity extends Activity {
         if (i.hasExtra("test_tab")) i.putExtra("tab", i.getIntExtra("test_tab", 0));
         if (i.getBooleanExtra("test_pause_all", false)) Hub.pauseAll();
         if (i.getBooleanExtra("test_resume_all", false)) Hub.resumeAll();
+        if (i.getBooleanExtra("test_scan", false)) h.postDelayed(() -> startActivity(new Intent(this, ScanActivity.class)), 800);
+        if (i.getBooleanExtra("test_qr_selftest", false)) {   // আঁকা QR, পাশ ফেরানো অবস্থায় (ক্যামেরার মতো), স্ক্যানার পড়তে পারে কিনা
+            try {
+                String want = "smartdm://pc?a=192.168.0.5,10.0.0.2&p=6801&t=ABCD2345&n=Test%20PC";
+                com.google.zxing.common.BitMatrix m = new com.google.zxing.qrcode.QRCodeWriter().encode(want, com.google.zxing.BarcodeFormat.QR_CODE, 400, 400);
+                byte[] yuv = new byte[1280 * 720 * 3 / 2];
+                java.util.Arrays.fill(yuv, (byte) 200);
+                for (int y = 0; y < 400; y++) for (int x = 0; x < 400; x++) yuv[(160 + x) * 1280 + 800 - y] = (byte) (m.get(x, y) ? 20 : 235);
+                android.util.Log.i("SmartDM", "SCAN selftest " + (want.equals(ScanActivity.decode(yuv, 1280, 720)) ? "ok" : "failed"));
+            } catch (Exception e) { android.util.Log.i("SmartDM", "SCAN selftest failed " + e); }
+        }
+        if (i.hasExtra("test_share_receive")) {   // ঠিক করা কোডে "নিন" চালু
+            try { Share.start(this, i.getStringExtra("test_share_receive")); } catch (Exception e) { android.util.Log.i("SmartDM", "SHARE start failed " + e); }
+        }
+        if (i.hasExtra("test_share_mode")) { int m = i.getIntExtra("test_share_mode", 0); h.postDelayed(() -> { select(5); tSh.open(m); }, 800); }
+        if (i.hasExtra("test_link")) {   // "ঠিকানা|কোড": পিসির সাথে যুক্ত হওয়া
+            String[] q = i.getStringExtra("test_link").split("\\|");
+            h.postDelayed(() -> { select(5); tSh.testConnect(q[0], q[1]); }, 800);
+        }
+        if (i.hasExtra("test_picker")) {   // বাছার পাতা, প্রথম কয়েকটা বাছা
+            String k = i.getStringExtra("test_picker");
+            h.postDelayed(() -> startActivity(new Intent(this, PickActivity.class).putExtra("kind", k)), 600);
+        }
+        if (i.getBooleanExtra("test_apks", false)) new Thread(() -> {   // টুকরো অ্যাপের .apks বানানো ঠিক হয় কিনা
+            try {
+                java.io.File x = new java.io.File(getApplicationInfo().sourceDir), y = new java.io.File(getCacheDir(), "split.apk");
+                try (java.io.OutputStream o = new java.io.FileOutputStream(y)) { o.write(new byte[5000]); }
+                java.io.File z = Media.bundle(this, new java.io.File[]{x, y});
+                try (java.util.zip.ZipFile f = new java.util.zip.ZipFile(z)) {
+                    boolean ok = f.size() == 2 && f.getEntry(x.getName()).getSize() == x.length() && f.getEntry("split.apk").getSize() == 5000;
+                    android.util.Log.i("SmartDM", "APKS selftest " + (ok ? "ok" : "failed"));
+                }
+                z.delete();
+            } catch (Exception e) { android.util.Log.i("SmartDM", "APKS selftest failed " + e); }
+        }).start();
+        if (i.hasExtra("test_share_send")) {   // "ঠিকানা|কোড": নিজের বানানো দুটো ফাইল পাঠানো
+            String[] q = i.getStringExtra("test_share_send").split("\\|");
+            h.postDelayed(() -> {
+                try {
+                    Share.picked.clear();
+                    for (String n : new String[]{"phone one.bin", "ছবি দুই.bin"}) {
+                        java.io.File f = new java.io.File(getCacheDir(), n);
+                        try (java.io.OutputStream o = new java.io.FileOutputStream(f)) { byte[] b = new byte[3 * 1024 * 1024]; for (int k = 0; k < b.length; k++) b[k] = (byte) (k * 31 + n.length()); o.write(b); }
+                        Share.picked.add(Share.item(f, n));
+                    }
+                    select(5);
+                    tSh.send(q[0], q[1]);
+                } catch (Exception e) { android.util.Log.i("SmartDM", "SHARE test failed " + e); }
+            }, 800);
+        }
+        if (i.hasExtra("test_pc_pair")) {   // "ঠিকানা১,ঠিকানা২|কোড": পিসির সাথে জোড়া দিয়ে একটা লিংক পাঠানো
+            String[] q = i.getStringExtra("test_pc_pair").split("\\|");
+            new Thread(() -> {
+                String err = PcLink.pair(q[0], "6801", q[1], "");
+                android.util.Log.i("SmartDM", "PCPAIR " + (err == null ? "ok " + PcLink.addr() : "failed: " + err));
+                if (err == null) android.util.Log.i("SmartDM", "PCSEND " + PcLink.send("https://example.com/file.zip", "test", false));
+            }, "test-pc").start();
+        }
         if (i.hasExtra("test_search")) h.postDelayed(() -> SearchActivity.open(this, i.getStringExtra("test_search")), 400);
         if (i.getBooleanExtra("test_vault", false)) {   // গোপন ফোল্ডার পরীক্ষা: PIN 1234, শেষ হওয়া প্রথম ফাইলটা ভেতরে
             if (!Vault.hasPin()) Vault.setPin("1234");
@@ -92,18 +151,6 @@ public class MainActivity extends Activity {
             ArrayList<Music.Track> l = new ArrayList<>();
             for (String u : i.getStringExtra("test_music_queue").split(",")) if (!u.trim().isEmpty()) l.add(Music.linkTrack(u.trim(), ""));
             h.postDelayed(() -> Music.play(this, l, 0), 600);
-        }
-        if (i.hasExtra("test_spotify")) {
-            String u = i.getStringExtra("test_spotify");
-            h.postDelayed(() -> { select(4); if (tMu != null) tMu.importSpotify(u); }, 600);
-        }
-        if (i.hasExtra("test_music_query")) {
-            String q = i.getStringExtra("test_music_query");
-            h.postDelayed(() -> { select(4); if (tMu != null) tMu.run(q, null); }, 600);
-        }
-        if (i.hasExtra("test_music_view")) {
-            String mv = i.getStringExtra("test_music_view");
-            h.postDelayed(() -> { select(4); if (tMu != null) tMu.testView(mv); }, 600);
         }
         if (i.getBooleanExtra("test_music_video", false)) {   // এখন-চলছে পাতায় ভিডিও, তারপর হোম চাপলে ভাসমান জানালা
             String u = i.getStringExtra("test_video_url");
@@ -127,6 +174,10 @@ public class MainActivity extends Activity {
                 android.util.Log.i("SmartDM", "READ name=" + it.name + " bytes=" + n + " size=" + it.total);
             }
         }).start();
+        if (i.hasExtra("test_rename")) {   // "পুরনো নাম|নতুন নাম"
+            String[] r = i.getStringExtra("test_rename").split("\\|");
+            h.postDelayed(() -> { for (Item x : Hub.snapshot()) if (r.length == 2 && x.name.equals(r[0])) { Rename.run(this, x, r[1], () -> { if (tDl != null) tDl.rebuild(); }); break; } }, 600);
+        }
         if (i.getBooleanExtra("test_open_detail", false)) {
             java.util.List<Item> all = Hub.snapshot();
             if (!all.isEmpty()) h.postDelayed(() -> startActivity(new Intent(this, DetailActivity.class).putExtra("id", all.get(0).id)), 400);
@@ -151,7 +202,6 @@ public class MainActivity extends Activity {
 
     void build() {
         LinearLayout root = Ui.col(this);
-        root.setBackgroundColor(Pal.bg);
         content = new FrameLayout(this);
         root.addView(content, new LinearLayout.LayoutParams(Ui.MATCH, 0, 1));
         if (banner == null) banner = new DoneBanner(this);
@@ -159,62 +209,65 @@ public class MainActivity extends Activity {
         root.addView(banner.view);
         mini = new MiniPlayer(this);
         root.addView(mini.view);
-        navLine = Ui.hline(this);
-        root.addView(navLine);
         LinearLayout nav = Ui.row(this);
         navBar = nav;
-        nav.setBackgroundColor(Pal.dark ? Pal.bg2 : Pal.card);
-        nav.setPadding(Ui.dp(4), Ui.dp(6), Ui.dp(4), Ui.dp(6));
-        int[] icons = {Icon.DOWNLOAD, Icon.GLOBE, Icon.QUEUE, Icon.GEAR, Icon.MUSIC};
-        String[] names = {T.s("tab_downloads"), T.s("tab_browser"), T.s("tab_queue"), T.s("tab_settings"), T.s("tab_music")};
+        nav.setBackground(Ui.round(Pal.dark ? 0xFFF1F0F6 : 0xFFFFFFFF, 34));
+        nav.setElevation(Ui.dp(8));
+        nav.setPadding(Ui.dp(6), Ui.dp(6), Ui.dp(6), Ui.dp(6));
+        int[] icons = {Icon.DOWNLOAD, Icon.GLOBE, 0, Icon.GEAR, 0, Icon.SHARE};
+        String[] names = {T.s("tab_downloads"), T.s("tab_browser"), null, T.s("tab_settings"), null, T.s("tab_share")};
         for (int i : ORDER) {
             final int k = i;
             LinearLayout it = Ui.col(this);
             it.setGravity(Gravity.CENTER);
-            it.setPadding(0, Ui.dp(2), 0, Ui.dp(2));
-            FrameLayout pill = new FrameLayout(this);
-            pill.setTag("pill");
+            it.setPadding(0, Ui.dp(7), 0, Ui.dp(6));
             ImageView iv = new ImageView(this);
             iv.setTag("icon");
-            pill.addView(iv, new FrameLayout.LayoutParams(Ui.dp(24), Ui.dp(24), Gravity.CENTER));
-            it.addView(pill, Ui.lp(Ui.dp(56), Ui.dp(32)));
-            TextView tv = Ui.one(this, names[i], 11.5f, Pal.sub, false);
+            it.addView(iv, Ui.lp(Ui.dp(21), Ui.dp(21)));
+            TextView tv = Ui.one(this, names[i], 11.5f, NAV_OFF, false);
             tv.setTag("label");
-            it.addView(tv, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 3, 0, 0));
+            it.addView(tv, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 2, 0, 0));
             it.setTag(icons[i]);
-            Ui.press(it, 14);
+            Ui.press(it, 28);
             it.setOnClickListener(v -> select(k));
             navItems[i] = it;
             nav.addView(it, Ui.lpw(1));
         }
-        root.addView(nav);
+        root.addView(nav, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 14, 4, 14, 10));
         setContentView(root);
     }
 
     void select(int k) {
-        if (k < 0 || k > 4) k = 0;
+        boolean queue = k == 2;
+        if (k != 1 && k != 3 && k != 5) k = 0;
+        boolean changed = k != tab || content.getChildCount() == 0;
         tab = k;
         content.removeAllViews();
         View v;
         switch (k) {
             case 1: if (tBr == null) tBr = new TabBrowser(this); v = tBr.view; break;
-            case 2: if (tQ == null) tQ = new TabQueue(this); v = tQ.view; tQ.refresh(); break;
             case 3: if (tSet == null) tSet = new TabSettings(this); v = tSet.view; break;
-            case 4: if (tMu == null) tMu = new TabMusic(this); v = tMu.view; break;
-            default: if (tDl == null) tDl = new TabDownloads(this); v = tDl.view; tDl.rebuild(); tDl.refresh(); break;
+            case 5: if (tSh == null) tSh = new TabShare(this); else tSh.build(); v = tSh.view; break;
+            default:
+                if (tDl == null) tDl = new TabDownloads(this);
+                v = tDl.view;
+                if (queue) tDl.setFilter(TabDownloads.QUEUE); else tDl.rebuild();
+                tDl.refresh();
+                break;
         }
         content.addView(v, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
-        for (int i = 0; i < 5; i++) {
+        for (int i : ORDER) {
             boolean on = i == k;
             LinearLayout it = navItems[i];
             ImageView iv = it.findViewWithTag("icon");
             TextView tv = it.findViewWithTag("label");
-            View pill = it.findViewWithTag("pill");
-            pill.setBackground(on ? Ui.round(Pal.glow, 16) : null);
-            iv.setImageDrawable(new Icon((Integer) it.getTag(), on ? Pal.accent : Pal.sub, on && i == 0));
-            tv.setTextColor(on ? Pal.accent : Pal.sub);
+            it.setBackground(on ? Ui.round(0xFF191726, 28) : null);
+            Ui.press(it, 28);
+            iv.setImageDrawable(new Icon((Integer) it.getTag(), on ? 0xFFFFFFFF : NAV_OFF));
+            tv.setTextColor(on ? 0xFFFFFFFF : NAV_OFF);
             tv.setTypeface(null, on ? android.graphics.Typeface.BOLD : android.graphics.Typeface.NORMAL);
         }
+        if (changed && k != 1) Glass.enter(v);
         if (mini != null) mini.refresh();
         if (k == 1 && tBr != null) tBr.onShown();
         else { chrome(true); Pal.window(this); }
@@ -225,7 +278,6 @@ public class MainActivity extends Activity {
         if (navBar == null) return;
         int v = show ? View.VISIBLE : View.GONE;
         navBar.setVisibility(v);
-        navLine.setVisibility(v);
         if (mini != null) { mini.suppressed = !show; mini.refresh(); }
     }
 
@@ -271,7 +323,7 @@ public class MainActivity extends Activity {
         Pal.apply(this);
         Pal.window(this);
         banner = null;
-        tDl = null; tBr = null; tQ = null; tSet = null; tMu = null;
+        tDl = null; tBr = null; tSet = null; tSh = null;
         build();
         select(toTab);
     }
@@ -281,7 +333,7 @@ public class MainActivity extends Activity {
             if (!running) return;
             try {
                 if (tab == 0 && tDl != null) tDl.refresh();
-                if (tab == 2 && tQ != null) tQ.refresh();
+                if (tab == 5 && tSh != null) tSh.refresh();
                 if (mini != null) mini.refresh();
                 if (banner != null) banner.refresh();
             } catch (Exception ignored) { }
@@ -299,6 +351,7 @@ public class MainActivity extends Activity {
 
     @Override public void onWindowFocusChanged(boolean f) {
         super.onWindowFocusChanged(f);
+        if (f && tab == 1 && tBr != null) tBr.keepImmersive();
         if (f) checkClipboard();
     }
 
@@ -326,8 +379,8 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
+        if (tab == 0 && tDl != null && tDl.selecting) { tDl.stopSelect(); return; }
         if (tab == 1 && tBr != null && tBr.back()) return;
-        if (tab == 4 && tMu != null && tMu.back()) return;
         if (tab != 0) { select(0); return; }
         super.onBackPressed();
     }

@@ -8,7 +8,7 @@ VERSION="$1"; shift
 trim() { printf '%s' "$1" | tr -d '[:space:]'; }
 R2_ENDPOINT=$(trim "${R2_ENDPOINT:-}"); R2_ACCESS_KEY_ID=$(trim "${R2_ACCESS_KEY_ID:-}"); R2_SECRET_ACCESS_KEY=$(trim "${R2_SECRET_ACCESS_KEY:-}")
 if [ -z "${R2_ENDPOINT:-}" ] || [ -z "${R2_ACCESS_KEY_ID:-}" ] || [ -z "${R2_SECRET_ACCESS_KEY:-}" ]; then
-  echo "::notice::R2-র চাবি GitHub secret-এ নেই, তাই R2-তে তোলা হলো না (GitHub Release-এ ফাইল ঠিকই আছে)।"; exit 0
+  echo "::error::R2-র চাবি GitHub secret-এ নেই, তাই R2-তে তোলা হলো না; ওয়েবসাইট আর অ্যাপের আপডেট আগের ভার্সনেই থাকবে।"; exit 1
 fi
 BUCKET="${R2_BUCKET:-smartdm-downloads}"
 KEEP="SmartDM-Setup.exe SmartDM-Android.apk SmartDM-Android-32bit.apk"

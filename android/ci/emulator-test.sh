@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # ইমুলেটরে SmartDM চালিয়ে স্ক্রিনশট নেয় আর আসল ডাউনলোড পরীক্ষা করে।
-APK="$1"; OUT="${2:-screens}"; SUITE="${3:-full}"   # full = সব, music = শুধু মিউজিক/ব্রাউজার/হিস্টরি
+APK="$1"; OUT="${2:-screens}"; SUITE="${3:-full}"   # full = সব
 PKG=com.mohammadia.smartdm
 mkdir -p "$OUT"
 REPORT="$OUT/report.txt"
@@ -20,107 +20,6 @@ adb shell input keyevent 82
 adb install -r -g "$APK" || { log "INSTALL FAILED"; exit 1; }
 adb logcat -c
 FAIL=0
-
-# মিউজিক, পেছনে চলা, Spotify আনা, ব্রাউজারের বার আর হিস্টরি
-music_tests() {
-  start_main --es test_theme dark --ei tab 4
-  if wait_log "MUSIC search" 120; then log "music search: $(adb logcat -d -s SmartDM:* | grep 'MUSIC search' | tail -1)"; else log "MUSIC SEARCH NO ANSWER"; fi
-  shot 21-music-home-dark 4
-  adb shell input swipe 540 1700 540 700 400
-  shot 21b-music-results-dark 2
-  # YouTube GitHub-এর সার্ভারকে প্রায়ই আটকায় ("Sign in to confirm"), তাই আগে YouTube চেষ্টা, তারপর archive.org দিয়ে প্লেয়ার আর পেছনে চলা যাচাই
-  start_main --es test_music_play "https://www.youtube.com/watch?v=jNQXAC9IVRw"
-  if wait_log "PLAYER (playing|failed)" 120; then
-    if adb logcat -d -s SmartDM:* | grep -q "PLAYER playing"; then log "YOUTUBE STREAM OK: $(adb logcat -d -s SmartDM:* | grep -E 'MUSIC resolved' | tail -1)"; else log "youtube stream failed here (expected on GitHub servers): $(adb logcat -d -s SmartDM:* | grep -E 'PLAYER failed|PLAYER error' | tail -1 | cut -c1-220)"; fi
-  else log "YOUTUBE STREAM NO ANSWER"; fi
-  shot 22a-nowplaying-youtube-dark 3
-  # YouTube-এর পাতায় এখন কিছু আটকানো হয় না; Google-এর নিজের সাইন-ইন পাতা ভেতরের ব্রাউজারে কেমন দেখায়
-  start_main --es open_url "https://accounts.google.com/ServiceLogin?service=youtube&continue=https%3A%2F%2Fmusic.youtube.com%2F"
-  shot 22b-youtube-sign-in-page 12
-  start_main --es open_url "https://m.youtube.com/watch?v=jNQXAC9IVRw"
-  shot 22c-youtube-in-browser 15
-  N0=$(adb logcat -d -s SmartDM:* | grep -cE "PLAYER (playing|failed)")
-  start_main --es test_music_play "https://archive.org/details/Popeye_forPresident"
-  for i in $(seq 1 120); do [ "$(adb logcat -d -s SmartDM:* | grep -cE "PLAYER (playing|failed)")" -gt "$N0" ] && break; sleep 1; done
-  LAST=$(adb logcat -d -s SmartDM:* | grep -E "PLAYER (playing|failed)" | tail -1)
-  if echo "$LAST" | grep -q "PLAYER playing"; then log "MUSIC STREAM OK: $(adb logcat -d -s SmartDM:* | grep -E 'MUSIC resolved' | tail -1)"
-  else log "MUSIC STREAM FAILED: ${LAST:-no answer} $(adb logcat -d -s SmartDM:* | grep -E 'PLAYER error' | tail -1)"; FAIL=1; fi
-  shot 22-nowplaying-dark 6
-  # অ্যাপ ছেড়ে হোম স্ক্রিনে গেলেও চলছে কিনা
-  adb shell input keyevent 3
-  sleep 10
-  ST=$(adb shell dumpsys media_session | grep -m1 -oE "state=PlaybackState \{state=[A-Z_]*\(?[0-9]+" | grep -oE "[0-9]+$")
-  log "media session state after leaving the app: ${ST:-none} (3 = playing)"
-  if [ "$ST" = "3" ]; then log "BACKGROUND PLAY OK"; else adb shell dumpsys media_session | grep -m3 -E "state=|SmartDM" | tee -a "$REPORT"; fi
-  adb shell cmd statusbar expand-notifications; sleep 2
-  adb exec-out screencap -p > "$OUT/23-notification-player.png"; log "shot 23-notification-player"
-  adb shell cmd statusbar collapse
-  start_main --ei tab 4
-  shot 23b-mini-player-dark 3
-  # পরপর দুটো গান: প্রথমটা চলার সময় পরেরটার ঠিকানা আগে থেকে খোঁজা হয় কিনা, আর পরেরটা কত দ্রুত শুরু হয়
-  start_main --es test_music_queue "https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3,https://www.soundhelix.com/examples/mp3/SoundHelix-Song-2.mp3"
-  if wait_log "MUSIC prefetched next" 150; then
-    log "PREFETCH OK: $(adb logcat -d -s SmartDM:* | grep 'MUSIC prefetched next' | tail -1)"
-    if wait_log "MUSIC next buffered" 60; then log "NEXT BUFFERED: $(adb logcat -d -s SmartDM:* | grep 'MUSIC next buffered' | tail -1)"; else log "next song not buffered"; FAIL=1; fi
-    P0=$(adb logcat -d -s SmartDM:* | grep -c "PLAYER playing")
-    adb shell input keyevent 87
-    for i in $(seq 1 30); do [ "$(adb logcat -d -s SmartDM:* | grep -c 'PLAYER playing')" -gt "$P0" ] && break; sleep 1; done
-    log "next song start: $(adb logcat -d -s SmartDM:* | grep 'PLAYER playing' | tail -1)"
-    if adb logcat -d -s SmartDM:* | grep 'PLAYER playing' | tail -1 | grep -q "ready=1"; then log "NEXT FROM READY PLAYER OK"; else log "next song did not use the ready player"; FAIL=1; fi
-  else log "PREFETCH NOT SEEN: $(adb logcat -d -s SmartDM:* | grep -E 'MUSIC prefetch|PLAYER (playing|failed)' | tail -2 | cut -c1-200)"; FAIL=1; fi
-  shot 23c-nowplaying-blur-queue 3
-  # ছবির ওপর বাঁয়ে টানলে পরের গান
-  P1=$(adb logcat -d -s SmartDM:* | grep -c "PLAYER playing")
-  adb shell input swipe 900 700 150 720 120
-  for i in $(seq 1 30); do [ "$(adb logcat -d -s SmartDM:* | grep -c 'PLAYER playing')" -gt "$P1" ] && break; sleep 1; done
-  if [ "$(adb logcat -d -s SmartDM:* | grep -c 'PLAYER playing')" -gt "$P1" ]; then log "SWIPE NEXT OK"; else log "swipe next not seen"; fi
-  start_main --ei tab 4
-  shot 23d-mini-player-after-queue 3
-  # নেট আটকে গেলে "লোড হচ্ছে"-তে চিরকাল না থেকে বার্তা দেখায় কিনা (উত্তর না দেওয়া ঠিকানা)
-  F0=$(adb logcat -d -s SmartDM:* | grep -cE "PLAYER failed")
-  start_main --es test_music_queue "https://10.255.255.1/stuck-song.mp3"
-  for i in $(seq 1 150); do [ "$(adb logcat -d -s SmartDM:* | grep -cE 'PLAYER failed')" -gt "$F0" ] && break; sleep 1; done
-  if [ "$(adb logcat -d -s SmartDM:* | grep -cE 'PLAYER failed')" -gt "$F0" ]; then log "STUCK SONG HANDLED after ${i}s: $(adb logcat -d -s SmartDM:* | grep -E 'PLAYER (failed|resolve slow|prepare slow)' | tail -2 | cut -c1-160 | tr '\n' ' ')"
-  else log "STUCK SONG STILL LOADING after 150s"; FAIL=1; fi
-  shot 23e-stuck-song-message 2
-  log "warm: $(adb logcat -d -s SmartDM:* | grep -E "MUSIC warm" | tail -2 | cut -c1-160 | tr "\\n" " ")"
-  start_main --es test_spotify "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M"
-  if wait_log "MUSIC spotify" 60; then log "spotify: $(adb logcat -d -s SmartDM:* | grep 'MUSIC spotify' | tail -1)"; else log "SPOTIFY IMPORT NO ANSWER"; fi
-  shot 24-spotify-import-dark 4
-  start_main --ei tab 1
-  shot 25-browser-home-logos-dark 8
-  adb shell input swipe 540 1700 540 600 400
-  shot 25b-browser-home-more-dark 3
-  start_main --ez test_bar_bottom true --ez test_bar_compact true --ei tab 1
-  shot 26-browser-bar-bottom-dark 6
-  start_main --ez test_bar_bottom false --ez test_bar_compact false --ei tab 1
-  start_main --es test_open history --ei test_kind 1 --ei tab 4
-  shot 27-history-played-dark 4
-  adb shell input keyevent 4
-  # এক জায়গার নতুন Music: হোম, খোঁজ (উৎসের নামসহ), পরামর্শ, লাইব্রেরি, প্লেলিস্ট, অ্যাকাউন্ট
-  start_main --es test_theme dark --es test_music_view home --ei tab 4
-  shot 40-music-home 8
-  start_main --es test_music_query "'tum hi ho'" --ei tab 4
-  shot 41-music-search 10
-  # Spotify তালিকার গান খুঁজলে একবারই আসে, দুটো উৎসের নাম নিয়ে
-  start_main --es test_music_query "housewife" --ei tab 4
-  shot 46-music-merged-sources 10
-  start_main --es test_music_view typing --ei tab 4
-  shot 42-music-suggest 5
-  start_main --es test_music_view library --ei tab 4
-  shot 43-music-library 3
-  start_main --es test_music_view playlist --ei tab 4
-  shot 44-music-playlist 5
-  start_main --es test_music_view accounts --ei tab 4
-  shot 45-music-accounts 3
-  adb shell input keyevent 4
-  start_main --es test_theme light --ei tab 4
-  shot 28-music-light 8
-  start_main --es test_open nowplaying --ei tab 4
-  shot 29-nowplaying-light 5
-  adb shell input keyevent 4
-  start_main --es test_theme dark --ei tab 4
-}
 
 # সাইট অ্যাপের মতো, স্ক্রলে বার লুকানো, পুরো পর্দা, ভাসমান ছোট ভিডিও
 app_tests() {
@@ -165,6 +64,26 @@ finish() {
 
 # ডাউনলোডের অ্যানিমেশন: ভিডিও রেকর্ড (গেলা → ধূমকেতু → বিরতি → টিক)
 # টরেন্ট, ZIP-এর ভেতরের ফাইল আর লাইভ রেকর্ড: রানারের নিজের ছোট সার্ভার থেকে (ইমুলেটরে ঠিকানা 10.0.2.2)
+# নতুন চেহারা: নড়াচড়া চালু রেখে ভিডিও, আর পাঠান / নিন পাতার ছবি
+if [ "$SUITE" = "look" ]; then
+  adb shell settings put global hide_error_dialogs 1
+  for k in animator_duration_scale transition_animation_scale window_animation_scale; do adb shell settings put global $k 1; done
+  start_main --es test_theme dark --es test_lang bn --ei tab 0; sleep 25
+  share "https://proof.ovh.net/files/100Mb.dat" --ez test_autostart true --ei test_limit_kb 400
+  sleep 8
+  start_main --ei tab 3; sleep 2
+  adb shell screenrecord --time-limit 16 --size 720x1600 /sdcard/look.mp4 &
+  REC=$!
+  sleep 2; start_main --ei tab 0; sleep 5; start_main --ei tab 5; sleep 3; start_main --ei test_share_mode 2; sleep 4
+  wait $REC; adb pull /sdcard/look.mp4 "$OUT/look.mp4" > /dev/null
+  start_main --ei tab 0; shot 40-look-downloads 5
+  adb shell am force-stop $PKG
+  start_main --ei tab 5; shot 41-look-share-start 6
+  start_main --ei test_share_mode 2; shot 42-look-share-send 4
+  start_main --ei test_share_mode 1; shot 43-look-share-receive 6
+  finish
+fi
+
 if [ "$SUITE" = "gd" ]; then
   python3 android/ci/gd-server.py 8099 > /tmp/gd-server.log 2>&1 &
   SRV=$!
@@ -186,6 +105,17 @@ if [ "$SUITE" = "gd" ]; then
   share "http://10.0.2.2:8099/master.m3u8" --ez test_autostart true --es test_alang hi --es test_subs en
   for i in $(seq 1 120); do adb logcat -d -s SmartDM:* | grep -qE 'DONE id=[0-9]+ kind=1' && break; sleep 1; done
   if adb logcat -d -s SmartDM:* | grep -qE 'DONE id=[0-9]+ kind=1' && grep -q "GET /ahi_0.ts" /tmp/gd-server.log && ! grep -q "GET /aen_0.ts" /tmp/gd-server.log && adb shell ls /sdcard/Download/SmartDM/ | grep -qE '\.(srt|vtt)'; then log "TRACKS OK"; else log "TRACKS FAILED: $(grep -oE 'GET /(a|sub|master)[^ ]*' /tmp/gd-server.log | tr '\n' ' ')"; FAIL=1; fi
+  # মাঝের টুকরা না এলে ছোট ভিডিও "সম্পন্ন" হবে না; আবার চেষ্টায় পুরো ২০ সেকেন্ড
+  adb logcat -c
+  adb shell am force-stop $PKG
+  share "http://10.0.2.2:8099/flaky.m3u8" --ez test_autostart true
+  if wait_log "DONE id=[0-9]+ kind=1 " 240; then
+    NAME=$(adb logcat -d -s SmartDM:* | grep -E 'DONE id=[0-9]+ kind=1 ' | tail -1 | sed -E 's/.* name=(.*) uri=.*/\1/')
+    adb pull "/sdcard/Download/SmartDM/$NAME" /tmp/flaky.mp4 > /dev/null
+    DUR=$(ffprobe -v error -show_entries format=duration -of csv=p=0 /tmp/flaky.mp4 | cut -d. -f1)
+    if [ "${DUR:-0}" -ge 19 ] && adb logcat -d -s SmartDM:* | grep -q "NETWAIT"; then log "FRAGMENT RETRY OK: ${DUR}s"; else log "FRAGMENT RETRY FAILED: ${DUR:-0}s"; FAIL=1; fi
+  else log "FRAGMENT RETRY FAILED: $(adb logcat -d -s SmartDM:* | grep -E 'NETWAIT|ERROR' | tail -2 | cut -c1-200)"; FAIL=1; fi
+  adb logcat -c
   # লিংক বদলানো: ধীরে নামতে থাকা ফাইল থামিয়ে অন্য ঠিকানা বসানো
   share "http://10.0.2.2:8099/big.bin" --ez test_autostart true --ei test_limit_kb 200 --ei test_stop_ms 5000 --es test_relink "http://10.0.2.2:8099/big2.bin"
   if wait_log "DONE id=[0-9]+ kind=0 size=4194304 " 180 && adb logcat -d -s SmartDM:* | grep -q "RELINK ok"; then log "RELINK OK"; else log "RELINK FAILED: $(adb logcat -d -s SmartDM:* | grep -E 'RELINK|PAUSED' | tail -2 | cut -c1-200)"; FAIL=1; fi
@@ -200,6 +130,186 @@ if [ "$SUITE" = "gd" ]; then
   adb shell ls -l /sdcard/Download/SmartDM/ | tee -a "$REPORT"
   log "---- SmartDM log ----"
   adb logcat -d -s SmartDM:* | cut -c1-400 | tee -a "$REPORT"
+  kill $SRV 2>/dev/null
+  finish
+fi
+
+# ফোন থেকে পিসি যুক্ত করা: রানারে পিসির আসল সার্ভার (src/phone.js), ইমুলেটর থেকে ঠিকানা 10.0.2.2
+if [ "$SUITE" = "pc" ]; then
+  adb shell settings put global hide_error_dialogs 1   # ইমুলেটরের নিজের "isn't responding" বাক্স ছবি ঢেকে দেয়
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1
+  node -e "require('./src/phone.js').start({code:()=>'ABCD2345',onLink:(l)=>console.log('LINK',l.url)})" > /tmp/pc.log 2>&1 &
+  SRV=$!
+  sleep 3
+  run_pc() {   # run_pc <label> <expected pattern>
+    adb shell am force-stop $PKG; adb logcat -c
+    start_main --es test_lang en --es test_pc_pair "'192.168.0.99,10.0.2.2|ABCD-2345'" --ei tab 0
+    if wait_log "$2" 60; then log "$1 OK: $(adb logcat -d -s SmartDM:* | grep -E 'PC(PAIR|SEND| via)' | tr '\n' ' ' | cut -c1-400)"; else log "$1 FAILED: $(adb logcat -d -s SmartDM:* | grep -E 'PC(PAIR|SEND| via)' | cut -c1-300)"; FAIL=1; fi
+  }
+  sleep 5
+  run_pc "PAIR WITH WIFI AND MOBILE DATA" "PCSEND null"
+  if grep -q "LINK https://example.com/file.zip" /tmp/pc.log; then log "PC RECEIVED LINK OK"; else log "PC DID NOT GET THE LINK"; FAIL=1; fi
+  adb shell svc wifi disable; sleep 8
+  run_pc "PAIR OVER THE DEFAULT ROUTE (WIFI OFF)" "PCPAIR ok"
+  kill $SRV 2>/dev/null; sleep 2
+  run_pc "NO WIFI MESSAGE" "PCPAIR failed: This phone isn't on Wi-Fi"
+  adb shell svc wifi enable; sleep 12
+  run_pc "PC OFF MESSAGE" "PCPAIR failed: Couldn't reach the PC"
+  log "---- SmartDM log ----"
+  adb logcat -d -s SmartDM:* | cut -c1-400 | tee -a "$REPORT"
+
+  # পাঠান / নিন। ১) পিসি → ফোন: রানারের node থেকে ইমুলেটরের সার্ভারে
+  adb shell am force-stop $PKG; adb logcat -c
+  head -c 7340039 /dev/urandom > "/tmp/pc to phone.bin"
+  start_main --es test_lang bn --es test_theme light --es test_share_receive ABCD2345 --ei tab 5
+  wait_log "SHARE receiving" 40 || log "SHARE SERVER NOT SEEN"
+  shot 90-share-receive 4
+  adb forward tcp:6811 tcp:6801
+  node -e "const s=require('./src/share');(async()=>{console.log('wrong',JSON.stringify(await s.hello('127.0.0.1:6811','ZZZZ9999')));console.log('right',JSON.stringify(await s.hello('127.0.0.1:6811','abcd-2345')));console.log('sent',await s.sendFile('127.0.0.1:6811','ABCD2345','/tmp/pc to phone.bin'))})()" | tee /tmp/p2p.log
+  A=$(sha256sum "/tmp/pc to phone.bin" | cut -d' ' -f1)
+  B=$(adb shell "sha256sum '/sdcard/Download/SmartDM/pc to phone.bin'" | cut -d' ' -f1)
+  if [ "$A" = "$B" ] && grep -q "sent true" /tmp/p2p.log && grep -q 'wrong {"ok":false,"error":"code"}' /tmp/p2p.log; then log "PC TO PHONE OK"; else log "PC TO PHONE FAILED"; FAIL=1; fi
+  shot 91-share-received 3
+  # ২) ফোন → পিসি: ইমুলেটর থেকে রানারের আসল সার্ভারে
+  adb shell am force-stop $PKG; adb logcat -c
+  rm -rf /tmp/pc-inbox
+  node -e "require('./src/phone.js').start({code:()=>'ABCD2345',onLink(){},saveDir:()=>'/tmp/pc-inbox'})" > /tmp/pc2.log 2>&1 &
+  SRV=$!
+  sleep 2
+  start_main --es test_share_send "'10.0.2.2:6801|ABCD-2345'"
+  if wait_log "SHARE send finished ok" 90 && [ "$(stat -c %s '/tmp/pc-inbox/phone one.bin' '/tmp/pc-inbox/ছবি দুই.bin' | tr '\n' ' ')" = "3145728 3145728 " ]; then log "PHONE TO PC OK"; else log "PHONE TO PC FAILED: $(ls -l /tmp/pc-inbox) $(adb logcat -d -s SmartDM:* | grep SHARE | tail -4 | cut -c1-200)"; FAIL=1; fi
+  shot 92-share-sent 3
+  kill $SRV 2>/dev/null
+  start_main --es test_theme dark --ei tab 5
+  shot 93-share-dark 3
+  # ৪) অগ্রগতি: ধীর পথে পিসি → ফোন, তারপর ফোন → পিসি, মাঝখানে ছবি
+  adb shell am force-stop $PKG; adb logcat -c
+  head -c 6291456 /dev/urandom > /tmp/big-one.bin; cp /tmp/big-one.bin /tmp/big-two.bin
+  start_main --es test_lang bn --es test_theme light --es test_share_receive ABCD2345 --ei tab 5
+  wait_log "SHARE receiving" 40 || log "SHARE SERVER NOT SEEN"
+  node test/throttle.js 6812 6811 900000 > /dev/null 2>&1 &
+  T1=$!
+  sleep 1
+  node -e "const s=require('./src/share'),a='127.0.0.1:6812',c='ABCD2345';(async()=>{await s.offer(a,c,'emu',[{name:'big-one.bin',size:6291456},{name:'big-two.bin',size:6291456}]);console.log('one',await s.sendFile(a,c,'/tmp/big-one.bin',()=>{},{batch:'emu',index:0}));console.log('two',await s.sendFile(a,c,'/tmp/big-two.bin',()=>{},{batch:'emu',index:1}))})()" > /tmp/p3.log 2>&1 &
+  S1=$!
+  shot 97-receiving-progress 6
+  wait $S1
+  if wait_log "SHARE offer files=2 total=12582912" 5 && grep -q "one true" /tmp/p3.log && grep -q "two true" /tmp/p3.log; then log "PROGRESS RECEIVE OK"; else log "PROGRESS RECEIVE FAILED: $(cat /tmp/p3.log)"; FAIL=1; fi
+  shot 98-received-summary 3
+  adb forward tcp:6811 tcp:6801
+  H=$(node -e "require('./src/share').hello('127.0.0.1:6811','ABCD2345').then((h)=>console.log(h.ok?'open':h.error))")
+  if wait_log "SHARE closed after files=2" 5 && [ "$H" = "unreachable" ]; then log "AUTO CLOSE OK"; else log "AUTO CLOSE FAILED: $H"; FAIL=1; fi
+  kill $T1 2>/dev/null
+  adb shell am force-stop $PKG; adb logcat -c
+  node -e "require('./src/phone.js').start({port:6802,code:()=>'ABCD2345',onLink(){},saveDir:()=>'/tmp/pc-inbox2',onOffer:(o)=>console.log('OFFER',o.files.length)})" > /tmp/pc3.log 2>&1 &
+  SRV=$!
+  node test/throttle.js 6803 6802 600000 > /dev/null 2>&1 &
+  T2=$!
+  sleep 2
+  start_main --es test_share_send "'10.0.2.2:6803|ABCD-2345'"
+  shot 99-sending-progress 5
+  if wait_log "SHARE send finished ok" 120 && grep -q "OFFER 2" /tmp/pc3.log; then log "PROGRESS SEND OK"; else log "PROGRESS SEND FAILED"; FAIL=1; fi
+  shot 99b-sent-summary 3
+  kill $SRV $T2 2>/dev/null
+
+  # ৫) দুই দিকের সংযোগ: ফোন অনুরোধ করে, পিসি (node) মেনে নেয়, তারপর ফোনের ছবি দেখে নামায়
+  adb shell am force-stop $PKG; adb logcat -c
+  python3 android/ci/six-photos.py /tmp/shots
+  adb shell mkdir -p /sdcard/DCIM/Camera
+  for f in /tmp/shots/*.png; do adb push "$f" /sdcard/DCIM/Camera/ > /dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/DCIM/Camera/$(basename "$f")" > /dev/null; done
+  head -c 40000 /dev/urandom > /tmp/sdm-report.pdf; cp /tmp/sdm-report.pdf /tmp/sdm-song.mp3
+  adb shell mkdir -p /sdcard/Documents /sdcard/Music
+  for f in Documents/sdm-report.pdf Music/sdm-song.mp3; do adb push "/tmp/$(basename $f)" "/sdcard/$f" > /dev/null; adb shell am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d "file:///sdcard/$f" > /dev/null; done
+  adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow
+  sleep 5
+  start_main --ez test_apks true
+  wait_log "APKS selftest ok" 40 && log "SPLIT APP BUNDLE OK" || { log "SPLIT APP BUNDLE FAILED: $(adb logcat -d -s SmartDM:* | grep APKS | cut -c1-200)"; FAIL=1; }
+  adb shell am force-stop $PKG; adb logcat -c
+  start_main --es test_lang bn --es test_theme light --es test_picker photos
+  wait_log "PICK photos count=[1-9]" 40 && log "PICKER PHOTOS OK" || { log "PICKER PHOTOS FAILED"; FAIL=1; }
+  shot 80-picker-photos 3
+  adb shell input tap 200 600; adb shell input tap 540 600
+  shot 81-picker-chosen 2
+  adb shell am force-stop $PKG
+  start_main --es test_picker apps; shot 82-picker-apps 4
+  adb shell am force-stop $PKG; adb logcat -c
+  adb forward tcp:6811 tcp:6801
+  node android/ci/link-pc.js > /tmp/link.log 2>&1 &
+  SRV=$!
+  sleep 2
+  start_main --es test_lang bn --es test_theme light --es test_link "'10.0.2.2:6804|ABCD-2345'" --ei tab 5
+  if wait_log "LINK connected" 60; then log "LINK CONNECT OK"; else log "LINK CONNECT FAILED: $(adb logcat -d -s SmartDM:* | grep LINK | cut -c1-200)"; FAIL=1; fi
+  shot 83-phone-connected 4
+  for i in $(seq 1 90); do grep -q -E "LINK DONE|LINK FAIL" /tmp/link.log && break; sleep 1; done
+  cat /tmp/link.log | tee -a "$REPORT"
+  if grep -q "LINK DONE" /tmp/link.log; then log "PC BROWSES PHONE OK"; else log "PC BROWSE FAILED"; FAIL=1; fi
+  shot 84-phone-after-browse 3
+  wait $SRV 2>/dev/null
+  if wait_log "LINK closed" 20; then log "PC DISCONNECT OK"; else log "PC DISCONNECT FAILED"; FAIL=1; fi
+  shot 85-phone-disconnected 3
+
+  # ৩) নেওয়া ফাইল Downloads তালিকায় আছে আর পড়া যায়; ক্যামেরার স্ক্যানার খোলে আর QR পড়ে
+  adb shell am force-stop $PKG; adb logcat -c
+  start_main --ez test_read_done true --ei tab 0
+  sleep 5
+  if adb logcat -d -s SmartDM:* | grep -q "READ name=pc to phone.bin bytes=7340039 size=7340039"; then log "RECEIVED FILE IN DOWNLOADS OK"; else log "RECEIVED FILE NOT IN DOWNLOADS: $(adb logcat -d -s SmartDM:* | grep 'READ name' | cut -c1-200)"; FAIL=1; fi
+  shot 94-downloads-received 3
+  adb logcat -c
+  start_main --es test_lang en --ez test_qr_selftest true --ez test_scan true --ei tab 5
+  if wait_log "SCAN frames arriving" 40 && adb logcat -d -s SmartDM:* | grep -q "SCAN selftest ok"; then log "QR SCANNER OK: $(adb logcat -d -s SmartDM:* | grep 'SCAN camera open' | tail -1 | cut -c1-120)"; else log "QR SCANNER FAILED: $(adb logcat -d -s SmartDM:* | grep SCAN | cut -c1-200)"; FAIL=1; fi
+  shot 95-qr-scanner 3
+  adb shell input keyevent 4
+  start_main --ei tab 5
+  adb shell input swipe 540 1500 540 900 300
+  shot 96-share-buttons 2
+  log "---- SmartDM share log ----"
+  adb logcat -d -s SmartDM:* | grep SHARE | cut -c1-300 | tee -a "$REPORT"
+  finish
+fi
+
+# একসাথে বাছা, সাজানো, সম্পন্ন পরিষ্কার, নাম বদলানো আর ZIP নিজে খোলা
+if [ "$SUITE" = "six" ]; then
+  python3 android/ci/six-files.py /tmp/six
+  python3 -m http.server 8098 --directory /tmp/six > /tmp/six.log 2>&1 &
+  SRV=$!
+  adb shell settings put global hide_error_dialogs 1
+  # পুরনো XML থেকে ভুল জায়গায় চাপ না পড়ে: প্রতিবার মুছে নতুন করে নেওয়া
+  dump() { rm -f /tmp/ui.xml; adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml 2>&1 | grep -v "dumped to" | tee -a "$REPORT"; adb pull /sdcard/ui.xml /tmp/ui.xml > /dev/null 2>&1; }
+  tap_text() {
+    for i in $(seq 1 30); do
+      dump
+      XY=$(python3 -I android/ci/find-text.py "$1" /tmp/ui.xml)
+      if [ -n "$XY" ]; then adb shell input tap $XY; log "tapped '$1'"; sleep 1; return 0; fi
+      sleep 1
+    done
+    log "NOT FOUND on screen: $1"; FAIL=1; return 1
+  }
+  check() { if eval "$2"; then log "$1 OK"; else log "$1 FAILED"; FAIL=1; fi; }
+  D=/sdcard/Download/SmartDM
+  count() { adb logcat -d -s SmartDM:* | grep -cE "$1"; }
+  wait_count() { for i in $(seq 1 "$3"); do [ "$(count "$1")" -ge "$2" ] && return 0; sleep 1; done; return 1; }
+  start_main --es test_theme dark --es test_lang bn --ei tab 0; sleep 20
+  get() { share "http://10.0.2.2:8098/$1" --ez test_autostart true; }
+  get pack.zip; check "UNZIP" 'wait_log "UNZIP ok" 90'
+  check "UNZIP FILES" '[ "$(adb shell cat $D/pack/a.txt)" = hello ] && [ "$(adb shell cat $D/pack/sub/b.txt)" = world ]'
+  get pack.zip; check "UNZIP SECOND" 'wait_count "UNZIP ok" 2 90'
+  check "UNZIP NEW FOLDER" 'adb shell ls "\"$D/pack (1)/a.txt\""'
+  get evil.zip; check "UNSAFE ZIP REFUSED" 'wait_log "UNZIP failed id=[0-9]+ why=1" 90'
+  check "NOTHING WRITTEN OUTSIDE" '! adb shell ls /sdcard/Download/evil.txt $D/evil.txt $D/evil/ok.txt 2>/dev/null | grep -q .'
+  get file2.bin; check "FILE ONE" 'wait_count "DONE id=" 4 90'; sleep 3; get file10.bin; check "FILE TWO" 'wait_count "DONE id=" 5 90'
+  start_main --es test_rename "'file2.bin|renamed.bin'"
+  check "RENAME" 'wait_log "RENAMED id=[0-9]+ name=renamed.bin" 30 && adb shell ls $D/renamed.bin && ! adb shell ls $D/file2.bin 2>/dev/null | grep -q .'
+  S10=$(adb shell stat -c %s $D/file10.bin | tr -d "\r")
+  start_main --es test_rename "'renamed.bin|file10.bin'"
+  check "RENAME REFUSES EXISTING" 'wait_log "RENAME refused" 30 && adb shell ls $D/renamed.bin && [ "$(adb shell stat -c %s $D/file10.bin | tr -d "\r")" = "$S10" ]'
+  start_main --ei tab 0; shot 80-six-list 3
+  tap_text "^সাজান"; shot 81-six-sort-menu 2; tap_text "^নাম: ক থেকে"; shot 82-six-sorted-name 3
+  tap_text "^বাছুন$"; tap_text "^সব বাছুন$"; shot 83-six-selected 2
+  tap_text "^বাতিল$"; tap_text "^সম্পন্ন পরিষ্কার"; shot 84-six-clear-ask 2; tap_text "^(ঠিক আছে|ওকে|OK)$"; shot 85-six-cleared 3
+  check "FILES KEPT AFTER CLEAR" 'adb shell ls $D/renamed.bin $D/file10.bin $D/pack.zip'
+  adb shell ls -R $D | tee -a "$REPORT"
+  log "---- SmartDM log ----"
+  adb logcat -d -s SmartDM:* | cut -c1-300 | tee -a "$REPORT"
   kill $SRV 2>/dev/null
   finish
 fi
@@ -280,6 +390,66 @@ PY
   if wait_log "DONE id=[0-9]+ kind=2 " 420; then log "REAL TORRENT OK: $(adb logcat -d -s SmartDM:* | grep -E 'DONE id=[0-9]+ kind=2' | tail -1 | cut -c1-200)"; else log "REAL TORRENT NOT DONE: $(adb logcat -d -s SmartDM:* | grep -E 'ERROR|FAILED|aria2' | tail -3 | cut -c1-200)"; fi
   start_main --ei tab 0
   shot 73-downloads 5
+  finish
+fi
+
+# ভেতরের ব্রাউজার: ভাসমান বোতাম (লুকানো, টেনে সরানো), অ্যাপ-লিংক, পুরো পর্দা, সাইটের নিজের লগইন, Google-এর নোট
+if [ "$SUITE" = "browser" ]; then
+  adb shell settings put global hide_error_dialogs 1
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
+  python3 android/ci/browser-server.py 8098 > /tmp/web.log 2>&1 &
+  SRV=$!
+  B=http://10.0.2.2:8098
+  adb shell settings put secure immersive_mode_confirmations confirmed   # "Viewing full screen" বাক্স যেন না আসে
+  sleep 2
+  node() {   # node <content-desc/text regex> → "x y" (মাঝখান), না থাকলে খালি
+    rm -f /tmp/ui.xml; adb shell rm -f /sdcard/ui.xml
+    timeout 60 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+    [ -f /tmp/ui.xml ] && python3 android/ci/find-node.py /tmp/ui.xml "$1"
+  }
+  tap_node() { for i in 1 2 3 4 5; do XY=$(node "$1"); [ -n "$XY" ] && { adb shell input tap $XY; log "tapped $1 at $XY"; return; }; sleep 2; done; log "NOT FOUND: $1 in $(grep -oE '(text|content-desc)="[^"]+"' /tmp/ui.xml | tr '\n' ' ' | cut -c1-300)"; }
+  check() { if eval "$2"; then log "$1 OK"; else log "$1 FAILED"; FAIL=1; fi; }
+  start_main --es test_theme dark --es test_lang en --es open_url "$B/media"; sleep 25
+  start_main --es open_url "$B/media?2"; sleep 10
+  shot 80-fab 1
+  P1=$(node "Download found media"); check "FAB SHOWN" '[ -n "$P1" ]'
+  adb shell input swipe 300 1700 300 500 300; adb shell input swipe 300 1700 300 500 300; sleep 2
+  shot 81-fab-hidden 1
+  check "FAB HIDES ON SCROLL" '[ -z "$(node "Download found media")" ]'
+  adb shell input swipe 300 500 300 1600 300; sleep 2
+  P2=$(node "Download found media"); check "FAB COMES BACK" '[ -n "$P2" ]'
+  adb shell input draganddrop $P2 200 600 1200; sleep 2
+  P3=$(node "Download found media"); shot 82-fab-dragged 1
+  check "FAB DRAGGED ($P2 -> $P3)" '[ -n "$P3" ] && [ "${P3%% *}" -lt 350 ]'
+  start_main --es open_url "$B/media?3"; sleep 8
+  P4=$(node "Download found media"); check "FAB POSITION KEPT ($P4)" '[ -n "$P4" ] && [ "${P4%% *}" -lt 350 ]'
+  adb shell input tap $P4; sleep 5
+  check "FAB TAP OPENS ADD" 'adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q AddActivity'
+  adb shell input keyevent 4; sleep 2
+  start_main --es open_url "$B/redirect"; sleep 10
+  shot 83-intent-redirect 1
+  check "INTENT REDIRECT STAYS IN APP" 'grep -q "GET /fallback" /tmp/web.log && adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q MainActivity'
+  start_main --es open_url "$B/market"; sleep 8
+  check "STORE REDIRECT STAYS IN APP" 'adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q MainActivity'
+  start_main --es open_url "$B/login"; sleep 8
+  sleep 4
+  shot 84-site-login 1
+  check "SITE LOGIN KEEPS COOKIE" 'grep -q "LOGGED IN" /tmp/web.log'
+  start_main --es open_url "https://accounts.google.com/"; sleep 10
+  shot 85-google-note 1
+  check "GOOGLE NOTE" '[ -n "$(node "Open in Chrome")" ]'
+  start_main --ez test_full true --es open_url "$B/media?4"; sleep 10
+  shot 86-full-screen 1
+  check "NO FAB IN FULL SCREEN" '[ -z "$(node "Download found media")" ]'
+  adb shell input keyevent 4; sleep 2
+  start_main --es open_url "$B/video"; sleep 8
+  tap_node "Go fullscreen"; sleep 5
+  shot 87-video-full-screen 1
+  check "VIDEO FULL SCREEN" 'adb logcat -d -s SmartDM:* | grep -q "BROWSER fullscreen video" && [ -z "$(node "Download found media")" ]'
+  adb shell input keyevent 4; sleep 3
+  start_main --es test_theme light --es test_lang bn --es open_url "$B/media?5"; sleep 10
+  shot 88-fab-light-bn 1
+  kill $SRV 2>/dev/null
   finish
 fi
 
@@ -377,14 +547,6 @@ PY
   adb logcat -d > "$OUT/logcat.txt"
   log "result FAIL=$FAIL"
   exit $FAIL
-fi
-
-if [ "$SUITE" = "music" ]; then
-  start_main --es test_theme dark --es test_lang bn --ei tab 0
-  shot 01-downloads-empty-dark 20
-  music_tests
-  app_tests
-  finish
 fi
 
 # ১. প্রথমবার খোলা (ডার্ক, বাংলা)
@@ -560,8 +722,10 @@ start_main --ez test_open_detail true
 shot 15b-detail-video-dark 5
 adb shell input keyevent 4
 
-# ৬. মিউজিক আর নতুন ব্রাউজার
-music_tests
+# ৬. ব্রাউজার আর প্লেয়ার
+start_main --es test_open history --ei test_kind 0 --ei tab 0
+shot 27-history-web-dark 4
+adb shell input keyevent 4
 app_tests
 
 # ৭. ইংরেজি

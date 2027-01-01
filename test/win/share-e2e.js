@@ -1,0 +1,158 @@
+'use strict';
+// আসল Windows-এ পুরো অ্যাপ: পাঠান / নিন জানালা, ফাইল নেওয়া আর পাঠানো। ছবিও তোলে।
+//   node test/win/share-e2e.js <ছবির ফোল্ডার>
+const path = require('path'), fs = require('fs'), os = require('os'), assert = require('assert'), crypto = require('crypto');
+const { spawn } = require('child_process');
+const phone = require('../../src/phone'), share = require('../../src/share'), throttle = require('../throttle');
+
+const out = path.resolve(process.argv[2] || 'share-shots');
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
+
+async function connect() {
+  let page = null;
+  for (let i = 0; i < 60 && !page; i++) {
+    await sleep(1000);
+    try { page = (await (await fetch('http://127.0.0.1:9334/json/list')).json()).find((t) => t.url.endsWith('index.html')); } catch (e) { /* এখনো চালু হয়নি */ }
+  }
+  assert(page, 'অ্যাপের জানালা পাওয়া যায়নি');
+  const ws = new WebSocket(page.webSocketDebuggerUrl);
+  await new Promise((r, j) => { ws.onopen = r; ws.onerror = j; });
+  let id = 0; const wait = new Map();
+  ws.onmessage = (m) => { const d = JSON.parse(m.data); const w = wait.get(d.id); if (w) { wait.delete(d.id); w(d); } };
+  const send = (method, params = {}) => new Promise((r) => { const n = ++id; wait.set(n, r); ws.send(JSON.stringify({ id: n, method, params })); });
+  const run = async (expression) => {
+    const r = await send('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+    if (r.result.exceptionDetails) throw new Error(JSON.stringify(r.result.exceptionDetails));
+    return r.result.result.value;
+  };
+  const shot = async (name) => { const r = await send('Page.captureScreenshot', { format: 'png' }); fs.writeFileSync(path.join(out, name), Buffer.from(r.result.data, 'base64')); };
+  return { run, shot };
+}
+
+(async () => {
+  fs.mkdirSync(out, { recursive: true });
+  const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'sdm-share-'));
+  const dl = path.join(profile, 'dl'), other = path.join(profile, 'other');
+  const file = path.join(profile, 'PC থেকে ফোনে.bin');
+  fs.writeFileSync(file, crypto.randomBytes(4 * 1048576 + 3));
+  fs.writeFileSync(path.join(profile, 'settings.json'), JSON.stringify({ defaultDir: dl, autostart: false, opt: { stats: false, clipboard: false, doneDialog: false, askFirst: false, phone: { enabled: true, code: 'ABCD2345' } } }));
+  const app = spawn(require('electron'), ['.', '--user-data-dir=' + profile, '--remote-debugging-port=9334'], { stdio: 'inherit', env: { ...process.env, SMARTDM_TEST_PICK: file } });
+  // দ্বিতীয় যন্ত্র (ফোনের জায়গায়)
+  const slowOut = throttle(6900, 6899, 900 * 1024);
+  const peer = await phone.start({ code: () => 'WXYZ6789', port: 6899, onLink() {}, saveDir: () => other });
+  try {
+    const { run, shot } = await connect();
+    const until = async (expr, what) => { for (let i = 0; i < 100; i++) { if (await run(expr)) return; await sleep(300); } throw new Error('timeout: ' + what); };
+    await run(`document.querySelectorAll('dialog[open]').forEach((d) => d.close()); localStorage.setItem('wizShown', '1'); sessionStorage.setItem('bannerX', '1'); document.querySelector('#banner').hidden = true`);
+    await sleep(2000);
+    await run(`document.querySelectorAll('dialog[open]').forEach((d) => d.close()); document.querySelector('#sdmxPhone').click()`);
+    await until(`!!document.querySelector('#sdmxQr svg')`, 'QR');
+
+    // ধীর পথে দুটো ফাইল: মাঝখানে অগ্রগতি দেখা যায় কিনা। জানালা বন্ধ, তাই নিজে খোলাও যাচাই হয়
+    await run(`document.querySelector('#sdmxPhClose').click()`);
+    const slowIn = throttle(6902, 6801, 900 * 1024);
+    const list = [{ name: path.basename(file), size: fs.statSync(file).size }, { name: 'second.bin', size: fs.statSync(file).size }];
+    fs.copyFileSync(file, path.join(profile, 'second.bin'));
+    const sendBoth = (async () => {
+      assert(await share.offer('127.0.0.1:6902', 'ABCD2345', 'e2e', list));
+      assert(await share.sendFile('127.0.0.1:6902', 'ABCD2345', file, () => {}, { batch: 'e2e', index: 0 }));
+      assert(await share.sendFile('127.0.0.1:6902', 'ABCD2345', path.join(profile, 'second.bin'), () => {}, { batch: 'e2e', index: 1 }));
+    })();
+    const mid = (box) => `(() => { const p = parseInt((document.querySelector('${box} .sdmx-pct') || {}).textContent, 10); return !document.querySelector('#sdmxPage').hidden && p >= 20 && p <= 80; })()`;
+    await until(mid('#sdmxIn'), 'receiving progress');
+    await shot('4-receiving.png');
+    console.log('PASS receiving progress shows and the page opens by itself');
+    await sendBoth; slowIn.close();
+    assert.strictEqual(sha(path.join(dl, path.basename(file))), sha(file));
+    await until(`document.querySelector('#sdmxIn .sdmx-pct').textContent === '100%'`, 'received');
+    console.log('PASS the app receives a file on real Windows');
+    await until(`!document.querySelector('#sdmxClosed').hidden`, 'closed');
+    assert.strictEqual((await share.hello('127.0.0.1:6801', 'ABCD2345')).closed, true);
+    assert.strictEqual(await share.sendFile('127.0.0.1:6801', 'ABCD2345', file), false);
+    console.log('PASS receiving closes after the files arrive');
+    await shot('1-receive.png');
+    await run(`document.querySelector('#sdmxAgain').click()`);
+    await until(`document.querySelector('#sdmxClosed').hidden && !!document.querySelector('#sdmxQr svg')`, 'reopen');
+    assert.strictEqual((await share.hello('127.0.0.1:6801', 'ABCD2345')).closed, false);
+    console.log('PASS receive again reopens with the same code');
+    assert(await run(`dm.list().then((l) => l.some((i) => i.status === 'done' && i.filename === ${JSON.stringify(path.basename(file))} && i.percent === 100 && !i.url))`), 'not in the list');
+    await run(`document.querySelector('#sdmxPhClose').click()`);
+    await until(`[...document.querySelectorAll('tr.row .nm')].some((x) => x.textContent.includes(${JSON.stringify(path.basename(file))}))`, 'row');
+    await sleep(500);
+    console.log('PASS the received file is in the download list');
+    await shot('3-list.png');
+    await run(`document.querySelector('#sdmxPhone').click()`);
+
+    await run(`document.querySelector('#sdmxModeSend').click(); document.querySelector('#sdmxPick').click()`);
+    await until(`document.querySelector('#sdmxPicked').textContent.includes('1')`, 'picked');
+    await run(`document.querySelector('#sdmxToAddr').value = '127.0.0.1:6900'; document.querySelector('#sdmxToCode').value = 'wxyz-6789'; document.querySelector('#sdmxSendGo').click()`);
+    await until(mid('#sdmxOut'), 'sending progress');
+    await shot('5-sending.png');
+    console.log('PASS sending progress shows');
+    await until(`!!document.querySelector('#sdmxOut .sdmx-card.good')`, 'sent'); // ১০০% দেখালেও অন্য প্রান্ত তখনো ফাইল গোছাতে পারে
+    assert.strictEqual(sha(path.join(other, path.basename(file))), sha(file));
+    console.log('PASS the app sends a picked file on real Windows');
+    await shot('2-send.png');
+
+    // ফোন কানেক্ট: Accept জিজ্ঞেস, তারপর ফোনের ছবি দেখা আর নামানো
+    const token = 'ABCDEFGHJKMNPQRSTUVWXYZ234567892';
+    const colors = ['logo.png'];
+    const pic = fs.readFileSync(path.join(__dirname, '../../src', colors[0]));
+    const shots = Array.from({ length: 8 }, (_, i) => { const f = path.join(profile, `IMG_${1001 + i}.png`); fs.writeFileSync(f, pic); return { kind: 'photos', id: String(i), name: path.basename(f), path: f }; });
+    for (const [i, name] of ['বেতনের হিসাব.xlsx', 'রিপোর্ট.pdf'].entries()) { const f = path.join(profile, name); fs.writeFileSync(f, pic); shots.push({ kind: 'docs', id: 'd' + i, name, path: f }); }
+    const phoneSrv = await require('../fake-phone')({ token: () => token, thumb: pic, files: shots, port: 6898 });
+    await run(`document.querySelector('#sdmxModeRecv').click(); document.querySelector('#sdmxPhClose').click()`);
+    const asked = fetch('http://127.0.0.1:6801/connect', { method: 'POST', headers: { 'X-SmartDM-Code': 'ABCD2345' }, body: JSON.stringify({ name: 'Galaxy A54', port: 6898, token }) }).then((r) => r.json());
+    await until(`document.querySelector('#sdmxAsk').open`, 'ask');
+    await sleep(500); await shot('6-accept.png');
+    await run(`document.querySelector('#sdmxAccept').click()`);
+    assert.strictEqual((await asked).accepted, true);
+    console.log('PASS the PC asks before connecting');
+    await until(`document.querySelectorAll('#sdmxGrid .sdmx-tile').length === 8`, 'list');
+    await run(`document.querySelector('#sdmxGrid').scrollIntoView()`);
+    await until(`document.querySelectorAll('#sdmxGrid .sdmx-pic img').length >= 3`, 'thumbs');
+    await run(`(() => { const t = document.querySelectorAll('#sdmxGrid .sdmx-tile'); t[0].click(); t[1].click(); document.querySelector('#sdmxPage').scrollTop = 0; })()`);
+    await sleep(300); await shot('7-phone-photos.png');
+    await run(`document.querySelector('#sdmxGet').click()`);
+    await until(`document.querySelector('#sdmxLink').hidden && !document.querySelector('#sdmxClosed').hidden`, 'closed after download');
+    assert.strictEqual(sha(path.join(dl, 'IMG_1001.png')), sha(shots[0].path));
+    assert(fs.existsSync(path.join(dl, 'IMG_1002.png')));
+    console.log('PASS the PC sees the phone photos and downloads the chosen ones');
+    await sleep(500); await shot('8-downloaded.png');
+    console.log('PASS the connection closes by itself after the download');
+    const relink = async () => {
+      const a = fetch('http://127.0.0.1:6801/connect', { method: 'POST', headers: { 'X-SmartDM-Code': 'ABCD2345' }, body: JSON.stringify({ name: 'Galaxy A54', port: 6898, token }) }).then((r) => r.json());
+      await until(`document.querySelector('#sdmxAsk').open`, 'ask again');
+      await run(`document.querySelector('#sdmxAccept').click()`);
+      assert.strictEqual((await a).accepted, true);
+      await until(`!document.querySelector('#sdmxLink').hidden`, 'linked again');
+    };
+    await relink();
+    await run(`document.querySelector('#sdmxKinds [data-k="docs"]').click()`);
+    await until(`document.querySelectorAll('#sdmxGrid .sdmx-tile').length === 2`, 'docs');
+    await run(`document.querySelector('#sdmxPage').scrollTop = 0`);
+    await sleep(500); await shot('9-phone-docs.png');
+    console.log('PASS the PC lists the phone documents');
+    // ফোন থেকে দুটো ফাইল: প্রথমটার পরও যুক্ত, দুটোই এলে বন্ধ
+    const two = [{ name: 'a.bin', size: pic.length }, { name: 'b.bin', size: pic.length }];
+    for (const n of two) fs.writeFileSync(path.join(profile, n.name), pic);
+    assert(await share.offer('127.0.0.1:6801', 'ABCD2345', 'ln', two));
+    assert(await share.sendFile('127.0.0.1:6801', 'ABCD2345', path.join(profile, 'a.bin'), () => {}, { batch: 'ln', index: 0 }));
+    await sleep(1000);
+    assert(!(await run(`document.querySelector('#sdmxLink').hidden`)), 'closed after the first file');
+    assert(await share.sendFile('127.0.0.1:6801', 'ABCD2345', path.join(profile, 'b.bin'), () => {}, { batch: 'ln', index: 1 }));
+    await until(`document.querySelector('#sdmxLink').hidden`, 'closed after upload');
+    console.log('PASS the connection closes after the last file from the phone');
+    await run(`document.querySelector('#sdmxAgain').click()`);
+    await relink();
+    await run(`document.querySelector('#sdmxLinkEnd').click()`);
+    await until(`document.querySelector('#sdmxLink').hidden`, 'unlinked');
+    console.log('PASS disconnect works');
+    phoneSrv.close(); phoneSrv.closeAllConnections();
+    console.log('ALL WINDOWS SHARE TESTS PASSED');
+  } finally {
+    app.kill(); slowOut.close(); peer.close(); peer.closeAllConnections();
+  }
+  process.exit(0);
+})().catch((e) => { console.error('FAIL', e); process.exit(1); });
