@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       suite:
-        description: 'ইমুলেটর পরীক্ষা: full (সব), files (থাম্বনেইল ও সেভ ফোল্ডার), gd (টরেন্ট, ZIP, লাইভ), bt (ব্রাউজারের টরেন্ট উৎস), orb, six (বাছা, সাজানো, নাম বদলানো, ZIP খোলা), বা pc (ফোন থেকে পিসি যুক্ত করা)'
+        description: 'ইমুলেটর পরীক্ষা: full (সব), files (থাম্বনেইল ও সেভ ফোল্ডার), gd (টরেন্ট, ZIP, লাইভ), bt (ব্রাউজারের টরেন্ট উৎস), orb, six (বাছা, সাজানো, নাম বদলানো, ZIP খোলা), pc (ফোন থেকে পিসি যুক্ত করা), বা browser (ভেতরের ব্রাউজার)'
         required: false
         default: full
   push:

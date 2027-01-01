@@ -219,8 +219,14 @@ public final class T {
 
         p("addr_hint", "ঠিকানা বা খোঁজ লিখুন", "Address or search");
         p("br_title", "কোথায় যাবেন?", "Where to?");
-        p("br_sub", "পেজ খুলে ভিডিও চালান, তারপর নিচের বোতাম চেপে নামান।", "Open a page, play the video, then tap the button below.");
+        p("br_sub", "পেজ খুলে ভিডিও চালান, তারপর ভাসমান নামানোর বোতাম চাপুন।", "Open a page, play the video, then tap the floating download button.");
         p("br_note", "ফেসবুক, ইনস্টাগ্রাম বা টিকটক অ্যাপ থেকেও সরাসরি নামাতে পারেন: ভিডিওর Share → Copy link বা SmartDM.", "You can also download straight from the Facebook, Instagram or TikTok app: Share → Copy link or SmartDM.");
+        p("br_m_chrome", "Chrome-এ খুলুন", "Open in Chrome");
+        p("br_google_note", "Google অ্যাপের ভেতরের ব্রাউজারে লগইন করতে দেয় না। Chrome-এ খুললে লগইন হবে, তবে সেই লগইন SmartDM-এ আসবে না।", "Google blocks sign-in inside an app's browser. It works in Chrome, but that sign-in does not carry back to SmartDM.");
+        p("br_open_app_q", "পাতাটা আপনাকে অন্য অ্যাপে নিতে চাইছে।", "This page wants to open another app.");
+        p("br_open_app", "অ্যাপ খুলুন", "Open app");
+        p("br_stay", "এখানেই থাকুন", "Stay here");
+        p("br_no_app", "এটা খোলার অ্যাপ নেই", "No app can open this");
         p("grab_video", "এই পেজের ভিডিও নামান", "Download this video");
         p("grab_media", "পাওয়া মিডিয়া নামান (%d)", "Download found media (%d)");
 

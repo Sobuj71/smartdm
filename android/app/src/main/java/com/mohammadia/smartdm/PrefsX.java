@@ -65,6 +65,11 @@ final class PrefsX {
     static boolean useLogin() { return sp().getBoolean("use_login", true); }
     static void useLogin(boolean v) { sp().edit().putBoolean("use_login", v).apply(); }
 
+    // ব্রাউজারের ভাসমান ডাউনলোড বোতাম কোথায় রাখা (পাতার অনুপাতে; -1 = শুরুর জায়গা)
+    static float fabX() { return sp().getFloat("fab_x", -1f); }
+    static float fabY() { return sp().getFloat("fab_y", -1f); }
+    static void fabPos(float x, float y) { sp().edit().putFloat("fab_x", x).putFloat("fab_y", y).apply(); }
+
     // ব্রাউজারের বার: উপরে না নিচে, আর পুরো না ছোট
     static boolean barBottom() { return sp().getBoolean("bar_bottom", false); }
     static void barBottom(boolean v) { sp().edit().putBoolean("bar_bottom", v).apply(); }

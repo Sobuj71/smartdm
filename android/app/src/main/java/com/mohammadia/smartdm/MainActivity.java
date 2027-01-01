@@ -351,6 +351,7 @@ public class MainActivity extends Activity {
 
     @Override public void onWindowFocusChanged(boolean f) {
         super.onWindowFocusChanged(f);
+        if (f && tab == 1 && tBr != null) tBr.keepImmersive();
         if (f) checkClipboard();
     }
 
