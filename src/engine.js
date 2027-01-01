@@ -715,7 +715,7 @@ class DownloadManager extends EventEmitter {
   }
 
   async _start(it) {
-    const c = { aborted: false, reqs: new Set(), bytesTick: 0, fd: null, proc: null };
+    const c = { aborted: false, reqs: new Set(), live: new Map(), past: [], bytesTick: 0, fd: null, proc: null };
     this.ctl.set(it.id, c);
     let finished; c.finished = new Promise((r) => (finished = r));
     it.status = 'downloading'; it.error = null; it.unzip = null; this._emit(it);
@@ -828,6 +828,35 @@ class DownloadManager extends EventEmitter {
     return ns;
   }
 
+  // যে কানেকশন থেমে গেছে বা বাকিগুলোর তুলনায় অনেক ধীর, সেটা কেটে একই জায়গা থেকে নতুন কানেকশন খোলা (IDM-এর মতো)।
+  // সব কানেকশন সমান ধীর হলে (লাইনই ধীর) কিছু করা হয় না। স্পিড সীমা থাকলেও না।
+  _dropSlow(it, c, now = Date.now()) {
+    const every = this.settings.slowCheckMs || 8000;
+    if (!c.checkedAt) { c.checkedAt = now; return 0; }
+    const span = now - c.checkedAt;
+    if (span < every) return 0;
+    c.checkedAt = now;
+    const seen = [];
+    for (const [seg, l] of c.live) {
+      if (now - l.since >= span) seen.push({ seg, l, rate: (seg.downloaded - l.mark) / span }); // পুরো সময় ধরে চলছে এমনগুলোই
+      l.mark = seg.downloaded;
+    }
+    if (this.settings.speedLimit || it.limit) return 0;
+    const rates = seen.map((x) => x.rate).sort((a, b) => a - b);
+    // তুলনার মাপ: এখনকার আর সদ্য শেষ হওয়া কানেকশনগুলোর মাঝারি গতি
+    const all = rates.filter((r) => r > 0).concat(c.past).sort((a, b) => a - b);
+    if (all.length >= 3) c.typical = all[Math.floor(all.length / 2)];
+    if (!c.typical) return 0;
+    let n = 0;
+    for (const { seg, l, rate } of seen) {
+      const left = seg.end - seg.start + 1 - seg.downloaded;
+      if (rate >= c.typical / 4 || left < 256 * 1024 || (seg._drops || 0) >= 4) continue;
+      seg._drops = (seg._drops || 0) + 1; n++;
+      c.live.delete(seg); l.res.destroy(); // _runSegment বাকি অংশটা আবার চায়
+    }
+    return n;
+  }
+
   async _runSegment(it, c, seg) {
     const total = () => (seg.end >= 0 ? seg.end - seg.start + 1 : Infinity); // ভাগ হলে seg.end কমে যায়, তাই প্রতিবার নতুন করে হিসাব
     let fails = 0;
@@ -851,7 +880,13 @@ class DownloadManager extends EventEmitter {
         if (whole && it.size > 0 && +whole[1] !== it.size) { res.destroy(); throw new Error('সার্ভারের ফাইল বদলে গেছে, "আবার ডাউনলোড" করুন'); }
         if (!it.finalUrl) it.finalUrl = res.finalUrl;
         // শুরু থেকে আবার নামাতে হলে অল্প অগ্রগতিতে চেষ্টার হিসাব মুছে না যায়, নইলে অনন্তকাল ডেটা খরচ হতে পারে
-        await this._pipeSegment(it, c, seg, res, total, () => { if (it.resumable) fails = 0; });
+        if (it.resumable) c.live.set(seg, { res, mark: seg.downloaded, mark0: seg.downloaded, since: Date.now() }); // ধীর কানেকশন চেনার জন্য
+        try { await this._pipeSegment(it, c, seg, res, total, () => { if (it.resumable) fails = 0; }); }
+        finally {
+          const l = c.live.get(seg); c.live.delete(seg);
+          // শেষ হওয়া কানেকশনের গতি মনে রাখা: শেষের দিকে একটাই কানেকশন থাকলে তুলনার জন্য লাগে
+          if (l && !c.aborted && Date.now() - l.since > 300) { c.past.push((seg.downloaded - l.mark0) / (Date.now() - l.since)); if (c.past.length > 8) c.past.shift(); }
+        }
         c.reqs.delete(res);
         if (seg.end < 0) break; // অজানা সাইজ: স্ট্রিম শেষ
         if (!it.resumable && !c.aborted && seg.downloaded < total()) throw new Error('Connection reset');
@@ -1292,6 +1327,7 @@ class DownloadManager extends EventEmitter {
   _tickAll() {
     for (const [id, c] of this.ctl) {
       const it = this.items.get(id); if (!it || it.status !== 'downloading') continue;
+      if (it.type === 'file') this._dropSlow(it, c);
       if (it.type === 'file' || it.type === 'zip') { it.speed = c.bytesTick * 2; c.bytesTick = 0; if (it.segments) for (const g of it.segments) { g.spd = (g._tick || 0) * 2; g._tick = 0; } }
       this.emit('update', this._view(it));
     }
