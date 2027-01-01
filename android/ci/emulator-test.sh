@@ -406,6 +406,7 @@ if [ "$SUITE" = "browser" ]; then
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
     python3 android/ci/find-node.py /tmp/ui.xml "$1"
   }
+  tap_node() { for i in 1 2 3 4 5; do XY=$(node "$1"); [ -n "$XY" ] && { adb shell input tap $XY; log "tapped $1 at $XY"; return; }; sleep 2; done; log "NOT FOUND: $1 in $(grep -oE '(text|content-desc)="[^"]+"' /tmp/ui.xml | tr '\n' ' ' | cut -c1-300)"; }
   check() { if eval "$2"; then log "$1 OK"; else log "$1 FAILED"; FAIL=1; fi; }
   start_main --es test_theme dark --es test_lang en --es open_url "$B/media"; sleep 25
   start_main --es open_url "$B/media?2"; sleep 10
@@ -430,7 +431,7 @@ if [ "$SUITE" = "browser" ]; then
   start_main --es open_url "$B/market"; sleep 8
   check "STORE REDIRECT STAYS IN APP" 'adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q MainActivity'
   start_main --es open_url "$B/login"; sleep 8
-  XY=$(node "^Sign in$"); [ -n "$XY" ] && adb shell input tap $XY; sleep 6
+  tap_node "Sign in"; sleep 6
   shot 84-site-login 1
   check "SITE LOGIN KEEPS COOKIE" 'grep -q "LOGGED IN" /tmp/web.log'
   start_main --es open_url "https://accounts.google.com/"; sleep 10
@@ -441,7 +442,7 @@ if [ "$SUITE" = "browser" ]; then
   check "NO FAB IN FULL SCREEN" '[ -z "$(node "Download found media")" ]'
   adb shell input keyevent 4; sleep 2
   start_main --es open_url "$B/video"; sleep 8
-  XY=$(node "^Go fullscreen$"); [ -n "$XY" ] && adb shell input tap $XY; sleep 5
+  tap_node "Go fullscreen"; sleep 5
   shot 87-video-full-screen 1
   check "VIDEO FULL SCREEN" 'adb logcat -d -s SmartDM:* | grep -q "BROWSER fullscreen video" && [ -z "$(node "Download found media")" ]'
   adb shell input keyevent 4; sleep 3
