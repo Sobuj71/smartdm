@@ -8,13 +8,15 @@ if [[ "$(uname)" == Darwin ]]; then
   # ffmpeg: ffmpeg-static (এই রানারের প্রসেসরের জন্য)
   npm install --no-save ffmpeg-static@5.2.0
   cp node_modules/ffmpeg-static/ffmpeg bin/ffmpeg
-  # aria2: Homebrew থেকে, সাথে তার লাইব্রেরি
-  brew install aria2 dylibbundler
-  cp "$(brew --prefix aria2)/bin/aria2c" bin/aria2c
-  chmod u+w bin/aria2c
-  dylibbundler -of -cd -b -x bin/aria2c -d bin/aria2-lib -p @executable_path/aria2-lib/
-  for f in bin/aria2-lib/* bin/aria2c; do codesign --force --sign - "$f"; done
-  cp "$(brew --prefix aria2)/COPYING" bin/aria2-COPYING.txt
+  if [[ ! -x bin/aria2c ]]; then
+    # aria2: Homebrew থেকে, সাথে তার লাইব্রেরি
+    brew install aria2 dylibbundler
+    cp "$(brew --prefix aria2)/bin/aria2c" bin/aria2c
+    chmod u+w bin/aria2c
+    dylibbundler -of -cd -b -x bin/aria2c -d bin/aria2-lib -p @executable_path/aria2-lib/
+    for f in bin/aria2-lib/* bin/aria2c; do codesign --force --sign - "$f"; done
+    cp "$(brew --prefix aria2)/COPYING" bin/aria2-COPYING.txt
+  fi
 else
   curl -fL -o bin/yt-dlp "$Y/yt-dlp_linux"
   curl -fL -o ffmpeg.tar.xz https://github.com/yt-dlp/FFmpeg-Builds/releases/latest/download/ffmpeg-master-latest-linux64-gpl.tar.xz

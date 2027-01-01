@@ -27,6 +27,15 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: npm install
+      # Intel Mac-এ Homebrew aria2 নিজে কম্পাইল করে (অনেক সময় লাগে), তাই একবার বানানোটা রেখে দেওয়া
+      - uses: actions/cache@v4
+        if: runner.os == 'macOS'
+        with:
+          path: |
+            bin/aria2c
+            bin/aria2-lib
+            bin/aria2-COPYING.txt
+          key: aria2-${{ matrix.name }}-v1
       - name: ইঞ্জিন (yt-dlp, ffmpeg, aria2)
         run: bash .github/scripts/desktop-engines.sh
       - name: পরীক্ষা
