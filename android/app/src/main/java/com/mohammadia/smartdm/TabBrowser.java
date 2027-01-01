@@ -48,7 +48,10 @@ public class TabBrowser {
     WebView web;
     EditText addr;
     ProgressBar prog;
-    TextView grab, bgPlay;
+    FrameLayout grab, bgPlay;   // গোল ছোট ভাসমান বোতাম
+    TextView count;             // পাওয়া মিডিয়ার সংখ্যা
+    LinearLayout gbar;          // Google লগইনের পাতায় "Chrome-এ খুলুন"
+    String lastSite = "";       // Google লগইনে যাওয়ার আগের পাতা
     FrameLayout page;
     final LinkedHashSet<String> media = new LinkedHashSet<>();
     String home, mobileUa;
@@ -120,22 +123,26 @@ public class TabBrowser {
                 if (u.startsWith("magnet:?")) { openTorrent(u); return true; }   // ম্যাগনেট সোজা SmartDM-এ
                 if (AdBlock.blockNav(u, r.hasGesture(), pageHost)) return true;   // বিজ্ঞাপনের পাতায় চলে যাওয়া আটকানো
                 if (u.startsWith("http://") || u.startsWith("https://")) {
+                    // পাতা নিজে থেকে Play Store-এ পাঠাতে চাইলে এখানেই থাকা
+                    if (!r.hasGesture() && isStore(u)) { android.util.Log.i("SmartDM", "BROWSER app link blocked " + u); return true; }
                     if (r.hasGesture() && TorrentJob.isTorrent(u)) { openTorrent(u); return true; }   // কিছু সার্ভার .torrent-কে লেখা হিসেবে দেখায়
                     String cur = v.getUrl();
                     if (cur != null && cur.startsWith("https://smartdm.local")) { forceAddr = false; showSplash(Sites.tileFor(u)); }   // শুরুর পাতা থেকে সাইট খুললে অ্যাপের মতো শুরু
                     return false;
                 }
-                try { a.startActivity(new Intent(Intent.ACTION_VIEW, r.getUrl())); } catch (Exception ignored) { }
+                appLink(u, r.hasGesture());
                 return true;
             }
             @Override public void onPageStarted(WebView v, String url, Bitmap f) {
                 pageHost = url == null ? "" : Sites.host(url);
                 media.clear();
+                if (barsHidden && !fullScreen) bars(true);
                 // যে পাতা নিজের রং দেয় না (যেমন ফাইলের তালিকা), অন্ধকার থিমে তার কালো লেখা যেন হারিয়ে না যায়
                 if (url != null && url.startsWith("http")) v.setBackgroundColor(url.startsWith("https://smartdm.local") ? Pal.bg : Color.WHITE);
                 if (url != null && !url.startsWith("data:") && !url.startsWith("about:") && !url.startsWith("https://smartdm.local")) addr.setText(url);
                 playing = false;
                 updateHead(url);
+                googleNote(url);
                 updateGrab();
             }
             @Override public void onPageFinished(WebView v, String url) { updateGrab(); ytScript(); pageScript(); themeColor(); hideSplash(); }
@@ -147,6 +154,7 @@ public class TabBrowser {
                     History.add(History.WEB, v.getTitle(), url, null, null);
                 }
                 updateHead(url);
+                googleNote(url);
                 updateGrab();
                 ytScript();
             }
@@ -184,34 +192,172 @@ public class TabBrowser {
         splash.setVisibility(View.GONE);
         page.addView(splash, new FrameLayout.LayoutParams(Ui.MATCH, Ui.MATCH));
 
-        // ভাসমান বোতাম: নামান, আর YouTube-এ "পেছনে চালান"
-        fabs = Ui.row(a);
-        fabs.setGravity(Gravity.CENTER);
-        bgPlay = fab(Icon.HEADPHONES, T.s("br_bg_play"), false);
+        // ভাসমান গোল বোতাম: নামান, আর YouTube-এ "পেছনে চালান"। ধরে টেনে যেকোনো জায়গায় সরানো যায়
+        fabs = Ui.col(a);
+        fabs.setGravity(Gravity.CENTER_HORIZONTAL);
+        fabs.setClipChildren(false);
+        fabs.setClipToPadding(false);
+        fabs.setPadding(Ui.dp(4), Ui.dp(4), Ui.dp(4), Ui.dp(6));   // ছায়া যেন কাটা না পড়ে
+        bgPlay = fab(Icon.HEADPHONES, false);
+        bgPlay.setContentDescription(T.s("br_bg_play"));
         bgPlay.setOnClickListener(v -> playInBackground());
-        fabs.addView(bgPlay, Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 0, 10, 0));
-        grab = fab(Icon.DOWNLOAD, "", true);
+        fabs.addView(bgPlay, Ui.margins(Ui.lp(Ui.dp(52), Ui.dp(52)), 0, 0, 0, 6));
+        grab = fab(Icon.DOWNLOAD, true);
         grab.setOnClickListener(v -> grabPage());
-        fabs.addView(grab);
-        FrameLayout.LayoutParams gp = new FrameLayout.LayoutParams(Ui.WRAP, Ui.WRAP, Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
-        gp.bottomMargin = Ui.dp(16);
-        page.addView(fabs, gp);
+        count = Ui.one(a, "", 10.5f, 0xFFFFFFFF, true);
+        count.setGravity(Gravity.CENTER);
+        count.setMinWidth(Ui.dp(18));
+        count.setPadding(Ui.dp(4), 0, Ui.dp(4), 0);
+        count.setBackground(Ui.round(0xFF191726, 9, 0xFFFFFFFF, 1));
+        count.setElevation(Ui.dp(7));   // গোল বোতামের ওপরে
+        grab.addView(count, new FrameLayout.LayoutParams(Ui.WRAP, Ui.dp(18), Gravity.TOP | Gravity.RIGHT));
+        fabs.addView(grab, Ui.lp(Ui.dp(52), Ui.dp(52)));
+        draggable(bgPlay);
+        draggable(grab);
+        page.addView(fabs, new FrameLayout.LayoutParams(Ui.WRAP, Ui.WRAP, Gravity.TOP | Gravity.LEFT));
+        fabs.addOnLayoutChangeListener((v, l, t, rr, bb, ol, ot, or, ob) -> placeFabs());
+        page.addOnLayoutChangeListener((v, l, t, rr, bb, ol, ot, or, ob) -> placeFabs());
+
+        gbar = Ui.col(a);
+        gbar.setBackgroundColor(Pal.solid);
+        gbar.setPadding(Ui.dp(14), Ui.dp(10), Ui.dp(14), Ui.dp(12));
+        gbar.setElevation(Ui.dp(8));
+        gbar.addView(Ui.text(a, T.s("br_google_note"), 13, Pal.text, false));
+        TextView oc = Ui.one(a, T.s("br_m_chrome"), 14, Pal.onAccent, true);
+        oc.setGravity(Gravity.CENTER);
+        oc.setPadding(Ui.dp(16), Ui.dp(10), Ui.dp(16), Ui.dp(10));
+        oc.setBackground(Ui.grad(Pal.accent, Pal.accent2, 22));
+        Ui.press(oc, 22);
+        oc.setOnClickListener(v -> openInChrome());
+        gbar.addView(oc, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 8, 0, 0));
+        gbar.setVisibility(View.GONE);
+        page.addView(gbar, new FrameLayout.LayoutParams(Ui.MATCH, Ui.WRAP, Gravity.BOTTOM));
         layout();
         loadHome();
     }
 
-    TextView fab(int icon, String label, boolean main) {
-        TextView t = Ui.one(a, label, 14.5f, main ? Pal.onAccent : 0xFFFFFFFF, true);
-        t.setGravity(Gravity.CENTER);
-        t.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(18), Ui.dp(12));
-        t.setBackground(main ? Ui.grad(Pal.accent, Pal.accent2, 26) : Ui.grad(0xFFDB2777, 0xFF7C3AED, 26));
-        t.setCompoundDrawablePadding(Ui.dp(8));
-        Icon di = new Icon(icon, main ? Pal.onAccent : 0xFFFFFFFF);
-        di.setBounds(0, 0, Ui.dp(20), Ui.dp(20));
-        t.setCompoundDrawables(di, null, null, null);
-        t.setElevation(Ui.dp(6));
-        Ui.press(t, 26);
-        return t;
+    FrameLayout fab(int icon, boolean main) {
+        FrameLayout box = new FrameLayout(a);
+        View round = new View(a);
+        round.setBackground(main ? Ui.grad(Pal.accent, Pal.accent2, 23) : Ui.grad(0xFFDB2777, 0xFF7C3AED, 23));
+        round.setElevation(Ui.dp(5));
+        box.addView(round, new FrameLayout.LayoutParams(Ui.dp(46), Ui.dp(46), Gravity.CENTER));
+        ImageView iv = new ImageView(a);
+        iv.setImageDrawable(new Icon(icon, main ? Pal.onAccent : 0xFFFFFFFF));
+        iv.setElevation(Ui.dp(6));
+        box.addView(iv, new FrameLayout.LayoutParams(Ui.dp(22), Ui.dp(22), Gravity.CENTER));
+        box.setClickable(true);
+        box.setFocusable(true);
+        return box;
+    }
+
+    /** চাপলে কাজ, ধরে টানলে সরে যায়; জায়গাটা মনে থাকে */
+    @SuppressLint("ClickableViewAccessibility")
+    void draggable(View button) {
+        final float[] d = new float[4];
+        final boolean[] moved = new boolean[1];
+        final int slop = android.view.ViewConfiguration.get(a).getScaledTouchSlop();
+        button.setOnTouchListener((v, e) -> {
+            switch (e.getActionMasked()) {
+                case android.view.MotionEvent.ACTION_DOWN:
+                    d[0] = e.getRawX(); d[1] = e.getRawY(); d[2] = fabs.getTranslationX(); d[3] = fabs.getTranslationY();
+                    moved[0] = false;
+                    page.requestDisallowInterceptTouchEvent(true);
+                    v.setAlpha(0.75f);
+                    break;
+                case android.view.MotionEvent.ACTION_MOVE: {
+                    float dx = e.getRawX() - d[0], dy = e.getRawY() - d[1];
+                    if (!moved[0] && Math.hypot(dx, dy) > slop) { moved[0] = true; v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS); }
+                    if (moved[0]) {
+                        fabs.setTranslationX(clamp(d[2] + dx, page.getWidth() - fabs.getWidth()));
+                        fabs.setTranslationY(clamp(d[3] + dy, page.getHeight() - fabs.getHeight()));
+                    }
+                    break;
+                }
+                case android.view.MotionEvent.ACTION_UP:
+                    v.setAlpha(1f);
+                    if (!moved[0]) v.performClick();
+                    else {
+                        float w = page.getWidth() - fabs.getWidth(), h = page.getHeight() - fabs.getHeight();
+                        if (w > 0 && h > 0) PrefsX.fabPos(fabs.getTranslationX() / w, fabs.getTranslationY() / h);
+                        android.util.Log.i("SmartDM", "BROWSER fab moved");
+                    }
+                    break;
+                case android.view.MotionEvent.ACTION_CANCEL:
+                    v.setAlpha(1f);
+                    break;
+            }
+            return true;
+        });
+    }
+
+    static float clamp(float v, float max) { return Math.max(0, Math.min(v, Math.max(0, max))); }
+
+    /** মনে রাখা জায়গায় বসানো; প্রথমবার ডান দিকে, সাইটের নিচের বারের একটু ওপরে */
+    void placeFabs() {
+        float w = page.getWidth() - fabs.getWidth(), h = page.getHeight() - fabs.getHeight();
+        if (fabs.getWidth() == 0 || w <= 0 || h <= 0) return;
+        float fx = PrefsX.fabX(), fy = PrefsX.fabY();
+        fabs.setTranslationX(fx < 0 ? clamp(w - Ui.dp(8), w) : clamp(fx * w, w));
+        fabs.setTranslationY(fy < 0 ? clamp(h - Ui.dp(88), h) : clamp(fy * h, h));
+    }
+
+    // ---------------- Chrome-এ খোলা, সাইটের অ্যাপ-লিংক ----------------
+
+    static boolean isStore(String u) {
+        String h = Sites.host(u);
+        return h.equals("play.google.com") && u.contains("/store/") || h.equals("apps.apple.com");
+    }
+
+    /** http নয় এমন লিংক: ফোন, মেইল, SMS চাপলে আগের মতো; সাইটের অ্যাপে নিতে চাইলে আগে জিজ্ঞেস, নিজে থেকে কখনো নয় */
+    void appLink(String u, boolean tapped) {
+        Intent i;
+        String fallback = null;
+        try {
+            if (u.startsWith("intent:") || u.startsWith("android-app:")) {
+                i = Intent.parseUri(u, u.startsWith("intent:") ? Intent.URI_INTENT_SCHEME : Intent.URI_ANDROID_APP_SCHEME);
+                fallback = i.getStringExtra("browser_fallback_url");
+                // পাতার লিংক যেন আমাদের বা অন্য অ্যাপের ভেতরের পাতা সরাসরি খুলতে না পারে
+                i.addCategory(Intent.CATEGORY_BROWSABLE);
+                i.setComponent(null);
+                i.setSelector(null);
+                i.setFlags(0);
+            } else i = new Intent(Intent.ACTION_VIEW, Uri.parse(u));
+        } catch (Exception e) { return; }
+        String scheme = String.valueOf(Uri.parse(u).getScheme()).toLowerCase(Locale.ROOT);
+        if (scheme.equals("tel") || scheme.equals("mailto") || scheme.equals("sms") || scheme.equals("smsto") || scheme.equals("geo")) {
+            if (tapped) start(i);
+            return;
+        }
+        android.util.Log.i("SmartDM", "BROWSER app link blocked " + scheme);
+        if (fallback != null && (fallback.startsWith("https://") || fallback.startsWith("http://")) && !isStore(fallback)) { web.loadUrl(fallback); return; }
+        if (!tapped) return;
+        final Intent open = i;
+        new android.app.AlertDialog.Builder(a).setMessage(T.s("br_open_app_q"))
+                .setPositiveButton(T.s("br_open_app"), (x, y) -> start(open))
+                .setNegativeButton(T.s("br_stay"), null).show();
+    }
+
+    void start(Intent i) {
+        try { a.startActivity(i); } catch (Exception e) { Ui.toast(a, T.s("br_no_app")); }
+    }
+
+    /** Google লগইনের পাতায় থাকলে আগের সাইটটাই খোলা হয় (লগইনের অর্ধেক পথ Chrome-এ চলে না) */
+    void openInChrome() {
+        String u = web.getUrl();
+        if (u != null && Sites.host(u).equals("accounts.google.com") && !lastSite.isEmpty()) u = lastSite;
+        if (u == null || !u.startsWith("http") || u.startsWith("https://smartdm.local")) return;
+        Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(u));
+        try { a.startActivity(new Intent(i).setPackage("com.android.chrome")); }
+        catch (Exception e) { start(Intent.createChooser(i, null)); }
+    }
+
+    /** Google লগইনের পাতা হলে নিচে কারণ আর "Chrome-এ খুলুন" */
+    void googleNote(String url) {
+        if (url == null || !url.startsWith("http") || url.startsWith("https://smartdm.local")) { gbar.setVisibility(View.GONE); return; }
+        boolean login = Sites.host(url).equals("accounts.google.com");
+        if (!login) lastSite = url;
+        gbar.setVisibility(login && !inPip ? View.VISIBLE : View.GONE);
     }
 
     /** ঠিকানার বার: পুরো (পেছনে, সামনে, ঠিকানা, হোম, রিফ্রেশ, মেনু) বা ছোট (ঠিকানা আর মেনু) */
@@ -301,6 +447,8 @@ public class TabBrowser {
         pm.getMenu().add(0, 11, 10, T.s(fullScreen ? "br_m_full_exit" : "br_m_full"));
         if (showingApp()) pm.getMenu().add(0, 12, 11, T.s("br_m_address"));
         if (Pip.supported(a)) pm.getMenu().add(0, 13, 12, T.s("br_m_pip"));
+        String cu = web.getUrl();
+        if (cu != null && cu.startsWith("http") && !cu.startsWith("https://smartdm.local")) pm.getMenu().add(0, 14, 13, T.s("br_m_chrome"));
         pm.setOnMenuItemClickListener(mi -> {
             switch (mi.getItemId()) {
                 case 1: if (web.canGoBack()) web.goBack(); break;
@@ -316,6 +464,7 @@ public class TabBrowser {
                 case 11: full(!fullScreen); break;
                 case 12: forceAddr = true; layout(); addr.requestFocus(); break;
                 case 13: if (playing) enterPip(); else Ui.toast(a, T.s("pip_no_video")); break;
+                case 14: openInChrome(); break;
             }
             return true;
         });
@@ -432,13 +581,15 @@ public class TabBrowser {
         boolean site = u != null && Sites.isVideoSite(u);
         int n;
         synchronized (media) { n = media.size(); }
-        if (site) { grab.setText(T.s("grab_video")); grab.setVisibility(View.VISIBLE); }
-        else if (n > 0) { grab.setText(T.f("grab_media", n)); grab.setVisibility(View.VISIBLE); }
-        else grab.setVisibility(View.GONE);
+        boolean get = site || n > 0;
+        grab.setContentDescription(site ? T.s("grab_video") : T.f("grab_media", n));
+        count.setText(String.valueOf(n));
+        count.setVisibility(!site && n > 0 ? View.VISIBLE : View.GONE);
+        grab.setVisibility(get ? View.VISIBLE : View.GONE);
         boolean yt = PrefsX.ytPremium() && Music.ytId(u) != null;
         bgPlay.setVisibility(yt ? View.VISIBLE : View.GONE);
-        if (yt) grab.setText(T.s("download"));   // দুটো বোতাম পাশাপাশি, তাই ছোট লেখা
-        fabs.setVisibility(grab.getVisibility() == View.VISIBLE || yt ? View.VISIBLE : View.GONE);
+        // নিচের সারির সাথেই লুকায়; পুরো পর্দা আর ছোট জানালায় থাকে না
+        fabs.setVisibility((get || yt) && !barsHidden && !inPip ? View.VISIBLE : View.GONE);
     }
 
     void grabPage() {
@@ -536,6 +687,9 @@ public class TabBrowser {
         }
     }
 
+    /** অন্য জানালা বা নোটিফিকেশন ঘুরে এলেও পুরো পর্দা যেন পুরোই থাকে */
+    void keepImmersive() { if (fullScreen || custom != null) immersive(a, true); }
+
     /** ব্রাউজার ট্যাবে ফিরলে রং আবার বসানো */
     void onShown() { paintStatus(); if (barsHidden && a instanceof MainActivity) ((MainActivity) a).chrome(false); }
 
@@ -602,6 +756,7 @@ public class TabBrowser {
             head.animate().alpha(1f).setDuration(150).start();
         } else head.setVisibility(View.GONE);
         if (a instanceof MainActivity) ((MainActivity) a).chrome(show);
+        updateGrab();
     }
 
     /** পুরো পর্দা: ফোনের ওপরের-নিচের বারও লুকায়; কিনারা থেকে টানলে সাময়িক দেখা যায়, পেছনে চাপলে বন্ধ */
@@ -689,9 +844,9 @@ public class TabBrowser {
     void onPip(boolean on) {
         inPip = on;
         head.setVisibility(on || barsHidden ? View.GONE : View.VISIBLE);
-        fabs.setVisibility(on ? View.GONE : fabs.getVisibility());
+        if (on) { fabs.setVisibility(View.GONE); gbar.setVisibility(View.GONE); }
         prog.setVisibility(View.INVISIBLE);
-        if (!on) { if (custom == null) web.evaluateJavascript(PIP_UNFILL, null); updateGrab(); }
+        if (!on) { if (custom == null) web.evaluateJavascript(PIP_UNFILL, null); googleNote(web.getUrl()); updateGrab(); }
     }
 
     /** ছোট জানালা বন্ধ করলে ভিডিও থামানো */

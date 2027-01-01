@@ -393,6 +393,66 @@ PY
   finish
 fi
 
+# ভেতরের ব্রাউজার: ভাসমান বোতাম (লুকানো, টেনে সরানো), অ্যাপ-লিংক, পুরো পর্দা, সাইটের নিজের লগইন, Google-এর নোট
+if [ "$SUITE" = "browser" ]; then
+  adb shell settings put global hide_error_dialogs 1
+  adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS >/dev/null 2>&1
+  python3 android/ci/browser-server.py 8098 > /tmp/web.log 2>&1 &
+  SRV=$!
+  B=http://10.0.2.2:8098
+  adb shell settings put secure immersive_mode_confirmations confirmed   # "Viewing full screen" বাক্স যেন না আসে
+  sleep 2
+  node() {   # node <content-desc/text regex> → "x y" (মাঝখান), না থাকলে খালি
+    rm -f /tmp/ui.xml; adb shell rm -f /sdcard/ui.xml
+    timeout 60 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+    [ -f /tmp/ui.xml ] && python3 android/ci/find-node.py /tmp/ui.xml "$1"
+  }
+  tap_node() { for i in 1 2 3 4 5; do XY=$(node "$1"); [ -n "$XY" ] && { adb shell input tap $XY; log "tapped $1 at $XY"; return; }; sleep 2; done; log "NOT FOUND: $1 in $(grep -oE '(text|content-desc)="[^"]+"' /tmp/ui.xml | tr '\n' ' ' | cut -c1-300)"; }
+  check() { if eval "$2"; then log "$1 OK"; else log "$1 FAILED"; FAIL=1; fi; }
+  start_main --es test_theme dark --es test_lang en --es open_url "$B/media"; sleep 25
+  start_main --es open_url "$B/media?2"; sleep 10
+  shot 80-fab 1
+  P1=$(node "Download found media"); check "FAB SHOWN" '[ -n "$P1" ]'
+  adb shell input swipe 300 1700 300 500 300; adb shell input swipe 300 1700 300 500 300; sleep 2
+  shot 81-fab-hidden 1
+  check "FAB HIDES ON SCROLL" '[ -z "$(node "Download found media")" ]'
+  adb shell input swipe 300 500 300 1600 300; sleep 2
+  P2=$(node "Download found media"); check "FAB COMES BACK" '[ -n "$P2" ]'
+  adb shell input draganddrop $P2 200 600 1200; sleep 2
+  P3=$(node "Download found media"); shot 82-fab-dragged 1
+  check "FAB DRAGGED ($P2 -> $P3)" '[ -n "$P3" ] && [ "${P3%% *}" -lt 350 ]'
+  start_main --es open_url "$B/media?3"; sleep 8
+  P4=$(node "Download found media"); check "FAB POSITION KEPT ($P4)" '[ -n "$P4" ] && [ "${P4%% *}" -lt 350 ]'
+  adb shell input tap $P4; sleep 5
+  check "FAB TAP OPENS ADD" 'adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q AddActivity'
+  adb shell input keyevent 4; sleep 2
+  start_main --es open_url "$B/redirect"; sleep 10
+  shot 83-intent-redirect 1
+  check "INTENT REDIRECT STAYS IN APP" 'grep -q "GET /fallback" /tmp/web.log && adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q MainActivity'
+  start_main --es open_url "$B/market"; sleep 8
+  check "STORE REDIRECT STAYS IN APP" 'adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q MainActivity'
+  start_main --es open_url "$B/login"; sleep 8
+  sleep 4
+  shot 84-site-login 1
+  check "SITE LOGIN KEEPS COOKIE" 'grep -q "LOGGED IN" /tmp/web.log'
+  start_main --es open_url "https://accounts.google.com/"; sleep 10
+  shot 85-google-note 1
+  check "GOOGLE NOTE" '[ -n "$(node "Open in Chrome")" ]'
+  start_main --ez test_full true --es open_url "$B/media?4"; sleep 10
+  shot 86-full-screen 1
+  check "NO FAB IN FULL SCREEN" '[ -z "$(node "Download found media")" ]'
+  adb shell input keyevent 4; sleep 2
+  start_main --es open_url "$B/video"; sleep 8
+  tap_node "Go fullscreen"; sleep 5
+  shot 87-video-full-screen 1
+  check "VIDEO FULL SCREEN" 'adb logcat -d -s SmartDM:* | grep -q "BROWSER fullscreen video" && [ -z "$(node "Download found media")" ]'
+  adb shell input keyevent 4; sleep 3
+  start_main --es test_theme light --es test_lang bn --es open_url "$B/media?5"; sleep 10
+  shot 88-fab-light-bn 1
+  kill $SRV 2>/dev/null
+  finish
+fi
+
 # থাম্বনেইল, ডাউনলোডের অবস্থা আর সেভ ফোল্ডার
 if [ "$SUITE" = "files" ]; then
   # ইমুলেটরের নিজের "Pixel Launcher isn't responding" জানালা যেন কিছু না আটকায়
