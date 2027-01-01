@@ -404,7 +404,7 @@ if [ "$SUITE" = "browser" ]; then
   sleep 2
   node() {   # node <content-desc/text regex> → "x y" (মাঝখান), না থাকলে খালি
     rm -f /tmp/ui.xml; adb shell rm -f /sdcard/ui.xml
-    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
+    timeout 60 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1
     [ -f /tmp/ui.xml ] && python3 android/ci/find-node.py /tmp/ui.xml "$1"
   }
   tap_node() { for i in 1 2 3 4 5; do XY=$(node "$1"); [ -n "$XY" ] && { adb shell input tap $XY; log "tapped $1 at $XY"; return; }; sleep 2; done; log "NOT FOUND: $1 in $(grep -oE '(text|content-desc)="[^"]+"' /tmp/ui.xml | tr '\n' ' ' | cut -c1-300)"; }
