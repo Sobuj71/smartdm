@@ -1,6 +1,7 @@
 """ভেতরের ব্রাউজার পরীক্ষার ছোট সাইট: মিডিয়াসহ লম্বা পাতা, অ্যাপে পাঠানোর চেষ্টা, কুকি-লগইন, পুরো পর্দার বোতাম।"""
 import http.server
 import sys
+import time
 
 HEAD = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><body style='font:18px sans-serif;margin:16px'>"
 PAGES = {
@@ -20,6 +21,7 @@ class H(http.server.BaseHTTPRequestHandler):
         self.send_response(code)
         for k, v in headers:
             self.send_header(k, v)
+        self.send_header("Cache-Control", "no-store")
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -34,7 +36,7 @@ class H(http.server.BaseHTTPRequestHandler):
                 print("LOGGED IN", flush=True)
             return self.send(200, (HEAD + ("<h2>Welcome, signed in</h2>" if ok else "<h2>Not signed in</h2>")).encode(), [("Content-Type", "text/html")])
         if path in PAGES:
-            return self.send(200, (HEAD + PAGES[path]).encode(), [("Content-Type", "text/html")])
+            return self.send(200, (HEAD + PAGES[path].replace("/clip.mp4", "/clip.mp4?%d" % time.time_ns())).encode(), [("Content-Type", "text/html")])
         self.send(404, b"")
 
     def do_POST(self):
