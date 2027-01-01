@@ -1,0 +1,28 @@
+shot 80-fab
+FAB SHOWN OK
+shot 81-fab-hidden
+FAB HIDES ON SCROLL OK
+FAB COMES BACK OK
+shot 82-fab-dragged
+FAB DRAGGED (979 1817 -> 206 610) OK
+FAB POSITION KEPT (206 610) OK
+FAB TAP OPENS ADD OK
+shot 83-intent-redirect
+INTENT REDIRECT STAYS IN APP OK
+STORE REDIRECT STAYS IN APP OK
+shot 84-site-login
+SITE LOGIN KEEPS COOKIE OK
+shot 85-google-note
+GOOGLE NOTE OK
+shot 86-full-screen
+NO FAB IN FULL SCREEN OK
+tapped Go fullscreen at 279 938
+shot 87-video-full-screen
+VIDEO FULL SCREEN OK
+shot 88-fab-light-bn
+---- SmartDM log (music) ----
+01-01 05:27:52.664  3706  3706 I SmartDM : BROWSER fab moved
+01-01 05:28:17.552  3706  3706 I SmartDM : BROWSER app link blocked intent
+01-01 05:28:29.089  3706  3706 I SmartDM : BROWSER app link blocked market
+01-01 05:29:27.532  3706  3706 I SmartDM : BROWSER fullscreen video
+result FAIL=0
