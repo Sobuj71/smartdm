@@ -56,7 +56,7 @@ jobs:
         if: matrix.name == 'linux'
         run: |
           mkdir -p shots
-          sudo apt-get install -y -qq ./dist/SmartDM-linux-amd64.deb xvfb imagemagick
+          sudo apt-get install -y -qq ./dist/SmartDM-linux-amd64.deb xvfb imagemagick fonts-noto-core
           xvfb-run -a -s "-screen 0 1280x800x24" node .github/scripts/desktop-smoke.js /opt/SmartDM/smartdm /opt/SmartDM/resources/bin shots/linux-deb.png
           chmod +x dist/SmartDM-linux-x86_64.AppImage
           mkdir -p /tmp/ai && (cd /tmp/ai && "$GITHUB_WORKSPACE/dist/SmartDM-linux-x86_64.AppImage" --appimage-extract >/dev/null)

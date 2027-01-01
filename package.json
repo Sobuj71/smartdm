@@ -94,7 +94,10 @@
       "artifactName": "SmartDM-linux-x86_64.AppImage"
     },
     "deb": {
-      "artifactName": "SmartDM-linux-amd64.deb"
+      "artifactName": "SmartDM-linux-amd64.deb",
+      "fpm": [
+        "--deb-recommends=fonts-noto-core"
+      ]
     }
   },
   "devDependencies": {
