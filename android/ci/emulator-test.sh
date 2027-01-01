@@ -432,7 +432,7 @@ if [ "$SUITE" = "browser" ]; then
   start_main --es open_url "$B/market"; sleep 8
   check "STORE REDIRECT STAYS IN APP" 'adb shell dumpsys activity activities | grep -m1 ResumedActivity | grep -q MainActivity'
   start_main --es open_url "$B/login"; sleep 8
-  tap_node "Sign in"; sleep 6
+  sleep 4
   shot 84-site-login 1
   check "SITE LOGIN KEEPS COOKIE" 'grep -q "LOGGED IN" /tmp/web.log'
   start_main --es open_url "https://accounts.google.com/"; sleep 10

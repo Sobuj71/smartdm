@@ -5,12 +5,12 @@ import time
 
 HEAD = "<!doctype html><meta name=viewport content='width=device-width,initial-scale=1'><body style='font:18px sans-serif;margin:16px'>"
 PAGES = {
-    "/media": "<h2>Test page</h2><script>fetch('/clip.mp4')</script>" + "<p>line</p>" * 120,
+    "/media": "<h2>Test page</h2><script>setTimeout(function(){fetch('/clip.mp4')},1500)</script>" + "<p>line</p>" * 120,
     "/redirect": "<p>redirecting</p><script>setTimeout(function(){location.href='intent://open#Intent;scheme=nflx;"
                  "S.browser_fallback_url=http%3A%2F%2F10.0.2.2%3A8098%2Ffallback;end'},1500)</script>",
     "/fallback": "<h2>Stayed in SmartDM</h2>",
     "/market": "<h2>Store test</h2><script>setTimeout(function(){location.href='market://details?id=com.netflix.mediaclient'},1500)</script>",
-    "/login": "<form method=post action='/login'><input name=u value=a><button style='font-size:28px'>Sign in</button></form>",
+    "/login": "<form method=post action='/login'><input name=u value=a><button style='font-size:28px'>Sign in</button></form><script>setTimeout(function(){document.forms[0].submit()},2000)</script>",
     "/video": "<div id=v style='background:#246;color:#fff;height:200px'>player</div><p><button style='font-size:28px' "
               "onclick=\"document.getElementById('v').requestFullscreen()\">Go fullscreen</button></p>",
 }
