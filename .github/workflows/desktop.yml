@@ -3,7 +3,7 @@ name: Build Mac and Linux
 on:
   workflow_dispatch:
   push:
-    branches: ['main', 'feature/mac-linux']
+    branches: ['main']
     paths: ['src/**', 'extension/**', 'build/**', 'package.json', 'package-lock.json', '.github/workflows/desktop.yml', '.github/scripts/**']
     tags: ['v*']
 permissions:
