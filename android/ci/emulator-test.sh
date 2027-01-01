@@ -400,6 +400,7 @@ if [ "$SUITE" = "browser" ]; then
   python3 android/ci/browser-server.py 8098 > /tmp/web.log 2>&1 &
   SRV=$!
   B=http://10.0.2.2:8098
+  adb shell settings put secure immersive_mode_confirmations confirmed   # "Viewing full screen" বাক্স যেন না আসে
   sleep 2
   node() {   # node <content-desc/text regex> → "x y" (মাঝখান), না থাকলে খালি
     adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml >/dev/null 2>&1

@@ -197,17 +197,19 @@ public class TabBrowser {
         fabs.setGravity(Gravity.CENTER_HORIZONTAL);
         fabs.setClipChildren(false);
         fabs.setClipToPadding(false);
+        fabs.setPadding(Ui.dp(4), Ui.dp(4), Ui.dp(4), Ui.dp(6));   // ছায়া যেন কাটা না পড়ে
         bgPlay = fab(Icon.HEADPHONES, false);
         bgPlay.setContentDescription(T.s("br_bg_play"));
         bgPlay.setOnClickListener(v -> playInBackground());
         fabs.addView(bgPlay, Ui.margins(Ui.lp(Ui.dp(52), Ui.dp(52)), 0, 0, 0, 6));
         grab = fab(Icon.DOWNLOAD, true);
         grab.setOnClickListener(v -> grabPage());
-        count = Ui.one(a, "", 10.5f, 0xFF111111, true);
+        count = Ui.one(a, "", 10.5f, 0xFFFFFFFF, true);
         count.setGravity(Gravity.CENTER);
         count.setMinWidth(Ui.dp(18));
         count.setPadding(Ui.dp(4), 0, Ui.dp(4), 0);
-        count.setBackground(Ui.round(0xFFFFFFFF, 9));
+        count.setBackground(Ui.round(0xFF191726, 9, 0xFFFFFFFF, 1));
+        count.setElevation(Ui.dp(7));   // গোল বোতামের ওপরে
         grab.addView(count, new FrameLayout.LayoutParams(Ui.WRAP, Ui.dp(18), Gravity.TOP | Gravity.RIGHT));
         fabs.addView(grab, Ui.lp(Ui.dp(52), Ui.dp(52)));
         draggable(bgPlay);
