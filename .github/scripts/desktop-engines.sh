@@ -12,7 +12,7 @@ if [[ "$(uname)" == Darwin ]]; then
   brew install aria2 dylibbundler
   cp "$(brew --prefix aria2)/bin/aria2c" bin/aria2c
   chmod u+w bin/aria2c
-  dylibbundler -of -b -x bin/aria2c -d bin/aria2-lib -p @executable_path/aria2-lib/
+  dylibbundler -of -cd -b -x bin/aria2c -d bin/aria2-lib -p @executable_path/aria2-lib/
   for f in bin/aria2-lib/* bin/aria2c; do codesign --force --sign - "$f"; done
   cp "$(brew --prefix aria2)/COPYING" bin/aria2-COPYING.txt
 else
