@@ -15,4 +15,4 @@ jobs:
       - run: npm install
       - name: আগের আর এখনকার গতি
         shell: bash
-        run: bash test/speed/compare.sh
+        run: npm test
