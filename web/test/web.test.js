@@ -97,7 +97,7 @@ const { SegDownload } = require('../public/dl.js');
   const { validPing, today } = await import('../src/stats.js');
   const { countable } = await import('../src/core.js');
   assert.deepStrictEqual(validPing({ id: '11111111-2222-4333-8444-555555555555', p: 'windows', v: '1.1.2' }), { id: '11111111-2222-4333-8444-555555555555', p: 'windows', v: '1.1.2' });
-  for (const bad of [null, {}, { id: 'x', p: 'windows' }, { id: '11111111-2222-4333-8444-555555555555', p: 'mac' }, { id: '11111111-2222-4333-8444-555555555555', p: 'android', v: '<b>' }]) assert.strictEqual(validPing(bad), null);
+  for (const bad of [null, {}, { id: 'x', p: 'windows' }, { id: '11111111-2222-4333-8444-555555555555', p: 'ios' }, { id: '11111111-2222-4333-8444-555555555555', p: 'android', v: '<b>' }]) assert.strictEqual(validPing(bad), null);
   const R = (h, m = 'GET') => new Request('https://x/api/windows', { method: m, headers: h });
   assert.ok(countable(R({}), new URL('https://x/api/windows')));
   assert.ok(countable(R({ Range: 'bytes=0-' }), new URL('https://x/api/windows')));

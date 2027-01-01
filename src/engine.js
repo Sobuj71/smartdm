@@ -165,11 +165,20 @@ function markSparse(file) {
 
 // Windows-এ yt-dlp.exe আসলে দুটো প্রক্রিয়া (চালু করার অংশ আর তার ভেতরের আসল প্রোগ্রাম, সাথে ffmpeg)। শুধু kill() করলে
 // ভেতরেরটা চলতেই থাকে আর ডেটা নামাতে থাকে, তাই পুরো গাছটা বন্ধ করতে হয়।
+function childPids(pid, depth = 0) {
+  if (depth > 5) return [];
+  let out = '';
+  try { out = String(spawnSync('pgrep', ['-P', String(pid)], { timeout: 3000 }).stdout || ''); } catch (e) { /* pgrep নেই */ }
+  return out.split(/\s+/).map(Number).filter((n) => n > 1).flatMap((n) => [...childPids(n, depth + 1), n]);
+}
+
 function killTree(proc) {
   if (!proc) return;
   if (process.platform === 'win32' && proc.pid) {
     const exe = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe');
     try { spawnSync(exe, ['/pid', String(proc.pid), '/T', '/F'], { windowsHide: true, timeout: 5000 }); } catch (e) { /* নিচের kill() তো আছেই */ }
+  } else if (proc.pid) { // Mac/Linux: ভেতরের প্রক্রিয়াগুলোও (yt-dlp-র চালানো ffmpeg)
+    for (const pid of childPids(proc.pid)) try { process.kill(pid, 'SIGKILL'); } catch (e) { /* আগেই বন্ধ */ }
   }
   try { proc.kill(); } catch (e) { /* ignore */ }
 }

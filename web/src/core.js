@@ -75,6 +75,10 @@ export const FILES = {
   '/api/windows': { file: 'SmartDM-Setup.exe', type: 'application/vnd.microsoft.portable-executable' },
   '/api/android': { file: 'SmartDM-Android.apk', type: 'application/vnd.android.package-archive' },
   '/api/android32': { file: 'SmartDM-Android-32bit.apk', type: 'application/vnd.android.package-archive' },
+  '/api/mac': { file: 'SmartDM-mac-arm64.dmg', type: 'application/x-apple-diskimage' },
+  '/api/mac-intel': { file: 'SmartDM-mac-x64.dmg', type: 'application/x-apple-diskimage' },
+  '/api/linux': { file: 'SmartDM-linux-x86_64.AppImage', type: 'application/vnd.appimage' },
+  '/api/linux-deb': { file: 'SmartDM-linux-amd64.deb', type: 'application/vnd.debian.binary-package' },
 };
 
 function parseRange(h, size) {
@@ -118,7 +122,7 @@ export function countable(req, u) {
   if (req.method !== 'GET' || u.searchParams.has('check')) return false;
   const r = req.headers.get('Range'); return !r || /^bytes=0-/.test(r);
 }
-export const DL_KIND = { '/api/windows': 'windows', '/api/android': 'android', '/api/android32': 'android32' };
+export const DL_KIND = { '/api/windows': 'windows', '/api/android': 'android', '/api/android32': 'android32', '/api/mac': 'mac', '/api/mac-intel': 'mac', '/api/linux': 'linux', '/api/linux-deb': 'linux' };
 const bearer = (req) => (/^Bearer\s+(\S+)$/.exec(req.headers.get('Authorization') || '') || [])[1] || '';
 
 export async function statsApi(req, env, ctx, u) {

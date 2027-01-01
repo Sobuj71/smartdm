@@ -6,6 +6,7 @@ const { DownloadManager, open: openUrl, startApi, setProxy, expandBatch, setAltO
 const { makeChromiumOpener } = require('./chromium-net');
 const { execFile, spawn } = require('child_process');
 const cfgExt = require('./config');
+const plat = require('./platform');
 const { createEngineUpdater } = require('./ytupdate');
 const { SIZES, POPUP_SHORT, fitSize } = require('./win-size');
 const I18N = require('./i18n');
@@ -18,7 +19,8 @@ const APP_ICON = process.platform === 'win32' ? path.join(__dirname, '..', 'buil
 if (process.platform === 'win32') app.setAppUserModelId('com.mohammadia.smartdm');
 let trayMenu = null;
 let win = null, tray = null, manager = null, quitting = false, lastClip = '', afterAll = 'none';
-const startHidden = process.argv.includes('--hidden');
+// Mac-এ লগইনের সময় চালু হলে আর্গুমেন্ট আসে না; সিস্টেমই জানায়
+const startHidden = process.argv.includes('--hidden') || (process.platform === 'darwin' && app.getLoginItemSettings().wasOpenedAtLogin);
 const lock = app.requestSingleInstanceLock();
 if (!lock) { app.quit(); }
 
@@ -76,6 +78,7 @@ function createWindow() {
 }
 
 app.on('second-instance', showWin);
+app.on('activate', () => { if (manager) showWin(); }); // Mac: ডকের আইকনে চাপলে
 
 app.whenReady().then(async () => {
   const dataDir = app.getPath('userData');
@@ -84,7 +87,7 @@ app.whenReady().then(async () => {
   try { cfg = JSON.parse(fs.readFileSync(cfgFile, 'utf8')); } catch (e) { /* defaults */ }
   const defaultDir = cfg.defaultDir || path.join(app.getPath('downloads'), 'SmartDM');
   manager = new DownloadManager({ dataDir, defaultDir, maxActive: cfg.maxActive || 3, maxSegments: cfg.maxSegments || 8, speedLimit: cfg.speedLimit || 0, scheduler: cfg.scheduler,
-    ytdlpPath: process.env.SMARTDM_YTDLP || binPath('yt-dlp.exe') || binPath('yt-dlp') || 'yt-dlp', ffmpegPath: binPath('ffmpeg.exe') ? path.dirname(binPath('ffmpeg.exe')) : null, aria2Path: binPath('aria2c.exe') || binPath('aria2c') || 'aria2c', jsRuntime: process.execPath });
+    ytdlpPath: process.env.SMARTDM_YTDLP || binPath('yt-dlp.exe') || binPath('yt-dlp') || 'yt-dlp', ffmpegPath: binPath('ffmpeg.exe') || binPath('ffmpeg') ? path.dirname(binPath('ffmpeg.exe') || binPath('ffmpeg')) : null, aria2Path: binPath('aria2c.exe') || binPath('aria2c') || 'aria2c', jsRuntime: process.execPath });
   for (const i of manager.items.values()) if (i.type === 'video' && i.status === 'done') manager.resolveFile(i); // পুরনো সম্পন্ন ভিডিওর নাম/সাইজ ঠিক করা
   let extSeenAt = cfg.extSeenAt || 0;
   // অতিরিক্ত সেটিংস: প্রক্সি, ক্লিপবোর্ড, অ্যান্টিভাইরাস, থিম, সম্পন্ন হলে নোটিফিকেশন
@@ -245,7 +248,7 @@ app.whenReady().then(async () => {
   ipcMain.handle('dm:getAfterAll', () => afterAll);
   ipcMain.handle('dm:doAfter', (e, a) => doAfter(a));
   ipcMain.on('dm:drag', (e, id) => { const i = manager.items.get(id); if (!i || i.status !== 'done') return; const f = manager.resolveFile(i); if (f && fs.existsSync(f)) e.sender.startDrag({ file: f, icon: nativeImage.createFromPath(path.join(__dirname, '..', 'build', 'icon.png')).resize({ width: 32, height: 32 }) }); });
-  ipcMain.handle('dm:pickFile', async () => { const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: [{ name: 'Program', extensions: ['exe', 'bat', 'cmd'] }] }); return r.canceled ? null : r.filePaths[0]; });
+  ipcMain.handle('dm:pickFile', async () => { const r = await dialog.showOpenDialog(win, { properties: ['openFile'], filters: process.platform === 'win32' ? [{ name: 'Program', extensions: ['exe', 'bat', 'cmd'] }] : [] }); return r.canceled ? null : r.filePaths[0]; });
   ipcMain.handle('dm:setSettings', (e, s) => { if (s.defaultDir) manager.settings.defaultDir = s.defaultDir; if (s.maxActive) manager.settings.maxActive = Math.max(1, Math.min(10, +s.maxActive)); if (s.speedLimit !== undefined) manager.settings.speedLimit = Math.max(0, +s.speedLimit || 0) * 1024; if (s.maxSegments) manager.settings.maxSegments = Math.max(1, Math.min(16, +s.maxSegments)); saveCfg(); return true; });
   ipcMain.handle('dm:chooseDir', async () => { const r = await dialog.showOpenDialog(win, { properties: ['openDirectory', 'createDirectory'] }); return r.canceled ? null : r.filePaths[0]; });
 
@@ -261,7 +264,7 @@ app.whenReady().then(async () => {
   // ধাপে ধাপে সাহায্যের জানালার জন্য
   const extDest = () => path.join(dataDir, 'browser-extension');
   const prepExt = () => { const src = extDir(), dest = extDest(); if (src) { fs.rmSync(dest, { recursive: true, force: true }); fs.cpSync(src, dest, { recursive: true }); } return dest; };
-  const browserExe = (b) => { const e = process.env; const c = b === 'edge'
+  const browserExe = (b) => { if (process.platform !== 'win32') return plat.unixBrowser(b); const e = process.env; const c = b === 'edge'
       ? [path.join(e['ProgramFiles(x86)'] || '', 'Microsoft', 'Edge', 'Application', 'msedge.exe'), path.join(e.ProgramFiles || '', 'Microsoft', 'Edge', 'Application', 'msedge.exe')]
       : [path.join(e.ProgramFiles || '', 'Google', 'Chrome', 'Application', 'chrome.exe'), path.join(e['ProgramFiles(x86)'] || '', 'Google', 'Chrome', 'Application', 'chrome.exe'), path.join(e.LOCALAPPDATA || '', 'Google', 'Chrome', 'Application', 'chrome.exe')];
     return c.find((p) => { try { return p && fs.existsSync(p); } catch (err) { return false; } }) || null; };
@@ -300,7 +303,9 @@ app.whenReady().then(async () => {
   try { await startApi(manager, { port: 6800, onShow: (item) => openPopup(item.id), onExtension: markExt, bundledExt, rpcSecret: () => (opt.rpc ? opt.rpcSecret : ''), onBatch: (b) => toMain('dm:batch', b), onAsk: (d) => { if (!opt.askFirst) return false; askBrowser(d); return true; } }); } catch (e) { console.error('port 6800 busy'); }
 
   // Windows চালু হলে অটো-স্টার্ট (IDM-এর মতো); সেটিংসে বন্ধ করা যায়
-  const setAutostart = (on) => { if (process.platform !== 'win32' || !app.isPackaged) return;
+  const setAutostart = (on) => { if (!app.isPackaged) return;
+    if (process.platform === 'darwin') return app.setLoginItemSettings({ openAtLogin: on });
+    if (process.platform === 'linux') { try { plat.linuxAutostart(on, process.env.APPIMAGE || process.execPath); } catch (e) { console.error('autostart', e); } return; }
     if (on) execFile('reg', ['add', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', 'SmartDM', '/t', 'REG_SZ', '/d', `"${process.execPath}" --hidden`, '/f'], () => {});
     else execFile('reg', ['delete', 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run', '/v', 'SmartDM', '/f'], () => {}); };
   let autostart = cfg.autostart !== false;
@@ -311,8 +316,7 @@ app.whenReady().then(async () => {
   // সব শেষ হলে: অ্যাপ বন্ধ / স্লিপ / কম্পিউটার বন্ধ (IDM-এর মতো) — ৩০ সেকেন্ডের সুযোগে বাতিল করা যায়
   function doAfter(a) {
     if (a === 'exit') { quitting = true; app.quit(); }
-    else if (a === 'sleep' && process.platform === 'win32') execFile('rundll32.exe', ['powrprof.dll,SetSuspendState', '0,1,0'], () => {});
-    else if (a === 'shutdown' && process.platform === 'win32') { manager.shutdown(); execFile('shutdown', ['/s', '/t', '0'], () => {}); }
+    else if (plat.powerCommand(a)) { if (a === 'shutdown') manager.shutdown(); const [cmd, args] = plat.powerCommand(a); execFile(cmd, args, () => {}); }
     return true;
   }
   let zipJobs = Promise.resolve(); // ZIP একটা একটা করে খোলে
@@ -326,7 +330,7 @@ app.whenReady().then(async () => {
   setInterval(() => { const busy = [...manager.items.values()].some((i) => i.status === 'downloading'); if (busy && psb === null) psb = powerSaveBlocker.start('prevent-app-suspension'); else if (!busy && psb !== null) { powerSaveBlocker.stop(psb); psb = null; } }, 5000).unref();
 
   // সম্পন্ন হলে: নোটিফিকেশন + (চালু থাকলে) অ্যান্টিভাইরাস স্ক্যান
-  const defender = () => [path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Windows Defender', 'MpCmdRun.exe')].find((p) => fs.existsSync(p));
+  const defender = () => process.platform === 'win32' && [path.join(process.env.ProgramFiles || 'C:\\Program Files', 'Windows Defender', 'MpCmdRun.exe')].find((p) => fs.existsSync(p));
   manager.on('completed', (v, file) => {
     if (opt.notify && Notification.isSupported()) { const n = new Notification({ title: L('ডাউনলোড সম্পন্ন'), body: v.filename || '', silent: !opt.sound, icon: nativeImage.createFromPath(APP_PNG) }); n.on('click', () => shell.showItemInFolder(file)); n.show(); }
     else if (opt.sound) shell.beep(); // নোটিফিকেশন বন্ধ থাকলেও আওয়াজ
@@ -337,7 +341,8 @@ app.whenReady().then(async () => {
     if (!opt.avScan || !fs.existsSync(file)) return scanned(true);
     const it = manager.items.get(v.id); if (!it) return scanned(false);
     const custom = opt.avPath && fs.existsSync(opt.avPath) ? opt.avPath : null;
-    const exe = custom || defender(); if (!exe) { it.scan = 'error'; manager._emit(it); return scanned(false); }
+    const exe = custom || defender(); if (!exe && process.platform !== 'win32') return scanned(true); // Mac/Linux-এ নিজের স্ক্যানার না দিলে স্ক্যান নেই
+    if (!exe) { it.scan = 'error'; manager._emit(it); return scanned(false); }
     const args = custom ? [file] : ['-Scan', '-ScanType', '3', '-File', file];
     it.scan = 'scanning'; manager._emit(it);
     execFile(exe, args, { windowsHide: true, timeout: 10 * 60 * 1000 }, (err) => {
@@ -348,10 +353,10 @@ app.whenReady().then(async () => {
     });
   });
 
-  // ভিডিও ইঞ্জিন নিজে হালনাগাদ (শুধু Windows; পরীক্ষার জন্য SMARTDM_YTDLP দিলে বন্ধ)
+  // ভিডিও ইঞ্জিন নিজে হালনাগাদ (পরীক্ষার জন্য SMARTDM_YTDLP দিলে বন্ধ)
   let engineUp = null;
-  if (process.platform === 'win32' && !process.env.SMARTDM_YTDLP) {
-    engineUp = createEngineUpdater({ dir: path.join(dataDir, 'engine'), bundled: binPath('yt-dlp.exe'), open: openUrl,
+  if (!process.env.SMARTDM_YTDLP && (binPath('yt-dlp.exe') || binPath('yt-dlp'))) {
+    engineUp = createEngineUpdater({ dir: path.join(dataDir, 'engine'), bundled: binPath('yt-dlp.exe') || binPath('yt-dlp'), asset: plat.ytdlpAsset(), open: openUrl,
       onUse: (file) => { if (file) manager.settings.ytdlpPath = file; }, allowed: () => !manager.capReached(), count: (n) => manager._count(n) });
     setTimeout(() => engineUp.check(), 45000).unref();
     setInterval(() => engineUp.check(), 6 * 60 * 60 * 1000).unref();
@@ -377,7 +382,7 @@ app.whenReady().then(async () => {
   const SITE = 'https://smartdm.sksobuj7171.workers.dev';
   const newer = (a, b) => { const x = a.replace(/^v/, '').split('.').map(Number), y = b.replace(/^v/, '').split('.').map(Number); for (let k = 0; k < 3; k++) { if ((x[k] || 0) > (y[k] || 0)) return true; if ((x[k] || 0) < (y[k] || 0)) return false; } return false; };
   let latest = null;
-  const fromSite = async () => { const r = await net.fetch(SITE + '/api/windows?check', { headers: { 'User-Agent': 'SmartDM/' + app.getVersion() } }); if (!r.ok) return ''; const j = await r.json(); return (j && j.ok && j.version) || ''; };
+  const fromSite = async () => { const r = await net.fetch(SITE + plat.installer().api + '?check', { headers: { 'User-Agent': 'SmartDM/' + app.getVersion() } }); if (!r.ok) return ''; const j = await r.json(); return (j && j.ok && j.version) || ''; };
   let lastCheck = 0;
   const checkUpdate = async () => {
     let v = '', error = '';
@@ -399,10 +404,13 @@ app.whenReady().then(async () => {
     if (updating) return { ok: true };
     updating = true;
     try {
-      const r = await net.fetch(SITE + '/api/windows', { headers: { 'User-Agent': 'SmartDM/' + app.getVersion() } });
+      const r = await net.fetch(SITE + plat.installer().api, { headers: { 'User-Agent': 'SmartDM/' + app.getVersion() } });
       if (!r.ok || !r.body) throw new Error('HTTP ' + r.status);
       const total = Number(r.headers.get('content-length')) || 0;
-      const file = path.join(app.getPath('temp'), 'SmartDM-Setup-' + (latest || 'new').replace(/[^0-9.]/g, '') + '.exe');
+      // Linux AppImage: চলতে থাকা ফাইলটার পাশেই নামিয়ে বদলে দেওয়া; Mac/deb: Downloads ফোল্ডারে
+      const appImage = process.platform === 'linux' ? process.env.APPIMAGE : '';
+      const name = 'SmartDM-Setup-' + (latest || 'new').replace(/[^0-9.]/g, '') + plat.installer().ext;
+      const file = appImage ? appImage + '.new' : path.join(app.getPath(process.platform === 'win32' ? 'temp' : 'downloads'), name);
       const out = fs.createWriteStream(file);
       const reader = r.body.getReader();
       let got = 0, last = -1;
@@ -417,25 +425,32 @@ app.whenReady().then(async () => {
       await new Promise((res, rej) => out.end((e) => (e ? rej(e) : res())));
       if (total && got !== total) throw new Error('পুরোটা নামেনি');
       updSend({ done: true });
-      const err = await shell.openPath(file);
-      if (err) throw new Error(err);
+      if (appImage) {
+        fs.chmodSync(file, 0o755); fs.renameSync(file, appImage);
+        app.relaunch({ execPath: appImage, args: [] });
+      } else if (file.endsWith('.deb')) { // প্যাকেজ বসাতে অনুমতি লাগে; ফাইলটা দেখিয়ে দেওয়া, অ্যাপ চালু থাকে
+        shell.showItemInFolder(file); updating = false; return { ok: true };
+      } else {
+        const err = await shell.openPath(file);
+        if (err) throw new Error(err);
+      }
       setTimeout(() => { quitting = true; app.quit(); }, 1500);
       return { ok: true };
     } catch (e) {
       updating = false;
       updSend({ error: e.message || String(e) });
-      shell.openExternal(SITE + '/api/windows'); // না হলে ব্রাউজারে নামানো
+      shell.openExternal(SITE + plat.installer().api); // না হলে ব্রাউজারে নামানো
       return { ok: false, error: e.message || String(e) };
     }
   });
   setTimeout(checkUpdate, 15000); setInterval(checkUpdate, 3 * 3600 * 1000).unref(); // আগে দিনে একবার ছিল, এখন ৩ ঘণ্টায় একবার
 
-  // কতজন অ্যাপ ব্যবহার করছে: দিনে একবার একটা নামহীন সংকেত (এলোমেলো ইনস্টল-আইডি, ভার্সন, 'windows')। নাম, ফাইল, লিংক বা IP কিছুই পাঠায় না। সেটিংস থেকে বন্ধ করা যায়।
+  // কতজন অ্যাপ ব্যবহার করছে: দিনে একবার একটা নামহীন সংকেত (এলোমেলো ইনস্টল-আইডি, ভার্সন, কোন ধরনের কম্পিউটার)। নাম, ফাইল, লিংক বা IP কিছুই পাঠায় না। সেটিংস থেকে বন্ধ করা যায়।
   if (!cfg.installId) { cfg.installId = require('crypto').randomUUID(); saveCfg(); }
   const ping = async () => {
     const day = new Date().toISOString().slice(0, 10);
     if (opt.stats === false || cfg.pingDay === day) return;
-    try { const r = await net.fetch(STATS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: cfg.installId, p: 'windows', v: app.getVersion() }) }); if (r.ok) { cfg.pingDay = day; saveCfg(); } } catch (e) { /* অফলাইন */ }
+    try { const r = await net.fetch(STATS_URL, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: cfg.installId, p: plat.family(), v: app.getVersion() }) }); if (r.ok) { cfg.pingDay = day; saveCfg(); } } catch (e) { /* অফলাইন */ }
   };
   setTimeout(ping, 20000); setInterval(ping, 3 * 3600 * 1000).unref();
 

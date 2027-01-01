@@ -27,6 +27,13 @@
     if (j.ok && j.version) { var v = document.getElementById('verTag'); v.textContent = 'v' + String(j.version).replace(/^v/, '') + ' • '; v.hidden = false; }
   }).catch(function () {});
 
+  // Mac আর Linux: যেটার ফাইল আছে শুধু সেটার বোতাম দেখানো
+  document.querySelectorAll('[data-desktop]').forEach(function (a) {
+    fetch(a.getAttribute('href') + '?check=1').then(function (r) { return r.json(); }).then(function (j) {
+      if (j.ok) { a.hidden = false; document.getElementById('desktop').hidden = false; }
+    }).catch(function () {});
+  });
+
   // ভিজিট গোনা: শুধু একটা খালি সংকেত, কুকি নেই
   try { if (navigator.sendBeacon) navigator.sendBeacon('/api/hit'); else fetch('/api/hit', { method: 'POST', keepalive: true }); } catch (e) { /* ignore */ }
 })();

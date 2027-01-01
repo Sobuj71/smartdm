@@ -133,7 +133,7 @@
   <div class="frow"><span class="lbl">শেষ হলে জানালা</span><label class="chk"><input type="checkbox" id="sDoneDlg"> ডাউনলোড শেষ হলে "ফাইল খুলুন / ফোল্ডার খুলুন" জানালা দেখাবে</label></div>
   <div class="frow"><span class="lbl">নোটিফিকেশন</span><label class="chk"><input type="checkbox" id="sNotify"> ডাউনলোড শেষ হলে জানাবে</label></div>
   <div class="sgroup">নিরাপত্তা</div>
-  <div class="frow"><span class="lbl">অ্যান্টিভাইরাস</span><label class="chk"><input type="checkbox" id="sAv"> শেষ হলে ফাইল স্ক্যান (Windows Defender)</label></div>
+  <div class="frow"><span class="lbl">অ্যান্টিভাইরাস</span><label class="chk"><input type="checkbox" id="sAv"> <span id="sAvText">শেষ হলে ফাইল স্ক্যান (Windows Defender)</span></label></div>
   <div class="frow"><span class="lbl">অন্য স্ক্যানার</span><input id="sAvPath" class="in" placeholder="খালি রাখলে Windows Defender" readonly><button class="btn ghost" id="sAvPick">বাছুন</button><button class="btn ghost" id="sAvClr">✕</button></div>
   <div class="sgroup">প্রক্সি</div>
   <div class="frow"><span class="lbl">প্রক্সি</span><label class="chk"><input type="checkbox" id="pxOn"> চালু</label><input id="pxHost" class="in" placeholder="হোস্ট/IP"><input id="pxPort" class="in w80" type="number" placeholder="পোর্ট"></div>
@@ -152,7 +152,7 @@
   <div class="frow"><span class="lbl">গোপন কোড</span><input id="sRpcSecret" class="in" readonly></div>
   <div class="frow"><span class="lbl">আওয়াজ</span><label class="chk"><input type="checkbox" id="sSound"> ডাউনলোড শেষ হলে আওয়াজ</label></div>
   <div class="frow"><span class="lbl">ফাইলের তারিখ</span><label class="chk"><input type="checkbox" id="sKeepDate"> সার্ভারের দেওয়া তারিখ রাখুন</label></div>
-  <div class="frow"><span class="lbl">স্টার্টআপ</span><label class="chk"><input type="checkbox" id="sAuto"> Windows চালু হলে SmartDM নিজে চালু হোক</label></div>
+  <div class="frow"><span class="lbl">স্টার্টআপ</span><label class="chk"><input type="checkbox" id="sAuto"> কম্পিউটার চালু হলে SmartDM নিজে চালু হোক</label></div>
   <div class="frow"><span class="lbl">ব্যবহারের হিসাব</span><label class="chk"><input type="checkbox" id="sStats"> দিনে একবার নামহীন সংকেত পাঠাবে (শুধু ভার্সন, কোনো ব্যক্তিগত তথ্য নয়)</label></div>
   <div class="sgroup">ব্যাকআপ</div>
   <div class="frow"><span class="lbl">তালিকা ও সেটিংস</span><button class="btn ghost" id="sBkSave" type="button">ব্যাকআপ রাখুন</button><button class="btn ghost" id="sBkLoad" type="button">ব্যাকআপ থেকে ফেরান</button></div>

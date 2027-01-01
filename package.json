@@ -6,7 +6,7 @@
   "author": "Sobuj",
   "scripts": {
     "start": "electron .",
-    "test": "node test/i18n.test.js && node test/engine.test.js && node test/update-check.test.js && node test/self-update.test.js && node test/features.test.js && node test/ask-guard.test.js && node test/login-download.test.js && node test/win-size.test.js && node test/webstore.test.js && node test/dht.test.js && node test/stage1.test.js && node test/stage2.test.js && node test/stage3.test.js && node test/stage4.test.js && node test/stage5.test.js && node test/bugfix.test.js && node test/self-reload.test.js && node test/resume-restart.test.js && node test/ytupdate.test.js && node test/unzip.test.js && node test/six.test.js && node test/share.test.js && node test/link.test.js",
+    "test": "node test/i18n.test.js && node test/engine.test.js && node test/update-check.test.js && node test/self-update.test.js && node test/features.test.js && node test/ask-guard.test.js && node test/login-download.test.js && node test/win-size.test.js && node test/webstore.test.js && node test/dht.test.js && node test/stage1.test.js && node test/stage2.test.js && node test/stage3.test.js && node test/stage4.test.js && node test/stage5.test.js && node test/bugfix.test.js && node test/self-reload.test.js && node test/resume-restart.test.js && node test/ytupdate.test.js && node test/unzip.test.js && node test/six.test.js && node test/share.test.js && node test/link.test.js && node test/desktop.test.js",
     "dist": "electron-builder --win nsis",
     "dist:dir": "electron-builder --win dir",
     "webstore": "node build/webstore-pack.js"
@@ -66,11 +66,41 @@
       "uninstallerIcon": "build/icon.ico",
       "installerHeaderIcon": "build/icon.ico"
     },
-    "afterPack": "build/afterPack.js"
+    "afterPack": "build/afterPack.js",
+    "mac": {
+      "target": [
+        "dmg"
+      ],
+      "category": "public.app-category.utilities",
+      "icon": "build/icon.png",
+      "identity": null,
+      "artifactName": "SmartDM-mac-${arch}.${ext}"
+    },
+    "dmg": {
+      "title": "SmartDM"
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Network",
+      "icon": "build/icon.png",
+      "executableName": "smartdm",
+      "maintainer": "SmartDM <noreply@smartdm.invalid>",
+      "synopsis": "Download manager"
+    },
+    "appImage": {
+      "artifactName": "SmartDM-linux-x86_64.AppImage"
+    },
+    "deb": {
+      "artifactName": "SmartDM-linux-amd64.deb"
+    }
   },
   "devDependencies": {
     "electron": "^37.10.3",
     "electron-builder": "^25.1.8",
     "rcedit": "^4.0.1"
-  }
+  },
+  "homepage": "https://smartdm.sksobuj7171.workers.dev"
 }

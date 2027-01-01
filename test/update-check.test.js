@@ -8,8 +8,9 @@ async function run(installed, responses) {
   const net = { fetch: async (u) => { asked.push(u); const r = responses.find(([k]) => u.includes(k)); if (!r) throw new Error('offline'); return { ok: r[1] !== null, json: async () => r[1] }; } };
   const app = { getVersion: () => installed };
   const BrowserWindow = { getAllWindows: () => [{ isDestroyed: () => false, webContents: { send: (c, v) => sent.push([c, v]) } }] };
-  const f = new Function('net', 'app', 'BrowserWindow', block + '; return { checkUpdate, get latest() { return latest; } };');
-  const o = f(net, app, BrowserWindow);
+  const plat = { installer: () => require('../src/platform').installer('win32') };
+  const f = new Function('net', 'app', 'BrowserWindow', 'plat', block + '; return { checkUpdate, get latest() { return latest; } };');
+  const o = f(net, app, BrowserWindow, plat);
   await o.checkUpdate();
   return { latest: o.latest, sent, asked };
 }
@@ -24,7 +25,7 @@ async function run(installed, responses) {
   assert(!r.asked.some((u) => u.includes('github')), 'GitHub is never asked');
   r = await run('1.1.1', []);
   assert.strictEqual(r.latest, null, 'fully offline: no notice, no crash');
-  assert(src.includes("shell.openExternal(SITE + '/api/windows')"));
+  assert(src.includes("shell.openExternal(SITE + plat.installer().api)"));
   assert(!/github\.com/i.test(block), 'no GitHub link in the update check');
   console.log('PASS update check (website only, no GitHub)');
 })().catch((e) => { console.error(e); process.exit(1); });

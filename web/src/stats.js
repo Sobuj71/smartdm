@@ -2,8 +2,8 @@
 // Cloudflare D1 ডাটাবেজ (smartdm-stats-db) সব গুনে রাখে। কোনো IP, নাম বা ফাইলের তথ্য জমা থাকে না:
 // দর্শক চেনার জন্য শুধু সেদিনের একটা এলোমেলো হ্যাশ রাখা হয়, যা দুই দিন পর মুছে যায়।
 
-export const PLATFORMS = ['windows', 'android'];
-export const DL_KINDS = ['windows', 'android', 'android32', 'extension'];
+export const PLATFORMS = ['windows', 'android', 'mac', 'linux'];
+export const DL_KINDS = ['windows', 'android', 'android32', 'extension', 'mac', 'linux'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 // দিনের হিসাব বাংলাদেশ সময়ে (UTC+6)

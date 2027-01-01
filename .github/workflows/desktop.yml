@@ -1,0 +1,87 @@
+name: Build Mac and Linux
+# main-এ কোড উঠলেই Mac (.dmg) আর Linux (.deb, AppImage) বানিয়ে Cloudflare R2-তে তোলে। অন্য শাখায় শুধু বানায় আর পরীক্ষা করে।
+on:
+  workflow_dispatch:
+  push:
+    branches: ['main', 'feature/mac-linux']
+    paths: ['src/**', 'extension/**', 'build/**', 'package.json', 'package-lock.json', '.github/workflows/desktop.yml', '.github/scripts/**']
+    tags: ['v*']
+permissions:
+  contents: write
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: mac-arm64, os: macos-15 }
+          - { name: mac-x64, os: macos-15-intel }
+          - { name: linux, os: ubuntu-22.04 }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install
+      - name: ইঞ্জিন (yt-dlp, ffmpeg, aria2)
+        run: bash .github/scripts/desktop-engines.sh
+      - name: পরীক্ষা
+        run: PATH="$PWD/bin:$PATH" npm test
+      - name: ভার্সন ঠিক করা
+        run: |
+          V=$(bash .github/scripts/version.sh | cut -d= -f2)
+          echo "SMARTDM_VERSION=$V" >> "$GITHUB_ENV"
+          npm version "$V" --no-git-tag-version --allow-same-version
+      - name: ইনস্টলার বানানো
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+        run: |
+          if [[ "${{ matrix.name }}" == linux ]]; then npx electron-builder --linux --x64 --publish never
+          else npx electron-builder --mac --${{ matrix.name == 'mac-arm64' && 'arm64' || 'x64' }} --publish never; fi
+          ls -la dist
+      - name: চালিয়ে দেখা (Mac)
+        if: matrix.name != 'linux'
+        run: |
+          mkdir -p shots
+          hdiutil attach -nobrowse -mountpoint /tmp/sdm-dmg dist/SmartDM-${{ matrix.name }}.dmg
+          cp -R /tmp/sdm-dmg/SmartDM.app /tmp/SmartDM.app
+          hdiutil detach /tmp/sdm-dmg
+          codesign --verify --deep /tmp/SmartDM.app
+          node .github/scripts/desktop-smoke.js /tmp/SmartDM.app/Contents/MacOS/SmartDM /tmp/SmartDM.app/Contents/Resources/bin shots/${{ matrix.name }}.png
+      - name: চালিয়ে দেখা (Linux .deb আর AppImage)
+        if: matrix.name == 'linux'
+        run: |
+          mkdir -p shots
+          sudo apt-get install -y -qq ./dist/SmartDM-linux-amd64.deb xvfb imagemagick
+          xvfb-run -a -s "-screen 0 1280x800x24" node .github/scripts/desktop-smoke.js /opt/SmartDM/smartdm /opt/SmartDM/resources/bin shots/linux-deb.png
+          chmod +x dist/SmartDM-linux-x86_64.AppImage
+          mkdir -p /tmp/ai && (cd /tmp/ai && "$GITHUB_WORKSPACE/dist/SmartDM-linux-x86_64.AppImage" --appimage-extract >/dev/null)
+          APPIMAGE_EXTRACT_AND_RUN=1 xvfb-run -a -s "-screen 0 1280x800x24" node .github/scripts/desktop-smoke.js "$GITHUB_WORKSPACE/dist/SmartDM-linux-x86_64.AppImage" /tmp/ai/squashfs-root/resources/bin shots/linux-appimage.png --no-sandbox
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmartDM-${{ matrix.name }}
+          path: |
+            dist/*.dmg
+            dist/*.deb
+            dist/*.AppImage
+      - name: পর্দার ছবি আলাদা শাখায় (main বাদে)
+        if: always() && github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/')
+        run: |
+          [ -n "$(ls shots 2>/dev/null)" ] || exit 0
+          B="desktop-preview-${{ matrix.name }}"
+          mkdir /tmp/pv && cp shots/*.png /tmp/pv/ && cd /tmp/pv
+          git init -q && git checkout -q -b "$B" && git add . && git -c user.name=ci -c user.email=ci@localhost commit -qm "screenshots ${{ github.sha }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" "$B"
+      - name: Cloudflare R2-তে তোলা (main বা tag হলে)
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+        env:
+          R2_ENDPOINT: ${{ secrets.R2_ENDPOINT }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          shopt -s nullglob
+          bash .github/scripts/r2-upload.sh "$SMARTDM_VERSION" dist/*.dmg dist/*.deb dist/*.AppImage
