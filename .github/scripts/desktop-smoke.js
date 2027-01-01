@@ -19,8 +19,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   await new Promise((res, rej) => execFile(path.join(bin, 'aria2c'), ['--no-conf', '-d', tmp, '-o', 'aria.bin', base + '/a.bin'], { timeout: 60000 }, (e) => (e ? rej(e) : res())));
   assert.ok(fs.readFileSync(path.join(tmp, 'aria.bin')).equals(data), 'bundled aria2c download');
   fs.writeFileSync(path.join(tmp, 'settings.json'), JSON.stringify({ defaultDir: out, autostart: false, opt: { rpc: true, rpcSecret: 'ci', stats: false, clipboard: false } }));
-  const app = spawn(exe, ['--user-data-dir=' + tmp, ...extra], { stdio: 'inherit' });
-  let code = null; app.on('exit', (c) => { code = c === null ? 'signal' : c; });
+  const app = spawn(exe, ['--user-data-dir=' + tmp, ...extra], { stdio: 'inherit', env: { ...process.env, ELECTRON_ENABLE_LOGGING: '1' } });
+  let code = null; app.on('exit', (c, sig) => { code = c === null ? 'signal' : c; console.log('APP EXIT', c, sig); });
   try {
     const rpc = async (method, params = []) => { const r = await fetch('http://127.0.0.1:6800/jsonrpc', { method: 'POST', body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params: ['token:ci', ...params] }) }); const j = await r.json(); if (j.error) throw new Error(j.error.message); return j.result; };
     let up = false;
@@ -34,6 +34,12 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     await sleep(5000);
     if (process.platform === 'darwin') execFileSync('screencapture', ['-x', shot]); else execFileSync('import', ['-window', 'root', shot]);
     console.log('SMOKE OK', process.platform, process.arch);
+  } catch (e) { // অ্যাপ হঠাৎ বন্ধ হলে কারণ দেখা
+    await sleep(8000); console.log('after failure: exit =', code);
+    const dir = path.join(os.homedir(), 'Library/Logs/DiagnosticReports');
+    if (fs.existsSync(dir)) for (const f of fs.readdirSync(dir).filter((n) => /SmartDM/i.test(n))) console.log(f, fs.readFileSync(path.join(dir, f), 'utf8').slice(0, 6000));
+    try { console.log('state', fs.readFileSync(path.join(tmp, 'downloads.json'), 'utf8').slice(0, 2000)); } catch (x) { console.log('no state file'); }
+    throw e;
   } finally { app.kill(); web.close(); }
   process.exit(0);
 })().catch((e) => { console.error('SMOKE FAIL', e); process.exit(1); });
