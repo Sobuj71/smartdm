@@ -110,7 +110,7 @@
         <div id="sdmxPhBody" hidden><div class="sdmx-ph"><div id="sdmxQr" class="sdmx-qr"></div><div><div class="muted">ফোনের SmartDM-এ নিচের "শেয়ার" ট্যাব → "পাঠান" → ফাইল বাছুন → "QR স্ক্যান করে যুক্ত করুন"। স্ক্যান না হলে ঠিকানা আর কোড লিখুন:</div>
           <div class="sdmx-kv"><span>পিসির ঠিকানা</span><b id="sdmxPhAddr"></b></div><div class="sdmx-kv"><span>কোড</span><b id="sdmxPhCode"></b></div>
           <button class="btn ghost" id="sdmxPhNew" style="margin-top:8px">নতুন কোড (আগের ফোনগুলো আর পাঠাতে পারবে না)</button></div></div>
-          <div class="warn" style="margin-top:12px">ফোন পিসি না পেলে: Windows Security → Firewall & network protection → Allow an app through firewall-এ SmartDM-এর Private আর Public দুটো ঘরেই টিক আছে কিনা দেখুন।</div>
+          <div class="warn" style="margin-top:12px">${dm.platform === 'win32' ? 'ফোন পিসি না পেলে: Windows Security → Firewall & network protection → Allow an app through firewall-এ SmartDM-এর Private আর Public দুটো ঘরেই টিক আছে কিনা দেখুন।' : 'ফোন পিসি না পেলে: কম্পিউটারের ফায়ারওয়ালে SmartDM-কে ঢুকতে দিন।'}</div>
           <div class="muted" style="margin-top:10px"><span>ফাইল জমা হবে:</span> <b id="sdmxInDir"></b></div></div>
       </div>
       <div id="sdmxSend" hidden>

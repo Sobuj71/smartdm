@@ -511,3 +511,7 @@ html[lang=en] .c-name{width:26%}html[lang=en] .c-cat{width:11%}html[lang=en] .c-
 .xf-row.done small { color: #22c55e; } .xf-row.failed small { color: #ef4444; }
 .xf-line { display: flex; gap: 10px; }
 .xf-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+/* Mac: জানালার বন্ধ/ছোট করার বোতাম বাম কোণে থাকে, তাই সেখানে জায়গা */
+html.os-darwin #titlebar{padding-left:84px;padding-right:16px}
+html.os-darwin #dragbar{padding-left:80px}

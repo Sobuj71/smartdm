@@ -91,8 +91,10 @@ const runVersion = (file) => new Promise((resolve) => {
  * dir: নামানো ইঞ্জিন রাখার ফোল্ডার, bundled: অ্যাপের সাথে আসা yt-dlp.exe,
  * open: engine.js-এর open() (প্রক্সি, DNS, রিডাইরেক্ট সেখানেই), onUse(file): কোন ইঞ্জিন চলবে
  */
-function createEngineUpdater({ dir, bundled, open, onUse, publicKey, versionOf = runVersion, allowed = () => true, count = () => {} }) {
+function createEngineUpdater({ dir, bundled, open, onUse, asset = ASSET, publicKey, versionOf = runVersion, allowed = () => true, count = () => {} }) {
   const stateFile = path.join(dir, 'state.json');
+  const ext = asset.endsWith('.exe') ? '.exe' : ''; // Mac/Linux-এর ফাইলে .exe নেই
+  const ours = new RegExp('^yt-dlp-\\d[\\d.]*-[0-9a-f]{8}' + ext.replace('.', '\\.') + '$');
   let current = { file: bundled, version: null, sha256: null }, running = null, ready = null;
   const use = (c) => { current = c; onUse(c.file); };
 
@@ -101,7 +103,7 @@ function createEngineUpdater({ dir, bundled, open, onUse, publicKey, versionOf =
     let st = null;
     try { st = JSON.parse(fs.readFileSync(stateFile, 'utf8')); } catch (e) { /* এখনো কিছু নামেনি */ }
     const own = { file: bundled, version: bundled ? await versionOf(bundled) : null, sha256: null };
-    if (st && /^yt-dlp-[\w.-]+\.exe$/.test(st.name || '')) {
+    if (st && ours.test(st.name || '')) {
       const file = path.join(dir, st.name);
       if (await fileHash(file) === st.sha256 && compare(st.version, own.version) > 0) return use({ file, version: st.version, sha256: st.sha256 });
     }
@@ -127,25 +129,25 @@ function createEngineUpdater({ dir, bundled, open, onUse, publicKey, versionOf =
     const sums = await get(BASE + 'SHA2-256SUMS', 1 << 20);
     const sig = await get(BASE + 'SHA2-256SUMS.sig', 1 << 16);
     if (!verifySig(sums, sig, publicKey || readKey(fs.readFileSync(KEY_FILE)))) throw new Error('সই মেলেনি');
-    const want = hashFor(sums); if (!want) throw new Error('তালিকায় yt-dlp.exe নেই');
+    const want = hashFor(sums, asset); if (!want) throw new Error('তালিকায় yt-dlp.exe নেই');
     if (!current.sha256 && current.file) current.sha256 = await fileHash(current.file);
     if (current.sha256 === want) return { updated: false, reason: 'latest', version: current.version };
 
     fs.mkdirSync(dir, { recursive: true });
-    const tmp = path.join(dir, 'download.exe');
+    const tmp = path.join(dir, 'download' + ext);
     try {
       const h = crypto.createHash('sha256'); const fd = await fs.promises.open(tmp, 'w', 0o755);
-      try { await get(BASE + ASSET, MAX_EXE, async (d) => { h.update(d); count(d.length); await fd.write(d); }); } finally { await fd.close(); }
+      try { await get(BASE + asset, MAX_EXE, async (d) => { h.update(d); count(d.length); await fd.write(d); }); } finally { await fd.close(); }
       if (h.digest('hex') !== want) throw new Error('হ্যাশ মেলেনি');
       const version = await versionOf(tmp);
       if (!version) throw new Error('নতুন ইঞ্জিন চালু হলো না');
       if (compare(version, current.version) < 0) return { updated: false, reason: 'older', version: current.version };
       // চলতে থাকা ডাউনলোড পুরনো ফাইলটা ধরে রাখে, তাই নতুনটা আলাদা নামে
-      const name = `yt-dlp-${version}-${want.slice(0, 8)}.exe`;
+      const name = `yt-dlp-${version}-${want.slice(0, 8)}${ext}`;
       fs.renameSync(tmp, path.join(dir, name));
       fs.writeFileSync(stateFile, JSON.stringify({ name, version, sha256: want }));
       use({ file: path.join(dir, name), version, sha256: want });
-      for (const f of fs.readdirSync(dir)) if (f !== name && /^yt-dlp-.*\.exe$/.test(f)) try { fs.unlinkSync(path.join(dir, f)); } catch (e) { /* ব্যবহার হচ্ছে, পরের বার */ }
+      for (const f of fs.readdirSync(dir)) if (f !== name && ours.test(f)) try { fs.unlinkSync(path.join(dir, f)); } catch (e) { /* ব্যবহার হচ্ছে, পরের বার */ }
       return { updated: true, version };
     } finally { try { fs.unlinkSync(tmp); } catch (e) { /* নাম বদলে গেছে */ } }
   }

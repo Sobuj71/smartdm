@@ -1,5 +1,8 @@
 const { contextBridge, ipcRenderer } = require('electron');
+// পাতার CSS/JS যেন জানে কোন কম্পিউটারে চলছে (Mac-এ জানালার বোতাম বাম দিকে)
+window.addEventListener('DOMContentLoaded', () => document.documentElement.classList.add('os-' + process.platform));
 contextBridge.exposeInMainWorld('dm', {
+  platform: process.platform,
   list: () => ipcRenderer.invoke('dm:list'),
   add: (o) => ipcRenderer.invoke('dm:add', o),
   probe: (u, h) => ipcRenderer.invoke('dm:probe', u, h),

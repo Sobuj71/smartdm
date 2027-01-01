@@ -36,7 +36,8 @@ function setup({ manager, opt, saveCfg, preload, appIcon, overlay }) {
       }
       if (IMAGE.test(name) && fs.statSync(file).size < 40e6) { const d = small(nativeImage.createFromPath(file)); if (d) return d; }
     } catch (e) { /* নিচে আইকন */ }
-    try { const ic = await app.getFileIcon(file, { size: 'large' }); if (ic && !ic.isEmpty()) return ic.toDataURL(); } catch (e) { /* ignore */ }
+    // Mac-এ 'large' চাইলে অ্যাপই বন্ধ হয়ে যায়
+    try { const ic = await app.getFileIcon(file, { size: process.platform === 'darwin' ? 'normal' : 'large' }); if (ic && !ic.isEmpty()) return ic.toDataURL(); } catch (e) { /* ignore */ }
     return null;
   }
   ipcMain.handle('dm:thumb', async (e, id) => {

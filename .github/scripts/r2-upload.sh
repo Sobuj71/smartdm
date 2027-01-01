@@ -11,7 +11,7 @@ if [ -z "${R2_ENDPOINT:-}" ] || [ -z "${R2_ACCESS_KEY_ID:-}" ] || [ -z "${R2_SEC
   echo "::error::R2-র চাবি GitHub secret-এ নেই, তাই R2-তে তোলা হলো না; ওয়েবসাইট আর অ্যাপের আপডেট আগের ভার্সনেই থাকবে।"; exit 1
 fi
 BUCKET="${R2_BUCKET:-smartdm-downloads}"
-KEEP="SmartDM-Setup.exe SmartDM-Android.apk SmartDM-Android-32bit.apk"
+KEEP="SmartDM-Setup.exe SmartDM-Android.apk SmartDM-Android-32bit.apk SmartDM-mac-arm64.dmg SmartDM-mac-x64.dmg SmartDM-linux-x86_64.AppImage SmartDM-linux-amd64.deb"
 export AWS_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" AWS_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" AWS_DEFAULT_REGION=auto
 export AWS_REQUEST_CHECKSUM_CALCULATION=when_required AWS_RESPONSE_CHECKSUM_VALIDATION=when_required
 EP="${R2_ENDPOINT%/}"
