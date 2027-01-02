@@ -47,6 +47,7 @@ function lines(c) {
     case 'down': return [at(), `b ${right ? 8 : 2} 0`];
     case 'up': return [at(), `b ${right ? 16 : 4} 0`];
     case 'tap': return [at(), 'b 2 0', 'b 4 0'];
+    case 'long': return [at(), 'b 8 0', 'b 16 0']; // ফোনে লম্বা চাপ = এখানে ডান ক্লিক
     case 'scroll': return [at(), `b 2048 ${Math.max(-1200, Math.min(1200, Math.round(+c.d || 0)))}`];
     case 'swipe': return [at(), 'b 2 0', `m ${n(c.x2)} ${n(c.y2)}`, 'b 4 0'];
     case 'key': {

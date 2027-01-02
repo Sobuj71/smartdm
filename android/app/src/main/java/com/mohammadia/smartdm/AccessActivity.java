@@ -122,6 +122,7 @@ public class AccessActivity extends Activity {
         LinearLayout clip = Ui.row(this);
         clip.setPadding(Ui.dp(12), 0, Ui.dp(12), Ui.dp(6));
         clip.addView(Ui.chip(this, T.s("acc_clip_send"), false, v -> Access.sendClip(this)));
+        clip.addView(Ui.chip(this, T.s("scr_view"), false, v -> startActivity(new Intent(this, ScreenActivity.class).putExtra("link", Access.keyOf(client)))), Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 8, 0, 0, 0));
         root.addView(clip);
         tabs = Ui.col(this);
         tabs.setPadding(Ui.dp(12), 0, Ui.dp(12), Ui.dp(6));

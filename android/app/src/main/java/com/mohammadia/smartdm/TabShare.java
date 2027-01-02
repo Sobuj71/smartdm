@@ -203,6 +203,8 @@ public class TabShare {
         clip.addView(on, row(6));
         clip.addView(Ui.button(a, Icon.OPEN, T.s("acc_clip_send"), 2, v -> Access.sendClip(a)), row(6));
 
+        screenCard();
+
         LinearLayout other = card(T.s("acc_other"), T.s("acc_other_hint"));
         for (AccessCore.Client open : Access.clients) {
             other.addView(Ui.button(a, Icon.FOLDER, T.f("acc_open_now", open.name), 0, v -> a.startActivity(new Intent(a, AccessActivity.class).putExtra("link", Access.keyOf(open)))), row(10));
@@ -289,6 +291,23 @@ public class TabShare {
             try { h.setPassword(p); } catch (Exception e) { Log.w("SmartDM", "ACCESS password " + e); }
         }).start();
         build();
+    }
+
+    /** এই ফোনের পর্দা দেখাতে আর চালাতে দেওয়া: দুটোই ব্যবহারকারী নিজে চালু করেন */
+    private void screenCard() {
+        LinearLayout c = card(T.s("scr_title"), T.s("scr_about"));
+        if (ScreenService.on()) c.addView(Ui.button(a, Icon.CLOSE, T.s("scr_stop"), 1, v -> { ScreenService.finish(); }), row(8));
+        else c.addView(Ui.button(a, Icon.OPEN, T.s("scr_start"), 2, v -> {
+            if (Access.host == null) Ui.toast(a, T.s("scr_need_access"));
+            else a.startActivity(new Intent(a, ScreenAskActivity.class));
+        }), row(8));
+        if (ControlService.on != null) c.addView(Ui.text(a, T.s("scr_control_on"), 13, Pal.green, true), row(8));
+        else {
+            c.addView(Ui.button(a, Icon.LINK, T.s("scr_control"), 2, v -> {
+                try { a.startActivity(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); } catch (Exception e) { Ui.toast(a, e.getMessage()); }
+            }), row(8));
+            c.addView(Ui.text(a, T.s("scr_restricted"), 12, Pal.sub, false), row(4));
+        }
     }
 
     private void openRemote(String addr) {

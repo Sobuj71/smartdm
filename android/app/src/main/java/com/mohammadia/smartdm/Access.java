@@ -68,6 +68,14 @@ final class Access {
             @Override public void set(String text, String from) { if (AccessStore.clipOn()) setClip(app, text); }
         };
         outbox = "";
+        h.screen = new AccessCore.Screen() {
+            @Override public AccessCore.Frame frame() { return ScreenService.frame(); }
+            @Override public boolean input(java.util.Map<String, String> cmd) {
+                ControlService c = ControlService.on;
+                // চালানো যায় শুধু পর্দা দেখানো চালু থাকা অবস্থায়
+                return c != null && ScreenService.on() && c.run(cmd);
+            }
+        };
         h.onLocked = () -> { alert(app, T.s("acc_locked_title"), T.s("acc_locked_text")); AccessStore.record("", "locked"); };
         h.onRevoke = () -> { AccessStore.password(""); alert(app, T.s("acc_revoked_title"), T.s("acc_pw_off")); };
         String pw = AccessStore.password();
@@ -108,6 +116,7 @@ final class Access {
         host = null;
         AccessStore.wasOn(false);
         h.stop();
+        ScreenService.finish();
         ((AccessMedia) h.library).clear();
         if (finder != null) finder.close();
         finder = null;
