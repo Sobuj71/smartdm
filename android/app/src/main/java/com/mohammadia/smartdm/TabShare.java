@@ -194,6 +194,15 @@ public class TabShare {
         }
         passwordCard();
 
+        LinearLayout clip = card(T.s("acc_clip"), T.s("acc_clip_about"));
+        android.widget.CheckBox on = new android.widget.CheckBox(a);
+        on.setText(T.s("acc_clip_on"));
+        on.setTextColor(Pal.text);
+        on.setChecked(AccessStore.clipOn());
+        on.setOnCheckedChangeListener((v, x) -> AccessStore.clipOn(x));
+        clip.addView(on, row(6));
+        clip.addView(Ui.button(a, Icon.OPEN, T.s("acc_clip_send"), 2, v -> Access.sendClip(a)), row(6));
+
         LinearLayout other = card(T.s("acc_other"), T.s("acc_other_hint"));
         for (AccessCore.Client open : Access.clients) {
             other.addView(Ui.button(a, Icon.FOLDER, T.f("acc_open_now", open.name), 0, v -> a.startActivity(new Intent(a, AccessActivity.class).putExtra("link", Access.keyOf(open)))), row(10));

@@ -23,6 +23,7 @@
           <div class="muted" id="sdmxAccPwState"></div>
           <div class="muted">পাসওয়ার্ড দিলে ওই পাসওয়ার্ড জানা যন্ত্র অনুমতি চাপা ছাড়াই ঢুকতে পারে, আর এই কম্পিউটার চালু থাকা পর্যন্ত জেগে থাকে। লম্বা পাসওয়ার্ড দিন, অন্য কোথাও যেটা ব্যবহার করেন সেটা নয়।</div>
           <div class="muted">বাইরে থেকে ঢুকতে: দুই যন্ত্রেই ফ্রি Tailscale অ্যাপ বসিয়ে একই অ্যাকাউন্টে ঢুকুন, এখানে পাসওয়ার্ড দিন, তারপর অন্য যন্ত্রে Tailscale-এর 100 দিয়ে শুরু ঠিকানাটা লিখুন।</div>
+          <label class="chk"><input type="checkbox" id="sdmxAccClip"> কপি-পেস্ট: যুক্ত যন্ত্রের সাথে কপি করা লেখা আদান-প্রদান</label>
           <div class="frow"><button class="btn ghost" id="sdmxAccRevokeAll">সব অনুমতি বাতিল করুন</button></div>
           <div id="sdmxAccLog" class="muted"></div></div>
         <div class="sdmx-card"><b>অন্য ফোন বা PC-তে ঢুকুন (একসাথে কয়েকটা)</b><div class="muted">আগে ওই যন্ত্রের "ডিভাইস অ্যাক্সেস" পাতায় অ্যাক্সেস চালু করুন।</div>
@@ -184,6 +185,7 @@
       if (!r.ok) say(r.error); else if (!r.kept) say('nokeep');
       await refresh();
     };
+    q('#sdmxAccClip').onchange = (e) => dm.accClip(e.target.checked);
     dm.accPw().then((p) => { q('#sdmxAccPw').value = p; });
 
     const bar = () => {
@@ -222,6 +224,7 @@
         info.append(node('b', '', (s.kind === 'phone' ? '📱 ' : '💻 ') + s.name), node('small', 'muted', 'এই কম্পিউটারের ফাইল দেখতে পাচ্ছে'));
         x.onclick = () => dm.accEnd(s.id); row.append(info, x); return row;
       }));
+      q('#sdmxAccClip').checked = st.clip;
       q('#sdmxAccPwState').textContent = st.pwSet ? 'পাসওয়ার্ড চালু আছে। ঘর ফাঁকা রেখে সেভ করলে বন্ধ হবে।' : 'পাসওয়ার্ড বন্ধ আছে।';
       const how = { password: 'পাসওয়ার্ড দিয়ে', ask: 'অনুমতি নিয়ে', locked: 'ভুল পাসওয়ার্ড, আটকানো হয়েছে' };
       q('#sdmxAccLog').replaceChildren(...st.log.map((x) => { const r = node('div', ''); r.append(node('span', '', new Date(x.t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' • ' + x.name + ' • '), node('span', '', how[x.how] || '')); return r; }));

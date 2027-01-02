@@ -62,6 +62,12 @@ final class Access {
         AccessCore.Host h = new AccessCore.Host(roots(app), Share.deviceName(), "phone", () -> changed(app));
         h.saved = f -> MediaScannerConnection.scanFile(app, new String[]{f.getPath()}, null, null);
         h.library = new AccessMedia(app);
+        h.clip = new AccessCore.Clip() {
+            // পেছন থেকে Android কপি পড়তে দেয় না, তাই "কপি পাঠান" চাপলে যা রাখা হয় সেটাই যায়
+            @Override public String get() { return AccessStore.clipOn() ? outbox : ""; }
+            @Override public void set(String text, String from) { if (AccessStore.clipOn()) setClip(app, text); }
+        };
+        outbox = "";
         h.onLocked = () -> { alert(app, T.s("acc_locked_title"), T.s("acc_locked_text")); AccessStore.record("", "locked"); };
         h.onRevoke = () -> { AccessStore.password(""); alert(app, T.s("acc_revoked_title"), T.s("acc_pw_off")); };
         String pw = AccessStore.password();
@@ -186,6 +192,34 @@ final class Access {
 
     static int keyOf(AccessCore.Client c) { return System.identityHashCode(c); }
 
+    private static volatile String outbox = "";
+
+    static void setClip(Context app, String text) {
+        if (text.isEmpty()) return;
+        new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
+            try { ((android.content.ClipboardManager) app.getSystemService(Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("SmartDM", text)); }
+            catch (Exception e) { Log.w("SmartDM", "ACCESS clip " + e); }
+        });
+    }
+
+    private static String readClip(Context c) {
+        try {
+            android.content.ClipData d = ((android.content.ClipboardManager) c.getSystemService(Context.CLIPBOARD_SERVICE)).getPrimaryClip();
+            CharSequence s = d == null || d.getItemCount() == 0 ? null : d.getItemAt(0).coerceToText(c);
+            return s == null ? "" : s.toString();
+        } catch (Exception e) { return ""; }
+    }
+
+    /** "কপি পাঠান": যুক্ত সব যন্ত্রে; পর্দা সামনে থাকা অবস্থায় ডাকতে হয় */
+    static void sendClip(Context c) {
+        String text = readClip(c);
+        if (text.isEmpty()) { Ui.toast(c, T.s("acc_clip_empty")); return; }
+        outbox = text;
+        java.util.ArrayList<AccessCore.Client> to = new java.util.ArrayList<>(clients);
+        new Thread(() -> { for (AccessCore.Client x : to) try { x.clipSet(text); } catch (Exception e) { Log.w("SmartDM", "ACCESS clip " + e); } }, "access-clip").start();
+        Ui.toast(c, T.s("acc_clip_sent"));
+    }
+
     static AccessCore.Client byKey(int key) {
         for (AccessCore.Client c : clients) if (keyOf(c) == key) return c;
         return null;
@@ -199,10 +233,21 @@ final class Access {
         if (watch != null && watch.isAlive()) return;
         // অন্য প্রান্ত থেকে বন্ধ হওয়া সংযোগ তালিকা থেকে সরানো
         watch = new Thread(() -> {
+            java.util.HashMap<AccessCore.Client, String> theirs = new java.util.HashMap<>();
             while (!clients.isEmpty()) {
-                try { Thread.sleep(5000); } catch (InterruptedException e) { return; }
+                try { Thread.sleep(2000); } catch (InterruptedException e) { return; }
                 for (AccessCore.Client x : clients) {
-                    try { x.ping(); } catch (Exception ignored) { }
+                    try {
+                        // অন্য যন্ত্রে নতুন কিছু কপি হলে এখানেও; শুরুর লেখা নেওয়া হয় না
+                        String t = AccessStore.clipOn() ? x.clipGet() : null;
+                        if (t == null) x.ping();
+                        else {
+                            String before = theirs.put(x, t);
+                            if (before != null && !before.equals(t) && Hub.app != null) setClip(Hub.app, t);
+                        }
+                    } catch (Exception e) {
+                        try { x.ping(); } catch (Exception ignored) { }
+                    }
                     if (x.dead) forget(x);
                 }
             }

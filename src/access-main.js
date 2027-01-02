@@ -2,7 +2,7 @@
 // "ডিভাইস অ্যাক্সেস"-এর মূল অংশ: এই কম্পিউটারে ঢুকতে দেওয়া, আর অন্য ফোন/PC-তে ঢোকা। নিয়ম access.js-এ।
 const fs = require('fs');
 const path = require('path');
-const { ipcMain, dialog, shell, Notification, BrowserWindow, app, nativeImage, safeStorage, powerSaveBlocker } = require('electron');
+const { ipcMain, dialog, shell, Notification, BrowserWindow, app, nativeImage, safeStorage, powerSaveBlocker, clipboard } = require('electron');
 const access = require('./access');
 const share = require('./share');
 const { safeName } = require('./phone');
@@ -37,6 +37,7 @@ function setup({ manager, opt, saveCfg = () => {}, showWin = () => {}, openWindo
   };
   const host = access.createHost({
     thumb,
+    clip: { get: () => (store().clip === false ? '' : clipboard.readText()), set: (t) => { if (store().clip !== false && t) clipboard.writeText(t); } },
     onLocked: (name) => { note(L('ভুল পাসওয়ার্ড', 'Wrong password'), L('পাঁচবার ভুল হওয়ায় ১০ মিনিট বন্ধ: ', 'Locked for 10 minutes after 5 tries: ') + name); record(name, 'locked'); },
     onRevoke: () => { store().pw = ''; saveCfg(); note(L('সব অনুমতি বাতিল', 'All access revoked'), L('পাসওয়ার্ড মুছে গেছে।', 'The password was removed.')); },
     onAsk: () => { showWin(); note(L('এই কম্পিউটারে ঢুকতে চায়', 'A device wants access to this computer'), host.state().ask ? host.state().ask.name : 'SmartDM'); },
@@ -51,6 +52,25 @@ function setup({ manager, opt, saveCfg = () => {}, showWin = () => {}, openWindo
     },
   });
   app.on('before-quit', () => { host.stop(); });
+  // যুক্ত যন্ত্রের সাথে কপি-পেস্ট: এখানে কপি করলে ওখানে, ওখানে করলে এখানে। শুরুর লেখা পাঠানো হয় না।
+  let mine = null, syncing = false;
+  setInterval(async () => {
+    if (syncing || !links.size || store().clip === false) { if (!links.size) mine = null; return; }
+    syncing = true;
+    try {
+      const now = clipboard.readText();
+      const changed = mine !== null && now !== mine && now;
+      mine = now;
+      for (const l of links.values()) {
+        try {
+          if (changed) { await l.c.clipSet(now); l.theirs = now; continue; }
+          const t = await l.c.clipGet();
+          if (l.theirs !== undefined && t && t !== l.theirs && t !== mine) { clipboard.writeText(t); mine = t; }
+          l.theirs = t;
+        } catch (e) { /* পুরনো ভার্সন বা সংযোগ নেই */ }
+      }
+    } finally { syncing = false; }
+  }, 1500).unref();
   const turn = async (on) => { if (on) await host.start(); else await host.stop(); keepAwake(on); };
   // পাসওয়ার্ড দেওয়া থাকলে অ্যাপ চালু হলেই অ্যাক্সেস আবার চালু, যাতে বাইরে থেকে ঢোকা যায়
   app.whenReady().then(async () => {
@@ -63,7 +83,7 @@ function setup({ manager, opt, saveCfg = () => {}, showWin = () => {}, openWindo
   const links = new Map(); // নম্বর → { c, stop, timer }
   let nextId = 0, joining = null;
   const drop = (id) => { const l = links.get(id); if (!l) return; links.delete(id); clearInterval(l.timer); if (l.stop) l.stop.abort(); tell(); };
-  const state = () => ({ ...host.state(), pwSet: host.hasPassword(), log: store().log.slice(0, 20), saved: store().saved.map((d) => ({ addr: d.addr, name: d.name, hasPw: !!d.pw })), joining: !!joining, others: [...links].map(([id, l]) => ({ id, name: l.c.name, kind: l.c.kind, addr: l.c.addr, busy: !!l.stop })) });
+  const state = () => ({ ...host.state(), clip: store().clip !== false, pwSet: host.hasPassword(), log: store().log.slice(0, 20), saved: store().saved.map((d) => ({ addr: d.addr, name: d.name, hasPw: !!d.pw })), joining: !!joining, others: [...links].map(([id, l]) => ({ id, name: l.c.name, kind: l.c.kind, addr: l.c.addr, busy: !!l.stop })) });
   const roots = () => access.defaultRoots();
   const localDir = (p) => (p ? access.resolve(roots(), p) : manager.settings.defaultDir);
   const fail = (e) => ({ ok: false, error: e && e.message ? e.message : 'failed' });
@@ -73,6 +93,7 @@ function setup({ manager, opt, saveCfg = () => {}, showWin = () => {}, openWindo
   ipcMain.handle('dm:accAnswer', (e, id, yes) => host.answer(String(id), !!yes));
   ipcMain.handle('dm:accEnd', (e, id) => host.end(String(id)));
   ipcMain.handle('dm:accFind', () => access.find());
+  ipcMain.handle('dm:accClip', (e, on) => { store().clip = !!on; saveCfg(); mine = null; for (const l of links.values()) l.theirs = undefined; });
   ipcMain.handle('dm:accWindow', () => openWindow());
   ipcMain.handle('dm:accPw', () => unlock(store().pw));
   ipcMain.handle('dm:accSetPw', (e, p) => {

@@ -89,6 +89,12 @@ public final class T {
         p("acc_err_password", "পাসওয়ার্ড মেলেনি।", "Wrong password.");
         p("acc_err_locked", "অনেকবার ভুল হয়েছে। ১০ মিনিট পরে চেষ্টা করুন।", "Too many wrong tries. Try again in 10 minutes.");
         p("acc_outside", "বাইরে থেকে ঢুকতে: দুই যন্ত্রেই ফ্রি Tailscale অ্যাপ বসিয়ে একই অ্যাকাউন্টে ঢুকুন, আর 100 দিয়ে শুরু ঠিকানাটা লিখুন।", "From outside: install the free Tailscale app on both devices with one account, then type the address starting with 100.");
+        p("acc_clip", "কপি-পেস্ট", "Copy and paste");
+        p("acc_clip_about", "অন্য যন্ত্রে কপি করলে এখানে চলে আসে। এই ফোনের কপি পাঠাতে বোতামটা চাপুন, কারণ Android পেছন থেকে কপি পড়তে দেয় না।", "Text copied on the other device arrives here. To send this phone's copy, press the button, as Android does not allow reading it in the background.");
+        p("acc_clip_on", "কপি-পেস্ট চালু", "Copy and paste on");
+        p("acc_clip_send", "আমার কপি পাঠান", "Send my copy");
+        p("acc_clip_sent", "পাঠানো হলো", "Sent");
+        p("acc_clip_empty", "কিছু কপি করা নেই", "Nothing is copied");
         p("acc_manual", "ঠিকানা লিখে যুক্ত হন", "Connect by address");
         p("acc_addr", "ঠিকানা (যেমন 192.168.0.5)", "Address (e.g. 192.168.0.5)");
         p("acc_connecting", "যুক্ত হচ্ছে…", "Connecting…");

@@ -51,6 +51,9 @@ final class AccessStore {
     static String password() { return unlock(PrefsX.sp().getString("acc_pw", "")); }
     static void password(String p) { PrefsX.sp().edit().putString("acc_pw", lock(p)).apply(); }
 
+    static boolean clipOn() { return PrefsX.sp().getBoolean("acc_clip", true); }
+    static void clipOn(boolean v) { PrefsX.sp().edit().putBoolean("acc_clip", v).apply(); }
+
     static boolean wasOn() { return PrefsX.sp().getBoolean("acc_on", false); }
     static void wasOn(boolean v) { PrefsX.sp().edit().putBoolean("acc_on", v).apply(); }
 

@@ -54,6 +54,7 @@ function defaultRoots() {
 // পাসওয়ার্ডে ঢোকা: পাসওয়ার্ড কখনো তারে যায় না; দুই পক্ষ এই সংযোগের চাবির ওপর প্রমাণ দেয়
 const verifier = (password, salt) => crypto.pbkdf2Sync(Buffer.from(String(password), 'utf8'), salt, 150000, 32, 'sha256');
 const proof = (v, side, key) => crypto.createHmac('sha256', v).update(side).update(key).digest('hex');
+const CLIP_MAX = 100000;
 const MIN_PASSWORD = 8, TRIES = 5, LOCK_MS = 10 * 60000;
 
 const badPart = (s) => !s || s === '.' || s === '..' || s.startsWith('.') || /[\\/\0:]/.test(s);
@@ -120,7 +121,7 @@ function freePath(dir, name) {
 
 // ===== যে যন্ত্রে ঢোকা হয় =====
 // onAsk: অনুমতি চাই; onChange: অবস্থা বদলেছে
-function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {}, port = PORT, host = '0.0.0.0', findPort = FIND_PORT, kind = 'pc', name = os.hostname().slice(0, 40), askMs = ASK_MS, thumb = null, onLocked = () => {}, onRevoke = () => {}, lockMs = LOCK_MS } = {}) {
+function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {}, port = PORT, host = '0.0.0.0', findPort = FIND_PORT, kind = 'pc', name = os.hostname().slice(0, 40), askMs = ASK_MS, thumb = null, onLocked = () => {}, onRevoke = () => {}, lockMs = LOCK_MS, clip = null } = {}) {
   let server = null, finder = null, ask = null;
   let secretPw = null, wrong = 0, lockedUntil = 0; // { salt, v }
   const setPassword = (p) => {
@@ -139,6 +140,9 @@ function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {
   async function rpc(s, head, data) {
     const R = typeof roots === 'function' ? roots() : roots;
     if (head.op === 'ping') return [{ ok: 1 }];
+    // কপি-পেস্ট: শুধু লেখা, শুধু অনুমোদিত সংযোগে
+    if (head.op === 'clip') { if (clip) clip.set(data.toString('utf8').slice(0, CLIP_MAX), s.name); return [{ ok: 1 }]; }
+    if (head.op === 'clipget') return [{ ok: 1 }, Buffer.from(String((clip && clip.get()) || '').slice(0, CLIP_MAX), 'utf8')];
     if (head.op === 'list') return [{ ok: 1 }, encodeList(String(head.path).startsWith('@') ? listKind(R, String(head.path).slice(1)) : listDir(R, head.path))];
     if (head.op === 'thumb') {
       const file = locate(R, head.path);
@@ -371,6 +375,8 @@ async function connect(addr, { name = os.hostname().slice(0, 40), kind = 'pc', o
     name: String(a.name || '').slice(0, 40), kind: a.kind === 'phone' ? 'phone' : 'pc', addr,
     dead: () => dead,
     ping: () => rpc({ op: 'ping' }),
+    clipSet: (text) => rpc({ op: 'clip' }, Buffer.from(String(text).slice(0, CLIP_MAX), 'utf8')),
+    clipGet: async () => (await rpc({ op: 'clipget' })).data.toString('utf8'),
     revoke: async () => { await rpc({ op: 'revoke' }); dead = true; },
     list: async (p = '') => decodeList((await rpc({ op: 'list', path: p })).data),
     thumb: async (p) => (await rpc({ op: 'thumb', path: p })).data,

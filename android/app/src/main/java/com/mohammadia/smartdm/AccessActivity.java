@@ -119,6 +119,10 @@ public class AccessActivity extends Activity {
                 .setNegativeButton(T.s("cancel"), null).show()));
         bar.addView(Ui.chip(this, T.s("acc_close"), false, v -> { stopJob(); Access.disconnect(client); finish(); }));
         root.addView(bar);
+        LinearLayout clip = Ui.row(this);
+        clip.setPadding(Ui.dp(12), 0, Ui.dp(12), Ui.dp(6));
+        clip.addView(Ui.chip(this, T.s("acc_clip_send"), false, v -> Access.sendClip(this)));
+        root.addView(clip);
         tabs = Ui.col(this);
         tabs.setPadding(Ui.dp(12), 0, Ui.dp(12), Ui.dp(6));
         root.addView(tabs);

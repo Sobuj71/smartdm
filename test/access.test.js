@@ -55,6 +55,20 @@ const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest
   h.end(s.id);
   await assert.rejects(c.list('Desktop'), /closed/);
   console.log('PASS closing on the accessed side cuts access at once');
+  // কপি-পেস্ট দুই দিকে
+  {
+    let held = 'শুরু';
+    const hc = access.createHost({ roots: [], port: 0, host: '127.0.0.1', findPort: 0, clip: { get: () => held, set: (t) => { held = t; } }, onAsk: () => setTimeout(() => hc.answer(hc.state().ask.id, true), 20) });
+    await hc.start();
+    const cc = await access.connect('127.0.0.1:' + hc.port());
+    assert.strictEqual(await cc.clipGet(), 'শুরু');
+    await cc.clipSet('নতুন লেখা');
+    assert.strictEqual(held, 'নতুন লেখা');
+    assert.strictEqual(await cc.clipGet(), 'নতুন লেখা');
+    await cc.close(); await hc.stop();
+    console.log('PASS copy and paste over an approved connection');
+  }
+
   // পাসওয়ার্ডে ঢোকা: অনুমতি চাওয়া হয় না, ভুলে আটকায়, সব বাতিল করা যায়
   assert.throws(() => h.setPassword('short'), /weak/);
   h.setPassword('অনেক-বড়-পাসওয়ার্ড');

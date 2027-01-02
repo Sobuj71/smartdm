@@ -4,6 +4,7 @@
 (function () {
   const page = typeof document !== 'undefined'; // main process থেকেও require করা হয় (ট্রে, নোটিফিকেশন)
   const D = {
+    'কপি-পেস্ট: যুক্ত যন্ত্রের সাথে কপি করা লেখা আদান-প্রদান': 'Copy and paste: share copied text with connected devices',
     'পাসওয়ার্ড': 'Password',
     'কমপক্ষে ৮ অক্ষর': 'At least 8 characters',
     'দেখান': 'Show',

@@ -84,6 +84,7 @@ contextBridge.exposeInMainWorld('dm', {
   accEnd: (id) => ipcRenderer.invoke('dm:accEnd', id),
   accFind: () => ipcRenderer.invoke('dm:accFind'),
   accConnect: (addr, password, keep) => ipcRenderer.invoke('dm:accConnect', addr, password, keep),
+  accClip: (on) => ipcRenderer.invoke('dm:accClip', on),
   accWindow: () => ipcRenderer.invoke('dm:accWindow'),
   accPw: () => ipcRenderer.invoke('dm:accPw'),
   accSetPw: (p) => ipcRenderer.invoke('dm:accSetPw', p),

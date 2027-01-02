@@ -313,6 +313,15 @@ final class AccessCore {
         return new String[]{kind, at < 0 ? "" : path.substring(at + 1)};
     }
 
+    /** কপি-পেস্ট: শুধু লেখা */
+    interface Clip {
+        String get();
+        void set(String text, String from);
+    }
+    static final int CLIP_MAX = 100000;
+
+    private static String cut(String s) { return s.length() > CLIP_MAX ? s.substring(0, CLIP_MAX) : s; }
+
     // ---------- যে যন্ত্রে ঢোকা হয় ----------
 
     private static final class Up {
@@ -355,6 +364,7 @@ final class AccessCore {
         final ConcurrentHashMap<String, Session> sessions = new ConcurrentHashMap<>();
         volatile Ask ask;
         volatile Library library;
+        volatile Clip clip;
         private volatile byte[] salt, secretV;
         private int wrong;
         private long lockedUntil;
@@ -553,6 +563,15 @@ final class AccessCore {
                         try {
                             String op = str(m.head, "op");
                             if (op.equals("ping")) head = "ok=1";
+                            else if (op.equals("clip")) {
+                                if (clip != null) clip.set(cut(new String(m.data, StandardCharsets.UTF_8)), s.name);
+                                head = "ok=1";
+                            } else if (op.equals("clipget")) {
+                                String t = clip == null ? null : clip.get();
+                                head = "ok=1";
+                                data = bytes(t == null ? "" : cut(t));
+                                len = data.length;
+                            }
                             else if (op.equals("bye")) { head = "ok=1"; bye = true; }
                             else if (op.equals("revoke")) { head = "ok=1"; bye = revoke = true; }
                             else if (op.equals("list")) {
@@ -778,6 +797,15 @@ final class AccessCore {
         }
 
         void ping() throws Exception { rpc("op=ping", null, 0); }
+
+        void clipSet(String text) throws Exception {
+            byte[] b = bytes(cut(text));
+            rpc(form("op", "clip"), b, b.length);
+        }
+
+        String clipGet() throws Exception {
+            return new String(rpc(form("op", "clipget"), new byte[0], 0).data, StandardCharsets.UTF_8);
+        }
 
         void revoke() throws Exception {
             rpc(form("op", "revoke"), new byte[0], 0);
