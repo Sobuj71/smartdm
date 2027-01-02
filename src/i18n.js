@@ -4,6 +4,13 @@
 (function () {
   const page = typeof document !== 'undefined'; // main process থেকেও require করা হয় (ট্রে, নোটিফিকেশন)
   const D = {
+    'ছবি-ভিডিও': 'Media',
+    'বড় করুন': 'Enlarge',
+    'ছোট করুন': 'Shrink',
+    'ছবি': 'Photos',
+    'ভিডিও': 'Videos',
+    'ডকুমেন্ট': 'Documents',
+    'আগে "ফোল্ডার" ট্যাবে একটা ফোল্ডার খুলুন।': 'First open a folder in the "Folders" tab.',
     'অন্য ফোন বা PC-তে ঢুকুন (একসাথে কয়েকটা)': 'Open other phones or PCs (several at once)',
     'ফাইল পাঠানো': 'Send files',
     'ডিভাইস অ্যাক্সেস': 'Device access',

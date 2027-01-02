@@ -88,6 +88,7 @@ contextBridge.exposeInMainWorld('dm', {
   accClose: (id) => ipcRenderer.invoke('dm:accClose', id),
   accCancel: (id) => ipcRenderer.invoke('dm:accCancel', id),
   accList: (side, p, id) => ipcRenderer.invoke('dm:accList', side, p, id),
+  accThumb: (id, p) => ipcRenderer.invoke('dm:accThumb', id, p),
   accGet: (id, items, into) => ipcRenderer.invoke('dm:accGet', id, items, into),
   accPut: (id, paths, into) => ipcRenderer.invoke('dm:accPut', id, paths, into),
   accDrop: (id, files, into) => ipcRenderer.invoke('dm:accPutOs', id, Array.from(files, (f) => webUtils.getPathForFile(f)).filter(Boolean), into),

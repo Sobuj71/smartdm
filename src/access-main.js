@@ -2,7 +2,7 @@
 // "ডিভাইস অ্যাক্সেস"-এর মূল অংশ: এই কম্পিউটারে ঢুকতে দেওয়া, আর অন্য ফোন/PC-তে ঢোকা। নিয়ম access.js-এ।
 const fs = require('fs');
 const path = require('path');
-const { ipcMain, dialog, shell, Notification, BrowserWindow, app } = require('electron');
+const { ipcMain, dialog, shell, Notification, BrowserWindow, app, nativeImage } = require('electron');
 const access = require('./access');
 const share = require('./share');
 const { safeName } = require('./phone');
@@ -16,7 +16,16 @@ function setup({ manager, opt, showWin = () => {}, icon }) {
   };
   const L = (bn, en) => (opt.lang === 'en' ? en : bn);
   let connected = new Set();
+  // অন্য যন্ত্রের "ছবি-ভিডিও" ট্যাবের ছোট ছবি
+  const thumb = async (file) => {
+    if (!/\.(jpe?g|png|gif|webp|bmp|heic|mp4|mkv|mov|avi|webm|m4v|3gp)$/i.test(file)) return null;
+    let im = null;
+    if (nativeImage.createThumbnailFromPath && process.platform !== 'linux') im = await nativeImage.createThumbnailFromPath(file, { width: 160, height: 160 });
+    else { const all = nativeImage.createFromPath(file); if (!all.isEmpty()) im = all.resize({ width: 160 }); }
+    return im && !im.isEmpty() ? im.toJPEG(75) : null;
+  };
   const host = access.createHost({
+    thumb,
     onAsk: () => { showWin(); note(L('এই কম্পিউটারে ঢুকতে চায়', 'A device wants access to this computer'), host.state().ask ? host.state().ask.name : 'SmartDM'); },
     onChange: () => {
       const now = host.state().sessions;
@@ -65,6 +74,14 @@ function setup({ manager, opt, showWin = () => {}, icon }) {
       const l = links.get(id);
       return l ? { ok: true, items: await l.c.list(p) } : { ok: false, error: 'closed' };
     } catch (err) { const l = links.get(id); if (l && l.c.dead()) drop(id); return fail(err); }
+  });
+  ipcMain.handle('dm:accThumb', async (e, id, p) => {
+    const l = links.get(id);
+    if (!l) return '';
+    try {
+      const b = await l.c.thumb(String(p || ''));
+      return b.length ? 'data:image/' + (b[0] === 0x89 ? 'png' : 'jpeg') + ';base64,' + b.toString('base64') : '';
+    } catch (err) { return ''; }
   });
   ipcMain.handle('dm:accOpen', (e, p) => { try { shell.openPath(localDir(String(p || ''))); } catch (err) { /* ফোল্ডার নেই */ } });
 

@@ -538,6 +538,13 @@ html.os-darwin #dragbar{padding-left:80px}
 .sdmx-pane{border:1px solid var(--line);border-radius:14px;padding:10px;min-width:0;background:var(--panel)}
 .sdmx-pane.over{border:1.5px dashed var(--accent)}
 .sdmx-rows{height:46vh;overflow:auto;margin-top:6px}
+.sdmx-rows.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));grid-auto-rows:min-content;gap:8px;padding:2px}
+.sdmx-tabs,.sdmx-kinds{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.sdmx-tabs[hidden],.sdmx-kinds[hidden]{display:none}
+.sdmx-two.full-here,.sdmx-two.full-there{grid-template-columns:1fr}
+.sdmx-two.full-here [data-side="there"],.sdmx-two.full-there [data-side="here"]{display:none}
+.sdmx-two.full-here .sdmx-rows,.sdmx-two.full-there .sdmx-rows{height:68vh}
+#sdmxAccess.wide .sdmx-wrap{max-width:none}
 .sdmx-frow{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer;user-select:none}
 .sdmx-frow:hover{background:var(--accent-soft)}
 .sdmx-frow.on{background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent) inset}
