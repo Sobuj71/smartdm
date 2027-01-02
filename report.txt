@@ -1,0 +1,24 @@
+old: versionName=1.0.0-old
+tapped 'Don.t allow' at 540 1461
+notification permission:  android.permission.POST_NOTIFICATIONS: granted=false, flags=[ USER_SET|USER_SENSITIVE_WHEN_GRANTED|USER_SENSITIVE_WHEN_DENIED]
+seen: 1.0.1-new is available
+tapped '^ *download *$' at 846 1361
+seen: Update failed
+seen: code 500
+shot 01-error
+tapped '^ *try again *$' at 853 1393
+shot 02-progress
+seen: Permission needed once
+shot 03-permission
+tapped '^ *open settings *$' at 808 1379
+shot 04-settings
+tapped 'Allow from this source' at 337 1040
+seen: update this app|install this app
+shot 05-confirm
+tapped '^ *(update|install) *$' at 888 1379
+after: versionName=1.0.1-new
+SELF UPDATE OK
+01-02 14:42:24.564  3870  4729 I SmartDM : UPDATE download failed com.mohammadia.smartdm.UpdateCheck$Fail: The server did not send the file (code 500). Try again later.
+01-02 14:43:14.484  3870  3870 I SmartDM : UPDATE status -1 null
+01-02 14:43:25.362  6259  6259 I SmartDM : UPDATE status 0 INSTALL_SUCCEEDED: Session installed
+shot 06-end
