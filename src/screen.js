@@ -11,7 +11,7 @@
   let front = false, rec = null, draw = null;
   const saved = (r) => say(r.ok ? 'রাখা হয়েছে: ' + r.name : 'রাখা যায়নি।');
   q('#flip').onclick = () => { front = !front; };
-  q('#shot').onclick = async () => { if (img.src) saved(await dm.accSaveShot(await (await fetch(img.src)).arrayBuffer(), false)); };
+  q('#shot').onclick = async () => { if (img.src) saved(await dm.accSaveShot(Uint8Array.from(atob(img.src.split(',')[1]), (c) => c.charCodeAt(0)).buffer, false)); };
   q('#rec').onclick = () => {
     if (rec) { rec.stop(); return; }
     if (!img.naturalWidth) return;

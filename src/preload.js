@@ -89,7 +89,7 @@ contextBridge.exposeInMainWorld('dm', {
   accSaveShot: (data, video) => ipcRenderer.invoke('dm:accSaveShot', data, video),
   accAudio: (id) => ipcRenderer.invoke('dm:accAudio', id),
   accPhone: (id, cmd) => ipcRenderer.invoke('dm:accPhone', id, cmd),
-  accView: (id) => ipcRenderer.invoke('dm:accView', id),
+  accView: (id, cam) => ipcRenderer.invoke('dm:accView', id, cam),
   accScreen: (id) => ipcRenderer.invoke('dm:accScreen', id),
   accInput: (id, cmd) => ipcRenderer.invoke('dm:accInput', id, cmd),
   screenCut: () => ipcRenderer.invoke('dm:screenCut'),

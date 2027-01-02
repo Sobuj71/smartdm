@@ -207,7 +207,7 @@
       const at = places.get(id) || { path: '', names: [] };
       Object.assign(panes.there, { path: at.path, names: at.names, items: [] });
       panes.there.chosen.clear(); panes.there.el.querySelector('.sdmx-rows').replaceChildren(); panes.there.el.querySelector('.sdmx-path').textContent = '';
-      q('#sdmxAccName').textContent = icon(d.kind) + d.name; q('#sdmxAccCam').hidden = d.kind !== 'phone'; window.sdmxPhone && window.sdmxPhone.show(d); page.querySelector('.sdmx-there').textContent = d.name;
+      q('#sdmxAccName').textContent = icon(d.kind) + d.name; q('#sdmxAccCam').hidden = d.kind !== 'phone'; window.sdmxTabs && window.sdmxTabs.show(d); page.querySelector('.sdmx-there').textContent = d.name;
       say(''); devs(); bar(); tabs(); load('there');
     };
     const devs = () => q('#sdmxAccDevs').replaceChildren(...others.map((d) => {

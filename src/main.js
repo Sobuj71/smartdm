@@ -62,7 +62,7 @@ let accessWin = null;
 function openAccessWindow() {
   if (accessWin && !accessWin.isDestroyed()) { if (accessWin.isMinimized()) accessWin.restore(); accessWin.show(); accessWin.focus(); return; }
   const { screen } = require('electron'); const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
-  accessWin = new BrowserWindow({ width: Math.min(980, wa.width), height: Math.min(760, wa.height), title: 'SmartDM — ডিভাইস অ্যাক্সেস', autoHideMenuBar: true, icon: APP_ICON,
+  accessWin = new BrowserWindow({ width: Math.min(1280, wa.width), height: Math.min(820, wa.height), title: 'SmartDM — ডিভাইস অ্যাক্সেস', autoHideMenuBar: true, icon: APP_ICON,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
   accessWin.loadFile(path.join(__dirname, 'access.html'));
   accessWin.on('closed', () => { accessWin = null; });
