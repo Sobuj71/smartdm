@@ -46,6 +46,12 @@ public class AccessActivity extends Activity {
     private TextView title, where, status;
     private LinearLayout foot, stopRow;
     private boolean visible, wasBusy, browsing;
+    /** "" = ফোল্ডার দেখা; নইলে ধরন (photos, videos…) */
+    private String kind = "";
+    private String lastKind = AccessCore.KINDS[0];
+    private LinearLayout tabs;
+    private final java.util.concurrent.ExecutorService thumbs = java.util.concurrent.Executors.newSingleThreadExecutor();
+    private final android.util.LruCache<String, android.graphics.Bitmap> cache = new android.util.LruCache<>(200);
     private int turn;
 
     @Override protected void onCreate(Bundle b) {
@@ -105,6 +111,10 @@ public class AccessActivity extends Activity {
         bar.addView(title, Ui.margins(Ui.lpw(1), 6, 0, 0, 0));
         bar.addView(Ui.chip(this, T.s("acc_close"), false, v -> { stopJob(); Access.disconnect(client); finish(); }));
         root.addView(bar);
+        tabs = Ui.col(this);
+        tabs.setPadding(Ui.dp(12), 0, Ui.dp(12), Ui.dp(6));
+        root.addView(tabs);
+        tabs();
         where = Ui.one(this, "", 12.5f, Pal.sub, false);
         where.setPadding(Ui.dp(16), 0, Ui.dp(16), Ui.dp(6));
         root.addView(where);
@@ -137,9 +147,34 @@ public class AccessActivity extends Activity {
         h.post(tick);
     }
 
+    /** ওপরের দুই ট্যাব: ফোল্ডার, আর ধরন অনুযায়ী */
+    private void tabs() {
+        tabs.removeAllViews();
+        LinearLayout two = Ui.row(this);
+        two.addView(Ui.button(this, Icon.FOLDER, T.s("acc_tab_folder"), kind.isEmpty() ? 0 : 2, v -> show("")), Ui.lpw(1));
+        two.addView(Ui.button(this, Icon.VIDEO, T.s("acc_tab_media"), kind.isEmpty() ? 2 : 0, v -> show(lastKind)), Ui.margins(Ui.lpw(1), 8, 0, 0, 0));
+        tabs.addView(two);
+        if (kind.isEmpty()) return;
+        LinearLayout row = Ui.row(this);
+        for (String k : AccessCore.KINDS) row.addView(Ui.chip(this, T.s("acc_kind_" + k), k.equals(kind), v -> show(k)), Ui.margins(Ui.lp(Ui.WRAP, Ui.WRAP), 0, 0, 8, 0));
+        android.widget.HorizontalScrollView sv = new android.widget.HorizontalScrollView(this);
+        sv.setHorizontalScrollBarEnabled(false);
+        sv.addView(row);
+        tabs.addView(sv, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 8, 0, 0));
+    }
+
+    private void show(String k) {
+        kind = k;
+        if (!k.isEmpty()) lastKind = k;
+        path = k.isEmpty() ? "" : "@" + k;
+        names.clear();
+        tabs();
+        load();
+    }
+
     private void buttons() {
         foot.removeAllViews();
-        foot.addView(Ui.button(this, Icon.OPEN, T.s("acc_upload"), 2, v -> pickUpload()), Ui.lpw(1));
+        if (kind.isEmpty()) foot.addView(Ui.button(this, Icon.OPEN, T.s("acc_upload"), 2, v -> pickUpload()), Ui.lpw(1));
         foot.addView(Ui.button(this, Icon.DOWNLOAD, T.f("acc_download", chosen.size()), chosen.isEmpty() ? 2 : 0, v -> download()), Ui.margins(Ui.lpw(1), 10, 0, 0, 0));
     }
 
@@ -174,11 +209,11 @@ public class AccessActivity extends Activity {
                     if (t != turn) return;
                     items = l;
                     adapter.notifyDataSetChanged();
-                    where.setText(names.isEmpty() ? T.s("acc_pick_hint") : String.join(" / ", names));
+                    where.setText(!kind.isEmpty() ? T.f("acc_kind_count", l.size()) : names.isEmpty() ? T.s("acc_pick_hint") : String.join(" / ", names));
                     Log.i("SmartDM", "ACCESS list " + l.size());
                 });
             } catch (Exception e) {
-                h.post(() -> { if (t == turn) { where.setText(Access.error(e)); gone(c); } });
+                h.post(() -> { if (t == turn) { where.setText(at.startsWith("@") && "path".equals(e.getMessage()) ? T.s("acc_kind_old") : Access.error(e)); gone(c); } });
             }
         }, "access-list").start();
     }
@@ -241,7 +276,7 @@ public class AccessActivity extends Activity {
     }
 
     private void pickUpload() {
-        if (path.isEmpty()) { Ui.toast(this, T.s("acc_open_first")); return; }
+        if (path.isEmpty() || !kind.isEmpty()) { Ui.toast(this, T.s("acc_open_first")); return; }
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
         try { startActivityForResult(i, REQ_UP); } catch (Exception e) { Ui.toast(this, e.getMessage()); }
     }
@@ -329,11 +364,38 @@ public class AccessActivity extends Activity {
 
     @Override public void onBackPressed() {
         if (!browsing || path.isEmpty()) { finish(); return; }   // সংযোগ খোলাই থাকে
+        if (!kind.isEmpty()) { show(""); return; }
         int at = path.lastIndexOf('/');
         path = at < 0 ? "" : path.substring(0, at);
         if (!names.isEmpty()) names.remove(names.size() - 1);
         load();
     }
+
+    /** ছোট ছবি অন্য যন্ত্র থেকে, একটা একটা করে; পর্দা থেকে সরে গেলে আর আনা হয় না */
+    private View picture(AccessCore.Entry e) {
+        android.widget.ImageView im = new android.widget.ImageView(this);
+        im.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        im.setBackgroundColor(Pal.tint(Pal.accent, 0x22));
+        String at = path + "/" + e.id;
+        android.graphics.Bitmap b = cache.get(at);
+        if (b != null) { im.setImageBitmap(b); return im; }
+        if (kind.equals("docs") || kind.equals("music")) return im;
+        AccessCore.Client c = client;
+        int t = turn;
+        thumbs.execute(() -> {
+            if (t != turn || !im.isAttachedToWindow()) return;
+            try {
+                byte[] data = c.thumb(at);
+                android.graphics.Bitmap got = android.graphics.BitmapFactory.decodeByteArray(data, 0, data.length);
+                if (got == null) return;
+                cache.put(at, got);
+                h.post(() -> im.setImageBitmap(got));
+            } catch (Exception ignored) { }
+        });
+        return im;
+    }
+
+    @Override protected void onDestroy() { thumbs.shutdownNow(); super.onDestroy(); }
 
     private final BaseAdapter adapter = new BaseAdapter() {
         @Override public int getCount() { return items.size(); }
@@ -346,7 +408,8 @@ public class AccessActivity extends Activity {
             r.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(16), Ui.dp(12));
             boolean on = chosen.containsKey(e.id);
             if (on) r.setBackgroundColor(Pal.tint(Pal.accent, 0x22));
-            r.addView(Ui.text(AccessActivity.this, on ? "✔" : e.dir ? "📁" : "📄", 18, Pal.accent, false));
+            if (kind.isEmpty() || on) r.addView(Ui.text(AccessActivity.this, on ? "✔" : e.dir ? "📁" : "📄", 18, Pal.accent, false));
+            else r.addView(picture(e), new LinearLayout.LayoutParams(Ui.dp(48), Ui.dp(48)));
             r.addView(Ui.one(AccessActivity.this, e.name, 14.5f, Pal.text, e.dir), Ui.margins(Ui.lpw(1), 12, 0, 8, 0));
             if (!e.dir) r.addView(Ui.one(AccessActivity.this, Fmt.size(e.size), 12, Pal.sub, false));
             return r;

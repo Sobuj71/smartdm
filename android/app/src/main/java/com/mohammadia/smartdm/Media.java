@@ -68,6 +68,7 @@ final class Media {
         if (kind.equals(DOCS) && Build.VERSION.SDK_INT >= 30) return Environment.isExternalStorageManager();
         String[] p = permissions(kind);
         if (p.length == 0) return true;
+        if (Build.VERSION.SDK_INT >= 30 && Environment.isExternalStorageManager()) return true;   // "সব ফাইল" অনুমতিতেই চলে
         for (String x : p) if (c.checkSelfPermission(x) == PackageManager.PERMISSION_GRANTED) return true;
         return false;
     }

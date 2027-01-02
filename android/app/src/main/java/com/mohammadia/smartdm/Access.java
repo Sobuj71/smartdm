@@ -61,6 +61,7 @@ final class Access {
         s.bind(new InetSocketAddress(AccessCore.PORT));
         AccessCore.Host h = new AccessCore.Host(roots(app), Share.deviceName(), "phone", () -> changed(app));
         h.saved = f -> MediaScannerConnection.scanFile(app, new String[]{f.getPath()}, null, null);
+        h.library = new AccessMedia(app);
         h.start(s);
         host = h;
         Keep.start(app);
@@ -94,6 +95,7 @@ final class Access {
         if (h == null) return;
         host = null;
         h.stop();
+        ((AccessMedia) h.library).clear();
         if (finder != null) finder.close();
         finder = null;
         AccessService.finish();

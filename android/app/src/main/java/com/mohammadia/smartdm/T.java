@@ -54,6 +54,15 @@ public final class T {
         p("keep_title", "SmartDM সংযোগ চালু", "SmartDM connection is on");
         p("keep_text", "অন্য অ্যাপে গেলেও ফাইল দেওয়া-নেওয়া চলবে", "Transfers continue while you use other apps");
         p("keep_allow", "পেছনে চলতে দিন (ব্যাটারি সেটিং)", "Allow background use (battery setting)");
+        p("acc_tab_folder", "ফোল্ডার", "Folders");
+        p("acc_tab_media", "ছবি-ভিডিও", "Media");
+        p("acc_kind_photos", "ছবি", "Photos");
+        p("acc_kind_videos", "ভিডিও", "Videos");
+        p("acc_kind_music", "গান", "Music");
+        p("acc_kind_apps", "অ্যাপ", "Apps");
+        p("acc_kind_docs", "ডকুমেন্ট", "Documents");
+        p("acc_kind_count", "%d টা", "%d items");
+        p("acc_kind_old", "অন্য যন্ত্রের SmartDM পুরনো। সেটা আপডেট করুন।", "Update SmartDM on the other device.");
         p("acc_manual", "ঠিকানা লিখে যুক্ত হন", "Connect by address");
         p("acc_addr", "ঠিকানা (যেমন 192.168.0.5)", "Address (e.g. 192.168.0.5)");
         p("acc_connecting", "যুক্ত হচ্ছে…", "Connecting…");
