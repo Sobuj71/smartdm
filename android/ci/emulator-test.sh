@@ -324,7 +324,7 @@ if [ "$SUITE" = "pc" ]; then
   sleep 3; tap_text "^allow$" 20
   for i in $(seq 1 60); do grep -q "PC IN PHONE OK" /tmp/acc.log && break; sleep 1; done
   shot 107-access-live 2
-  tap_text "stop access" 20
+  tap_text "stop access for office-pc" 20
   wait $S1
   if grep -q "TWO AT ONCE OK" /tmp/acc.log && grep -q "SECOND STILL ON" /tmp/acc.log; then log "TWO DEVICES IN PHONE OK"; else log "TWO DEVICES IN PHONE FAILED: $(cat /tmp/acc.log)"; FAIL=1; fi
   if grep -q "PC IN PHONE OK" /tmp/acc.log && grep -q "CUT closed" /tmp/acc.log; then log "PC TO PHONE ACCESS OK"; else log "PC TO PHONE ACCESS FAILED: $(cat /tmp/acc.log)"; FAIL=1; fi
@@ -347,7 +347,6 @@ if [ "$SUITE" = "pc" ]; then
   start_main --es test_access_open "10.0.2.2:6816"
   wait_log "ACCESS list" 40 || log "SECOND HOST NOT SEEN"
   start_main --ei tab 5
-  tap_text "^device access$" 20
   adb shell input swipe 540 1700 540 600 300; sleep 2
   shot 110-two-devices 2
   dump
