@@ -313,7 +313,7 @@
     q('#sdmxCancel').onclick = () => dm.shareCancel();
     // ফাইল বা মেসেজ আসা শুরু হলে পর্দাটা নিজে খোলে (অন্য কোনো জানালা খোলা না থাকলে)
     dm.onShareIncoming(async () => {
-      if (page.hidden) { if (document.querySelector('dialog[open]')) return; showPhone(await dm.phone()); showPage(true); }
+      if (page.hidden) { if (document.querySelector('dialog[open]:not(#sdmxTake)')) return; showPhone(await dm.phone()); showPage(true); }
       mode(false); await update(); page.scrollTop = 0;
     });
     const picked = (names) => { q('#sdmxPicked').textContent = names.length ? '✔ ' + names.length : ''; q('#sdmxPicked').title = names.join('\n'); };
