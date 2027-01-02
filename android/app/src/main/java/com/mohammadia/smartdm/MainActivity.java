@@ -95,8 +95,11 @@ public class MainActivity extends Activity {
             } catch (Exception e) { android.util.Log.i("SmartDM", "SCAN selftest failed " + e); }
         }
         if (i.hasExtra("test_share_receive")) {   // ঠিক করা কোডে "নিন" চালু
+            Share.autoTake = debuggable(this) && !i.getBooleanExtra("test_share_ask", false);
             try { Share.start(this, i.getStringExtra("test_share_receive")); } catch (Exception e) { android.util.Log.i("SmartDM", "SHARE start failed " + e); }
         }
+        if (i.getBooleanExtra("test_access_on", false)) h.postDelayed(() -> { select(5); tSh.accessOn(); }, 800);
+        if (i.hasExtra("test_access_open")) { String to = i.getStringExtra("test_access_open"); h.postDelayed(() -> startActivity(new Intent(this, AccessActivity.class).putExtra("addr", to)), 800); }
         if (i.hasExtra("test_share_mode")) { int m = i.getIntExtra("test_share_mode", 0); h.postDelayed(() -> { select(5); tSh.open(m); }, 800); }
         if (i.hasExtra("test_link")) {   // "ঠিকানা|কোড": পিসির সাথে যুক্ত হওয়া
             String[] q = i.getStringExtra("test_link").split("\\|");
@@ -362,6 +365,9 @@ public class MainActivity extends Activity {
             if (!running) return;
             try {
                 if (tab == 0 && tDl != null) tDl.refresh();
+                // কেউ ফাইল পাঠাতে বা ঢুকতে চাইলে শেয়ার পাতা সামনে আসে
+                AccessCore.Host acc = Access.host;
+                if (tab != 5 && (!Share.pending.isEmpty() || (acc != null && acc.ask != null))) select(5);
                 if (tab == 5 && tSh != null) tSh.refresh();
                 if (mini != null) mini.refresh();
                 if (banner != null) banner.refresh();

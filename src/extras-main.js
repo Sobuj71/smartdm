@@ -117,10 +117,26 @@ function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon, showWin 
     if (finder) { try { finder.close(); } catch (e) { /* ignore */ } finder = null; }
     if (!server) return r(); server.close(() => r()); server.closeAllConnections(); server = null;
   });
+  // কেউ ফাইল পাঠাতে চাইলে: "নেব / নেব না"
+  const takes = new Map();
+  const onTake = ({ from, ip, files }) => new Promise((resolve) => {
+    const id = require('crypto').randomBytes(6).toString('hex');
+    const size = files.reduce((a, f) => a + f.size, 0);
+    const done = (yes) => { if (!takes.delete(id)) return; clearTimeout(timer); if (yes) recvClosed = false; tell(); resolve(yes); };
+    const timer = setTimeout(() => done(false), 60000);
+    takes.set(id, { id, from: from || ip.replace(/^::ffff:/, ''), count: files.length, size, first: files[0] ? files[0].name : '', done });
+    showWin(); tell();
+    if (opt.notify !== false && Notification.isSupported()) {
+      const n = new Notification({ title: opt.lang === 'en' ? 'Someone wants to send files' : 'ফাইল পাঠাতে চায়', body: from || 'SmartDM', icon });
+      n.on('click', showWin); n.show();
+    }
+  });
+  ipcMain.handle('dm:takeState', () => { const t = takes.values().next().value; return t ? { id: t.id, from: t.from, count: t.count, size: t.size, first: t.first } : null; });
+  ipcMain.handle('dm:takeAnswer', (e, id, yes) => { const t = takes.get(id); if (t) t.done(!!yes); });
   const startServer = async () => {
     await stop(); lastError = '';
     if (!opt.phone.enabled) { await link.end(); return; }
-    try { server = await phone.start({ code: () => opt.phone.code, onLink, saveDir: () => manager.settings.defaultDir, onFile, onProgress, onOffer, onText, open: (ip) => (link.isFrom(ip) ? 'linked' : !recvClosed), onConnect: link.onConnect, onBye: link.onBye }); finder = phone.answerFind(phone.PORT); } catch (e) { lastError = e.code === 'EADDRINUSE' ? 'পোর্ট ' + phone.PORT + ' অন্য প্রোগ্রাম ব্যবহার করছে' : e.message; server = null; }
+    try { server = await phone.start({ code: () => opt.phone.code, onLink, saveDir: () => manager.settings.defaultDir, onFile, onProgress, onOffer, onText, open: (ip) => (link.isFrom(ip) ? 'linked' : !recvClosed), onConnect: link.onConnect, onBye: link.onBye, onAsk: onTake, trusted: (ip) => link.isFrom(ip) }); finder = phone.answerFind(phone.PORT); } catch (e) { lastError = e.code === 'EADDRINUSE' ? 'পোর্ট ' + phone.PORT + ' অন্য প্রোগ্রাম ব্যবহার করছে' : e.message; server = null; }
   };
   const state = () => ({ enabled: opt.phone.enabled, running: !!server, closed: recvClosed && !!server, code: opt.phone.code, addrs: phone.lanAddrs(), port: phone.PORT, pair: phone.pairText(opt.phone.code), error: lastError });
   ipcMain.handle('dm:phone', () => state());
@@ -226,7 +242,8 @@ function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon, showWin 
     const list = files.map((f) => ({ name: f.rel ? f.rel + '/' + f.name : f.name, size: f.size }));
     const batch = require('crypto').randomBytes(8).toString('hex');
     const session = keep(outgoing, new Session({ id: batch, dir: 'out', peer: h.name, files: list }));
-    await share.offer(addr, code, batch, files.map((f) => ({ name: f.name, size: f.size })));
+    const said = await share.offer(addr, code, batch, files.map((f) => ({ name: f.name, size: f.size })));
+    if (said === 'declined') { session.cancel(); tell(); return { ok: false, error: 'declined' }; }
     const results = await share.sendAll(addr, code, files, { batch, signal: stop.signal, peer: h, onState: (i, patch) => session.set(i, patch) });
     files.forEach((f, i) => history.add({ dir: 'out', peer: h.name, kind: 'file', name: list[i].name, size: f.size, ok: results[i] }));
     remember(h.name, addr, code);

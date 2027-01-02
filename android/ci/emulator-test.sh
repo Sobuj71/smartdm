@@ -136,6 +136,16 @@ fi
 
 # ফোন থেকে পিসি যুক্ত করা: রানারে পিসির আসল সার্ভার (src/phone.js), ইমুলেটর থেকে ঠিকানা 10.0.2.2
 if [ "$SUITE" = "pc" ]; then
+  dump() { rm -f /tmp/ui.xml; adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml > /dev/null 2>&1; }
+  tap_text() {
+    for i in $(seq 1 30); do
+      dump
+      XY=$(python3 -I android/ci/find-text.py "$1" /tmp/ui.xml)
+      if [ -n "$XY" ]; then adb shell input tap $XY; log "tapped '$1'"; sleep 1; return 0; fi
+      sleep 1
+    done
+    log "NOT FOUND on screen: $1"; FAIL=1; return 1
+  }
   adb shell settings put global hide_error_dialogs 1   # ইমুলেটরের নিজের "isn't responding" বাক্স ছবি ঢেকে দেয়
   adb shell am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS > /dev/null 2>&1
   node -e "require('./src/phone.js').start({code:()=>'ABCD2345',onLink:(l)=>console.log('LINK',l.url)})" > /tmp/pc.log 2>&1 &
@@ -283,6 +293,51 @@ if [ "$SUITE" = "pc" ]; then
   adb logcat -d -s AndroidRuntime:E | grep -q smartdm && { log "SHARE INTENT CRASHED"; FAIL=1; } || log "SHARE INTENT OPENED"
   adb shell input swipe 540 1700 540 500 300
   shot 102-send-page-more 3
+  # ৭) ফাইল নেওয়ার আগে "নেব": ফোনে বোতাম না চাপলে কিছু আসে না
+  adb shell am force-stop $PKG; adb logcat -c
+  start_main --es test_lang en --es test_theme light --es test_share_receive ABCD2345 --ez test_share_ask true --ei tab 5
+  wait_log "SHARE receiving" 40 || log "SHARE SERVER NOT SEEN"
+  adb forward tcp:6811 tcp:6801
+  node -e "const s=require('./src/share');(async()=>{const f=[{name:'asked.bin',size:7340039}];console.log('offer',await s.offer('127.0.0.1:6811','ABCD2345','ask1',f))})()" > /tmp/ask.log 2>&1 &
+  S1=$!
+  wait_log "SHARE asked" 20; shot 103-take-ask 2
+  tap_text "^decline$" 20; wait $S1
+  if grep -q "offer declined" /tmp/ask.log; then log "DECLINE OK"; else log "DECLINE FAILED: $(cat /tmp/ask.log)"; FAIL=1; fi
+  node -e "const s=require('./src/share');(async()=>{const f=[{name:'asked.bin',size:7340039}];console.log('offer',await s.offer('127.0.0.1:6811','ABCD2345','ask2',f));console.log('sent',await s.sendFile('127.0.0.1:6811','ABCD2345','/tmp/pc to phone.bin',()=>{},{batch:'ask2',index:0}))})()" > /tmp/ask.log 2>&1 &
+  S1=$!
+  sleep 3; tap_text "^accept$" 20; wait $S1
+  if grep -q "offer true" /tmp/ask.log && grep -q "sent true" /tmp/ask.log; then log "ACCEPT OK"; else log "ACCEPT FAILED: $(cat /tmp/ask.log)"; FAIL=1; fi
+  # ৮) ডিভাইস অ্যাক্সেস: PC ঢোকে ফোনে (ফোনে অনুমতি), তারপর ফোন ঢোকে PC-তে
+  adb shell am force-stop $PKG; adb logcat -c
+  adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow
+  adb shell mkdir -p /sdcard/Download
+  start_main --es test_lang en --es test_theme light --ei tab 5
+  shot 104-share-home 3
+  start_main --ez test_access_on true --ei tab 5
+  wait_log "ACCESS on" 30 || log "ACCESS NOT ON"
+  shot 105-access-on 3
+  adb forward tcp:6814 tcp:6804
+  node android/ci/access.js client > /tmp/acc.log 2>&1 &
+  S1=$!
+  wait_log "ACCESS asked" 30; shot 106-access-ask 2
+  tap_text "^allow$" 20
+  for i in $(seq 1 60); do grep -q "PC IN PHONE OK" /tmp/acc.log && break; sleep 1; done
+  shot 107-access-live 2
+  tap_text "stop access" 20
+  wait $S1
+  if grep -q "PC IN PHONE OK" /tmp/acc.log && grep -q "CUT closed" /tmp/acc.log; then log "PC TO PHONE ACCESS OK"; else log "PC TO PHONE ACCESS FAILED: $(cat /tmp/acc.log)"; FAIL=1; fi
+  node android/ci/access.js host > /tmp/acch.log 2>&1 &
+  SRV=$!
+  sleep 2
+  adb logcat -c
+  start_main --es test_access_open "10.0.2.2:6815"
+  if wait_log "ACCESS list" 40 && grep -q "ASK " /tmp/acch.log; then log "PHONE TO PC ACCESS OK"; else log "PHONE TO PC ACCESS FAILED: $(cat /tmp/acch.log) $(adb logcat -d -s SmartDM:* | grep ACCESS | tail -3 | cut -c1-200)"; FAIL=1; fi
+  tap_text "desktop" 20; sleep 2; tap_text "from-pc" 10
+  shot 108-access-browse 2
+  tap_text "^download \(1\)" 10
+  if wait_log "ACCESS job 1 downloaded" 40; then log "PHONE DOWNLOAD FROM PC OK"; else log "PHONE DOWNLOAD FROM PC FAILED: $(adb logcat -d -s SmartDM:* | grep ACCESS | tail -3 | cut -c1-200)"; FAIL=1; fi
+  shot 109-access-downloaded 2
+  kill $SRV 2>/dev/null
   log "---- SmartDM share log ----"
   adb logcat -d -s SmartDM:* | grep SHARE | cut -c1-300 | tee -a "$REPORT"
   finish

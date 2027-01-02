@@ -59,11 +59,12 @@ function hello(addr, code, timeout = 4000) {
   });
 }
 
-// অন্য যন্ত্রকে আগেই তালিকাটা জানানো; পুরনো ভার্সন না বুঝলেও ফাইল যায়
+// অন্য যন্ত্রকে আগেই তালিকাটা জানানো; সেখানে "নেব" চাপা পর্যন্ত অপেক্ষা। না নিলে 'declined'।
+// পুরনো ভার্সন না বুঝলেও ফাইল যায়
 function offer(addr, code, batch, files) {
   return new Promise((resolve) => {
     const body = Buffer.from(JSON.stringify({ batch, from: os.hostname().slice(0, 40), files }));
-    const req = http.request({ ...hostPort(addr), method: 'POST', path: '/offer', headers: { 'X-SmartDM-Code': norm(code), 'Content-Type': 'application/json', 'Content-Length': body.length }, timeout: 8000 }, (res) => { res.resume(); res.on('end', () => resolve(res.statusCode === 200)); });
+    const req = http.request({ ...hostPort(addr), method: 'POST', path: '/offer', headers: { 'X-SmartDM-Code': norm(code), 'Content-Type': 'application/json', 'Content-Length': body.length }, timeout: 75000 }, (res) => { let b = ''; res.on('data', (d) => { b = (b + d).slice(0, 300); }); res.on('end', () => resolve(res.statusCode === 200 ? true : res.statusCode === 403 && b.includes('declined') ? 'declined' : false)); });
     req.on('timeout', () => req.destroy(new Error('timeout')));
     req.on('error', () => resolve(false));
     req.end(body);

@@ -212,7 +212,57 @@ final class Share {
         Log.i("SmartDM", "SHARE receiving on " + PORT);
     }
 
+    // ---------- "নেব কিনা" ----------
+
+    static final class Ask {
+        final String key, from, first;
+        final int count;
+        final long size;
+        private final java.util.concurrent.CountDownLatch latch = new java.util.concurrent.CountDownLatch(1);
+        private volatile boolean yes;
+        Ask(String key, String from, int count, long size, String first) { this.key = key; this.from = from; this.count = count; this.size = size; this.first = first; }
+    }
+
+    static final CopyOnWriteArrayList<Ask> pending = new CopyOnWriteArrayList<>();
+    private static final HashMap<String, Ask> asked = new HashMap<>();
+    /** শুধু পরীক্ষায় (debug অ্যাপ): না জিজ্ঞেস করে নেওয়া */
+    static volatile boolean autoTake;
+
+    static void answer(Ask a, boolean yes) {
+        if (!pending.remove(a)) return;
+        a.yes = yes;
+        a.latch.countDown();
+    }
+
+    /** একটা দফার জন্য একবার জিজ্ঞেস; ৬০ সেকেন্ডে উত্তর না পেলে "না" */
+    private static boolean gate(Context app, String key, String from, int count, long size, String first) {
+        if (autoTake) return true;
+        Ask a;
+        boolean fresh = false;
+        synchronized (asked) {
+            a = asked.get(key);
+            if (a == null) {
+                if (pending.size() >= 5) return false;
+                asked.put(key, a = new Ask(key, from, count, size, first));
+                pending.add(a);
+                fresh = true;
+            }
+        }
+        if (fresh) {
+            Log.i("SmartDM", "SHARE asked files=" + count);
+            Access.alert(app, T.f("sh_take_title", from), count + " × " + Fmt.size(size) + "  •  " + first);
+        }
+        try {
+            if (!a.latch.await(60, java.util.concurrent.TimeUnit.SECONDS)) answer(a, false);
+        } catch (InterruptedException e) {
+            return false;
+        }
+        return a.yes;
+    }
+
     static synchronized void stop() {
+        for (Ask a : pending) answer(a, false);
+        synchronized (asked) { asked.clear(); }
         try { if (server != null) server.close(); } catch (IOException ignored) { }
         if (finder != null) finder.close();
         server = null;
@@ -223,7 +273,7 @@ final class Share {
     /** আগে তালিকা পাঠানো এক দফার সব ফাইল এসে গেলে নেওয়া বন্ধ হয়, যাতে সংযোগ ঝুলে না থাকে */
     private static synchronized void closeIfDone(String batch) {
         Session s = incomingSession(batch);
-        if (server == null || s == null || !s.offered || s.count(2) != s.files.size()) return;
+        if (server == null || s == null || !pending.isEmpty() || !s.offered || s.count(2) != s.files.size()) return;
         for (Session o : sessions) if (o != s && o.in && o.offered && !o.finished()) return;   // আরেকজনের ফাইল তখনো আসছে
         stop();
         closed = true;
@@ -314,7 +364,18 @@ final class Share {
                 if (size < 0 || size > 512 * 1024) { reply(out, 413, "{\"ok\":false}"); return; }
                 byte[] body = new byte[(int) size];
                 new java.io.DataInputStream(in).readFully(body);
-                offered(new JSONObject(new String(body, StandardCharsets.UTF_8)));
+                JSONObject o = new JSONObject(new String(body, StandardCharsets.UTF_8));
+                org.json.JSONArray list = o.getJSONArray("files");
+                long total = 0;
+                for (int i = 0; i < list.length(); i++) total += Math.max(0, list.getJSONObject(i).optLong("size", 0));
+                String from = o.optString("from", "");
+                // ফাইল আসার আগে ব্যবহারকারীর "নেব"; যুক্ত পিসিকে আর জিজ্ঞেস করা হয় না
+                if (!linked && !gate(app, ip + "|" + o.getString("batch"), from.isEmpty() ? ip : from, list.length(), total,
+                        list.length() > 0 ? Store.clean(list.getJSONObject(0).optString("name", "file")) : "")) {
+                    reply(out, 403, "{\"ok\":false,\"error\":\"declined\"}");
+                    return;
+                }
+                offered(o);
                 reply(out, 200, "{\"ok\":true}");
             } else if (first[0].equals("POST") && first[1].startsWith("/file?")) {
                 long size = Long.parseLong(h.containsKey("content-length") ? h.get("content-length") : "-1");
@@ -324,6 +385,14 @@ final class Share {
                 for (String kv : raw.split("&")) {
                     if (kv.startsWith("name=")) name = URLDecoder.decode(kv.substring(5), "UTF-8");
                     if (kv.startsWith("rel=")) rel = URLDecoder.decode(kv.substring(4), "UTF-8");
+                }
+                // তালিকা ছাড়া আসা ফাইল (পুরনো ভার্সন): ফাইল ধরে জিজ্ঞেস
+                String batch = u.getQueryParameter("batch");
+                String askKey = ip + "|" + (batch == null ? "one:" + name : batch);
+                if (!linked) {
+                    boolean yes = gate(app, askKey, ip, 1, size, Store.clean(name));
+                    if (batch == null) synchronized (asked) { asked.remove(askKey); }
+                    if (!yes) { reply(out, 403, "{\"ok\":false,\"error\":\"declined\"}"); return; }
                 }
                 String key = u.getQueryParameter("key");
                 if (!validKey(key)) key = null;
@@ -519,7 +588,7 @@ final class Share {
     }
 
     /** নেওয়া ফাইল Downloads তালিকায় সম্পন্ন হিসেবে (লিংক নেই, তাই আবার নামানোর মেনু আসে না) */
-    private static void listInDownloads(Context app, Xfer x) {
+    static void listInDownloads(Context app, Xfer x) {
         try {
             Item it = new Item();
             it.name = x.name;
@@ -569,19 +638,21 @@ final class Share {
     // ---------- পাঠানো ----------
 
     /** কাছের যেসব যন্ত্রে "নিন" চালু (দেড় সেকেন্ড) */
-    static List<Peer> find() {
+    static List<Peer> find() { return find("SMARTDM", FIND_PORT); }
+
+    static List<Peer> find(String tag, int port) {
         LinkedHashMap<String, Peer> found = new LinkedHashMap<>();
         List<String> mine = addresses();
         try (DatagramSocket d = new DatagramSocket()) {
             d.setBroadcast(true);
             android.net.Network lan = PcLink.lan();
             if (lan != null) try { lan.bindSocket(d); } catch (IOException ignored) { }
-            byte[] q = "SMARTDM?1".getBytes(StandardCharsets.UTF_8);
+            byte[] q = (tag + "?1").getBytes(StandardCharsets.UTF_8);
             ArrayList<InetAddress> to = new ArrayList<>();
             to.add(InetAddress.getByName("255.255.255.255"));
             for (NetworkInterface n : Collections.list(NetworkInterface.getNetworkInterfaces()))
                 for (InterfaceAddress a : n.getInterfaceAddresses()) if (a.getBroadcast() != null) to.add(a.getBroadcast());
-            for (InetAddress a : to) try { d.send(new DatagramPacket(q, q.length, a, FIND_PORT)); } catch (IOException ignored) { }
+            for (InetAddress a : to) try { d.send(new DatagramPacket(q, q.length, a, port)); } catch (IOException ignored) { }
             long end = System.currentTimeMillis() + 1500;
             byte[] buf = new byte[256];
             while (System.currentTimeMillis() < end) {
@@ -590,7 +661,7 @@ final class Share {
                 d.receive(p);
                 String[] m = new String(p.getData(), 0, p.getLength(), StandardCharsets.UTF_8).split("\n");
                 String ip = p.getAddress().getHostAddress();
-                if (m.length < 4 || !m[0].equals("SMARTDM!1") || mine.contains(ip)) continue;
+                if (m.length < 4 || !m[0].equals(tag + "!1") || mine.contains(ip)) continue;
                 String addr = ip + ":" + Integer.parseInt(m[1]);
                 found.put(addr, new Peer(addr, m[2], m[3]));
             }
@@ -635,7 +706,12 @@ final class Share {
         Session s = new Session(false, newCode() + System.currentTimeMillis(), peerName);
         s.files.addAll(files);
         addSession(s);
-        offer(t.hp, t.code, s, t.viaLan);
+        // অন্য যন্ত্রে "নেব" চাপা পর্যন্ত অপেক্ষা
+        if (!offer(t.hp, t.code, s, t.viaLan)) {
+            for (Xfer x : s.files) x.state = 3;
+            s.millis();
+            return T.s("sh_declined");
+        }
         // ছোট ফাইল একসাথে চারটা (নতুন ভার্সনের কাছে), বড়গুলো একটা করে
         java.util.concurrent.ConcurrentLinkedQueue<Integer> small = new java.util.concurrent.ConcurrentLinkedQueue<>();
         ArrayList<Integer> big = new ArrayList<>();
@@ -776,19 +852,21 @@ final class Share {
     }
 
     /** অন্য যন্ত্রকে আগেই তালিকাটা জানানো; পুরনো ভার্সন না বুঝলেও ফাইল যায় */
-    private static void offer(String hp, String k, Session s, boolean viaLan) {
+    private static boolean offer(String hp, String k, Session s, boolean viaLan) {
         try {
             org.json.JSONArray a = new org.json.JSONArray();
             for (Xfer x : s.files) a.put(new JSONObject().put("name", x.name).put("size", Math.max(0, x.size)));
             byte[] body = new JSONObject().put("batch", s.id).put("from", deviceName()).put("files", a).toString().getBytes(StandardCharsets.UTF_8);
             HttpURLConnection h = post("http://" + hp + "/offer", k, viaLan);
-            h.setReadTimeout(8000);
+            h.setReadTimeout(75000);
             h.setRequestProperty("Content-Type", "application/json");
             try (OutputStream o = h.getOutputStream()) { o.write(body); }
-            h.getResponseCode();
+            int st = h.getResponseCode();
             h.disconnect();
+            return st != 403;
         } catch (Exception e) {
             Log.w("SmartDM", "SHARE offer failed " + e);
+            return true;
         }
     }
 

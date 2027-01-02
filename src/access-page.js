@@ -1,0 +1,157 @@
+// "ডিভাইস অ্যাক্সেস" পাতা: এই কম্পিউটারে ঢুকতে দেওয়া, আর অন্য ফোন/PC-র ফাইল দুই পাশে রেখে টেনে আনা-নেওয়া।
+(function () {
+  const start = () => {
+    const q = (s) => document.querySelector(s);
+    const el = (html) => { const t = document.createElement('template'); t.innerHTML = html.trim(); return t.content.firstChild; };
+    const node = (tag, cls, text) => { const n = document.createElement(tag); n.className = cls; if (text !== undefined) n.textContent = text; return n; };
+    const size = (b) => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (b >= 1024 && i < 4) { b /= 1024; i++; } return b.toFixed(i ? 1 : 0) + ' ' + u[i]; };
+    const ERR = { refused: 'অন্য যন্ত্র অনুমতি দেয়নি।', busy: 'অন্য যন্ত্র এখন ব্যস্ত। একটু পরে আবার চেষ্টা করুন।', unreachable: 'যন্ত্রটা পাওয়া যায়নি। দুটো একই Wi-Fi-তে আছে কিনা আর সেখানে অ্যাক্সেস চালু কিনা দেখুন।',
+      closed: 'সংযোগ বন্ধ হয়ে গেছে।', cancelled: 'বাতিল করা হয়েছে।', some: 'কিছু ফাইল যায়নি।', denied: 'এই ফোল্ডার খোলার অনুমতি নেই।', path: 'এই জায়গা খোলা যায় না।', full: 'জায়গা নেই।', port: 'পোর্ট 6804 অন্য প্রোগ্রাম ব্যবহার করছে।', failed: 'কাজটা হয়নি।' };
+    const say = (error) => { q('#sdmxAccErr').textContent = error ? (ERR[error] || ERR.failed) : ''; };
+
+    const btn = el('<button class="side-link" id="sdmxAccBtn" title="নিজের আরেকটা ফোন বা কম্পিউটারের ফাইল দেখা"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="14" height="11" rx="2"/><path d="M6 19h6"/><rect x="17" y="9" width="5" height="11" rx="1"/></svg><span>ডিভাইস অ্যাক্সেস</span><em class="badge" id="sdmxAccBadge" hidden>চালু</em></button>');
+    const anchor = q('#sdmxPhone'); anchor.parentNode.insertBefore(btn, anchor.nextSibling);
+    document.body.appendChild(el('<dialog id="sdmxAccAsk" class="glass"><div class="dhead">ডিভাইস অ্যাক্সেস চাইছে</div><div><b id="sdmxAccWho"></b></div><div class="sdmx-code" id="sdmxAccSas"></div><div class="muted">অন্য পর্দায় ঠিক এই নম্বরটা দেখালে তবেই অনুমতি দিন। অনুমতি দিলে ওই যন্ত্র আপনার ফাইল দেখতে, নামাতে আর নতুন ফাইল রাখতে পারবে, আপনি বন্ধ না করা পর্যন্ত।</div><div class="frow"><span class="grow"></span><button class="btn ghost" id="sdmxAccNo">না</button><button class="btn green" id="sdmxAccYes">অনুমতি দিন</button></div></dialog>'));
+    q('#shell').appendChild(el(`<section id="sdmxAccess" hidden><div class="sdmx-wrap"><div class="sdmx-phead"><button class="btn ghost" id="sdmxAccBack">← ডাউনলোড তালিকা</button><h2>ডিভাইস অ্যাক্সেস</h2></div>
+      <div class="muted">নিজের আরেকটা ফোন বা কম্পিউটারের ফাইল দেখা, নামানো আর তোলা। একই Wi-Fi বা হটস্পটে থাকতে হবে।</div>
+      <div id="sdmxAccHome">
+        <div class="sdmx-card"><div class="frow"><label class="chk"><input type="checkbox" id="sdmxAccOn"> এই কম্পিউটারে অ্যাক্সেস নিতে দিন</label><span class="grow"></span><span class="muted" id="sdmxAccMe"></span></div>
+          <div class="muted">চালু থাকলেও প্রতিবার আপনার অনুমতি লাগে। দেখা যায় Desktop, Downloads, Documents, Pictures, Videos, Music আর C: বাদে অন্য ড্রাইভ।</div><div id="sdmxAccWhoList"></div></div>
+        <div class="sdmx-card"><b>অন্য ফোন বা PC-তে ঢুকুন</b><div class="muted">আগে ওই যন্ত্রের "ডিভাইস অ্যাক্সেস" পাতায় অ্যাক্সেস চালু করুন।</div>
+          <div class="frow"><button class="btn" id="sdmxAccFind">কাছের যন্ত্র খুঁজুন</button><span class="sdmx-found" id="sdmxAccFound"></span></div>
+          <div class="frow"><span class="lbl">ঠিকানা</span><input id="sdmxAccAddr" class="in" placeholder="192.168.0.5"><button class="btn green" id="sdmxAccGo">যুক্ত হন</button></div>
+          <div id="sdmxAccWait" hidden><div class="muted">অন্য পর্দায় এই নম্বর মিলিয়ে "অনুমতি দিন" চাপুন:</div><div class="sdmx-code" id="sdmxAccMine"></div><button class="btn ghost" id="sdmxAccAbort">বাতিল</button></div></div>
+      </div>
+      <div id="sdmxAccLink" hidden>
+        <div class="sdmx-closed"><div><b id="sdmxAccName"></b><small class="muted">ফাইল বা ফোল্ডার এক পাশ থেকে অন্য পাশে টেনে আনুন। Explorer থেকেও ডান পাশে ছাড়তে পারেন।</small></div><button class="btn ghost" id="sdmxAccClose">সংযোগ বন্ধ করুন</button></div>
+        <div class="sdmx-linkbar" id="sdmxAccProg" hidden><div class="sdmx-bar"><i></i></div><small></small><button class="btn ghost" id="sdmxAccCancel">বাতিল</button></div>
+        <div class="sdmx-two">
+          <div class="sdmx-pane" data-side="here"><div class="frow"><b>এই কম্পিউটার</b><span class="grow"></span><button class="btn ghost" data-a="up">↑</button><button class="btn" data-a="move">পাঠান →</button></div><div class="muted sdmx-path"></div><div class="sdmx-rows"></div></div>
+          <div class="sdmx-pane" data-side="there"><div class="frow"><b class="sdmx-there"></b><span class="grow"></span><button class="btn ghost" data-a="up">↑</button><button class="btn ghost" data-a="pick">ফাইল বাছুন</button><button class="btn green" data-a="move">← নামান</button></div><div class="muted sdmx-path"></div><div class="sdmx-rows"></div></div>
+        </div>
+      </div>
+      <div class="err" id="sdmxAccErr"></div></div></section>`));
+
+    const page = q('#sdmxAccess');
+    const panes = { here: { path: '', names: [], items: [], chosen: new Set(), turn: 0 }, there: { path: '', names: [], items: [], chosen: new Set(), turn: 0 } };
+    for (const side in panes) panes[side].el = page.querySelector(`[data-side="${side}"]`);
+    const show = (on) => {
+      page.hidden = !on; btn.classList.toggle('on', on);
+      if (on) { const s = q('#sdmxPage'); if (s) s.hidden = true; q('#pane').hidden = true; q('#sdmxPhone').classList.remove('on'); }
+    };
+    const leave = () => { if (page.hidden) return; show(false); q('#pane').hidden = false; };
+    q('#navs').addEventListener('click', (e) => { if (e.target.closest('.nav')) leave(); });
+    q('#sdmxPhone').addEventListener('click', () => show(false));
+    q('#sdmxAccBack').onclick = leave;
+    btn.onclick = async () => { show(true); await refresh(); };
+
+    const full = (side, it) => (panes[side].path ? panes[side].path + '/' + it.id : it.id);
+    const picked = (side) => panes[side].items.filter((it) => panes[side].chosen.has(it.id)).map((it) => ({ path: full(side, it), name: it.name, dir: it.dir }));
+    const load = async (side) => {
+      const p = panes[side], t = ++p.turn, at = p.path;
+      const r = await dm.accList(side, at);
+      if (t !== p.turn) return;
+      if (!r.ok) { say(r.error); return; }
+      p.items = r.items; p.chosen.clear();
+      p.el.querySelector('.sdmx-path').textContent = p.names.join(' / ');
+      p.el.querySelector('.sdmx-rows').replaceChildren(...r.items.map((it) => {
+        const row = node('div', 'sdmx-frow'); row.draggable = !!at;
+        row.append(node('span', '', it.dir ? '📁' : '📄'), node('span', 'sdmx-fname', it.name), node('small', 'muted', it.dir ? '' : size(it.size)));
+        row.onclick = () => { if (!at) return open(side, it); const on = !p.chosen.has(it.id); if (on) p.chosen.add(it.id); else p.chosen.delete(it.id); row.classList.toggle('on', on); };
+        row.ondblclick = () => { if (at && it.dir) open(side, it); };
+        row.ondragstart = (e) => {
+          if (!p.chosen.has(it.id)) { p.chosen.add(it.id); row.classList.add('on'); }
+          e.dataTransfer.setData('application/x-smartdm-' + side, '1'); e.dataTransfer.effectAllowed = 'copy';
+        };
+        return row;
+      }));
+    };
+    const open = (side, it) => { const p = panes[side]; p.path = full(side, it); p.names.push(it.name); load(side); };
+    const done = async (r, side) => { if (!r) return; say(r.ok ? '' : r.error); await load(side); };
+    const get = async () => { const list = picked('there'); if (list.length) await done(await dm.accGet(list, panes.here.path), 'here'); };
+    const put = async () => {
+      if (!panes.there.path) { say('path'); return; }
+      const list = picked('here'); if (list.length) await done(await dm.accPut(list.map((f) => f.path), panes.there.path), 'there');
+    };
+    for (const side in panes) {
+      const p = panes[side];
+      p.el.querySelector('[data-a="up"]').onclick = () => { if (!p.path) return; p.path = p.path.split('/').slice(0, -1).join('/'); p.names.pop(); load(side); };
+      p.el.querySelector('[data-a="move"]').onclick = () => { say(''); (side === 'here' ? put : get)(); };
+      const other = side === 'here' ? 'there' : 'here';
+      const takes = (types) => types.includes('application/x-smartdm-' + other) || (side === 'there' && types.includes('Files'));
+      p.el.addEventListener('dragover', (e) => { if (!takes([...e.dataTransfer.types])) return; e.preventDefault(); e.stopPropagation(); e.dataTransfer.dropEffect = 'copy'; p.el.classList.add('over'); });
+      p.el.addEventListener('dragleave', () => p.el.classList.remove('over'));
+      p.el.addEventListener('drop', async (e) => {
+        p.el.classList.remove('over');
+        const types = [...e.dataTransfer.types]; if (!takes(types)) return;
+        e.preventDefault(); e.stopPropagation(); say('');
+        if (types.includes('application/x-smartdm-' + other)) return side === 'there' ? put() : get();
+        if (!panes.there.path) { say('path'); return; }
+        await done(await dm.accDrop(e.dataTransfer.files, panes.there.path), 'there');
+      });
+    }
+    // পাতার বাকি জায়গায় ফেলা ফাইল যেন "নতুন ডাউনলোড" না হয়
+    page.addEventListener('dragover', (e) => e.preventDefault());
+    page.addEventListener('drop', (e) => { e.preventDefault(); e.stopPropagation(); });
+    page.querySelector('[data-a="pick"]').onclick = async () => { if (!panes.there.path) { say('path'); return; } await done(await dm.accPick(panes.there.path), 'there'); };
+    q('#sdmxAccCancel').onclick = () => dm.accCancel();
+    q('#sdmxAccClose').onclick = () => dm.accClose();
+
+    let linked = '';
+    const refresh = async () => {
+      const st = await dm.accState(), dlg = q('#sdmxAccAsk');
+      if (st.ask) {
+        q('#sdmxAccWho').textContent = st.ask.name + ' (' + st.ask.ip + ')'; q('#sdmxAccSas').textContent = st.ask.sas.replace(/(...)/, '$1 '); dlg.dataset.id = st.ask.id;
+        if (!dlg.open) dlg.showModal();
+      } else if (dlg.open) dlg.close();
+      q('#sdmxAccOn').checked = st.on;
+      q('#sdmxAccBadge').hidden = !st.sessions.length && !st.other;
+      q('#sdmxAccMe').textContent = st.on ? st.name + '  •  ' + (st.addrs.join('  /  ') || '—') : '';
+      q('#sdmxAccWhoList').replaceChildren(...st.sessions.map((s) => {
+        const row = node('div', 'sdmx-closed'), info = node('div', ''), x = node('button', 'btn ghost', 'অ্যাক্সেস বন্ধ করুন');
+        info.append(node('b', '', (s.kind === 'phone' ? '📱 ' : '💻 ') + s.name), node('small', 'muted', 'এই কম্পিউটারের ফাইল দেখতে পাচ্ছে'));
+        x.onclick = () => dm.accEnd(s.id); row.append(info, x); return row;
+      }));
+      q('#sdmxAccWait').hidden = !st.joining; q('#sdmxAccGo').disabled = st.joining;
+      q('#sdmxAccHome').hidden = !!st.other; q('#sdmxAccLink').hidden = !st.other;
+      q('#sdmxAccCancel').hidden = !st.busy;
+      const name = st.other ? st.other.name : '';
+      if (name === linked) return;
+      linked = name;
+      if (!name) return;
+      q('#sdmxAccName').textContent = (st.other.kind === 'phone' ? '📱 ' : '💻 ') + name; page.querySelector('.sdmx-there').textContent = name;
+      for (const side in panes) { panes[side].path = ''; panes[side].names = []; load(side); }
+    };
+    dm.onAccState(refresh); refresh();
+    dm.onAccCode((c) => { q('#sdmxAccMine').textContent = c.replace(/(...)/, '$1 '); });
+    dm.onAccProgress((p) => {
+      const bar = q('#sdmxAccProg'); bar.hidden = !p; if (!p) return;
+      bar.querySelector('i').style.width = (p.size ? Math.round(p.at * 100 / p.size) : 100) + '%';
+      bar.querySelector('small').textContent = p.name + '  ' + size(p.at) + ' / ' + size(p.size);
+    });
+    q('#sdmxAccYes').onclick = () => dm.accAnswer(q('#sdmxAccAsk').dataset.id, true);
+    q('#sdmxAccNo').onclick = () => dm.accAnswer(q('#sdmxAccAsk').dataset.id, false);
+    q('#sdmxAccOn').onchange = async (e) => { say(''); const r = await dm.accOn(e.target.checked); if (!r.ok) say(r.error); await refresh(); };
+    const join = async (addr) => { if (!addr) return; say(''); q('#sdmxAccMine').textContent = '…'; const r = await dm.accConnect(addr); if (!r.ok && r.error !== 'cancelled') say(r.error); await refresh(); };
+    q('#sdmxAccGo').onclick = () => join(q('#sdmxAccAddr').value.trim());
+    q('#sdmxAccAbort').onclick = () => dm.accAbort();
+    q('#sdmxAccFind').onclick = async () => {
+      say(''); q('#sdmxAccFound').textContent = 'খোঁজা হচ্ছে…';
+      const list = await dm.accFind();
+      q('#sdmxAccFound').replaceChildren(...(list.length ? list.map((d) => { const b = node('button', 'btn ghost', (d.kind === 'phone' ? '📱 ' : '💻 ') + d.name); b.onclick = () => join(d.addr); return b; }) : [node('span', 'muted', 'কিছু পাওয়া যায়নি। ঠিকানা লিখুন।')]));
+    };
+
+    // ফাইল পাঠাতে চাইলে "নেব / নেব না"
+    document.body.appendChild(el('<dialog id="sdmxTake" class="glass"><div class="dhead">ফাইল পাঠাতে চায়</div><div><b id="sdmxTakeWho"></b></div><div class="muted" id="sdmxTakeWhat"></div><div class="frow"><span class="grow"></span><button class="btn ghost" id="sdmxTakeNo">নেব না</button><button class="btn green" id="sdmxTakeYes">নেব</button></div></dialog>'));
+    const takeShow = async () => {
+      const t = await dm.takeState(), dlg = q('#sdmxTake');
+      if (!t) { if (dlg.open) dlg.close(); return; }
+      q('#sdmxTakeWho').textContent = t.from; q('#sdmxTakeWhat').textContent = t.count + ' × ' + size(t.size) + '  •  ' + t.first; dlg.dataset.id = t.id;
+      if (!dlg.open) dlg.showModal();
+    };
+    dm.onShareState(takeShow); takeShow();
+    q('#sdmxTakeYes').onclick = () => dm.takeAnswer(q('#sdmxTake').dataset.id, true);
+    q('#sdmxTakeNo').onclick = () => dm.takeAnswer(q('#sdmxTake').dataset.id, false);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+})();

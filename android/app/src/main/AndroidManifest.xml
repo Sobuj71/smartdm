@@ -111,6 +111,17 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- ডিভাইস অ্যাক্সেস: অন্য যন্ত্রের ফাইল দেখার পাতা আর চালু থাকার নোটিফিকেশন -->
+        <activity
+            android:name=".AccessActivity"
+            android:exported="false"
+            android:theme="@style/SmartDM"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|uiMode" />
+        <service
+            android:name=".AccessService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <service
             android:name=".DownloadService"
             android:exported="false"

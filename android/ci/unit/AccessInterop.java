@@ -1,0 +1,40 @@
+package com.mohammadia.smartdm;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.net.HttpURLConnection;
+import java.net.ServerSocket;
+import java.util.Collections;
+
+/** test/access.test.js এটা চালায়: "host <ফোল্ডার>" বা "client <ঠিকানা> <কাজের ফোল্ডার>" */
+public class AccessInterop {
+    public static void main(String[] args) throws Exception {
+        if (args[0].equals("host")) {
+            ServerSocket s = new ServerSocket(0);
+            AccessCore.Host[] h = new AccessCore.Host[1];
+            h[0] = new AccessCore.Host(Collections.singletonList(new AccessCore.Root("Phone", "ফোন", new File(args[1]))), "Java Phone", "phone", () -> {
+                AccessCore.Ask a = h[0].ask;
+                if (a != null) { System.out.println("ASK " + a.sas); System.out.flush(); h[0].answer(a.id, true); }
+            });
+            h[0].start(s);
+            System.out.println("PORT " + s.getLocalPort());
+            System.out.flush();
+            Thread.sleep(60000);
+            return;
+        }
+        AccessCore.Client c = AccessCore.Client.connect(u -> (HttpURLConnection) u.openConnection(), args[1], "Java Phone", "phone", code -> { System.out.println("CODE " + code); System.out.flush(); });
+        File work = new File(args[2]);
+        StringBuilder names = new StringBuilder();
+        for (AccessCore.Entry e : c.list("Desktop")) names.append(e.name).append('|');
+        System.out.println("LIST " + names);
+        File got = new File(work, "got.bin");
+        c.download("Desktop/বড় ফাইল.bin", got, (a, b) -> true);
+        try (FileInputStream in = new FileInputStream(got)) {
+            System.out.println("UP " + c.upload(in, "বড় ফাইল.bin", got.length(), "Desktop", (a, b) -> true));
+        }
+        try { c.list("Desktop/.."); System.out.println("ESCAPED"); } catch (AccessCore.Fail e) { System.out.println("REFUSED " + e.getMessage()); }
+        c.close();
+        System.out.println("DONE");
+        System.exit(0);
+    }
+}

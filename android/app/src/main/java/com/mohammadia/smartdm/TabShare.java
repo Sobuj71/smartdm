@@ -28,7 +28,8 @@ public class TabShare {
     final MainActivity a;
     final ScrollView view;
     private final LinearLayout root;
-    private int mode;   // 0 = শুরু, 1 = নিন, 2 = পাঠান
+    private int mode;   // 0 = শুরু, 1 = নিন, 2 = পাঠান, 3 = ফাইল পাতা, 4 = ডিভাইস অ্যাক্সেস
+    private int builtAccess, builtAsks;
     private LinearLayout panels;
     private int seenSessions;
     private boolean builtReceiving;
@@ -63,13 +64,31 @@ public class TabShare {
         builtLinked = Link.on();
         builtAsking = Link.asking;
         builtDocs = Media.allowed(a, Media.DOCS);
-        // শুরুতে শুধু দুটো বড় বোতাম: পাঠান আর নিন
-        if (mode == 0 && !builtLinked && !builtAsking && !builtReceiving && !Share.sending && Share.sessions.isEmpty()) {
+        builtAccess = Access.version;
+        builtAsks = Share.pending.size();
+        AccessCore.Host acc = Access.host;
+        if (acc != null && acc.ask != null && Share.pending.isEmpty()) mode = 4;
+        else if (!Share.pending.isEmpty() && mode == 4) mode = 1;
+        if (mode == 4) {
+            buildAccess();
+            keepOn();
+            return;
+        }
+        boolean idle = !builtLinked && !builtAsking && !builtReceiving && !Share.sending && Share.sessions.isEmpty();
+        // শুরুতে দুই ভাগ: ফাইল পাঠানো আর ডিভাইস অ্যাক্সেস, প্রতিটার আলাদা পাতা
+        if (mode == 0 && idle) {
+            buildHome();
+            keepOn();
+            return;
+        }
+        root.addView(Ui.button(a, 0, T.s("acc_back"), 2, v -> back()), Ui.lp(Ui.WRAP, Ui.WRAP));
+        if (mode == 3 && idle) {
             buildStart();
             keepOn();
             return;
         }
-        root.addView(Ui.one(a, T.s("sh_title"), 22, Pal.text, true));
+        buildAsks();
+        root.addView(Ui.one(a, T.s("sh_files_title"), 22, Pal.text, true), row(10));
         root.addView(Ui.text(a, T.s("sh_sub"), 13, Pal.sub, false), row(2));
 
         LinearLayout modes = Ui.row(a);
@@ -96,8 +115,123 @@ public class TabShare {
         keepOn();
     }
 
-    private void buildStart() {
+    /** চলমান কিছু থাকলে বন্ধ না করেই শুরুর পাতায় */
+    private void back() {
+        mode = 0;
+        boolean busy = Share.receiving() || Share.sending || Link.on() || Link.asking;
+        if (!busy) { Share.sessions.clear(); Share.closed = false; build(); return; }
+        buildHome();
+    }
+
+    private void buildHome() {
+        root.removeAllViews();
+        panels = null;
         TextView title = Ui.one(a, T.s("sh_title"), 28, Pal.text, true);
+        title.setGravity(Gravity.CENTER);
+        root.addView(title, row(24));
+        LinearLayout f = card(T.s("sh_files_title"), T.s("sh_files_hint"));
+        f.addView(Ui.button(a, Icon.OPEN, T.s("sh_files_title"), 0, v -> { mode = 3; build(); }), row(10));
+        LinearLayout d = card(T.s("acc_title"), T.s("acc_hint"));
+        d.addView(Ui.button(a, Icon.LINK, T.s("acc_title"), 0, v -> { mode = 4; build(); }), row(10));
+        Glass.enter(root);
+    }
+
+    /** কেউ ফাইল পাঠাতে চাইলে: নেব / নেব না */
+    private void buildAsks() {
+        for (Share.Ask k : Share.pending) {
+            LinearLayout c = card(T.f("sh_take_title", k.from), k.count + " × " + Fmt.size(k.size) + "  •  " + k.first);
+            c.addView(Ui.button(a, Icon.DOWNLOAD, T.s("sh_take_yes"), 0, v -> { Share.answer(k, true); build(); }), row(10));
+            c.addView(Ui.button(a, Icon.CLOSE, T.s("sh_take_no"), 1, v -> { Share.answer(k, false); build(); }), row(8));
+            break;
+        }
+    }
+
+    // ---------- ডিভাইস অ্যাক্সেস ----------
+
+    private List<Share.Peer> accPeers;
+    private boolean accSearching;
+
+    void accessOn() {
+        mode = 4;
+        if (!Access.allowed(a)) { Ui.toast(a, T.s("acc_need_files")); allowFiles(); build(); return; }
+        try { Access.start(a); } catch (Exception e) { Ui.toast(a, T.s("sh_port")); }
+        build();
+    }
+
+    private void allowFiles() {
+        if (android.os.Build.VERSION.SDK_INT < 30) { a.requestPermissions(new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE, android.Manifest.permission.READ_EXTERNAL_STORAGE}, 9); return; }
+        allowDocs();
+    }
+
+    private boolean builtFiles;
+
+    private void buildAccess() {
+        root.addView(Ui.button(a, 0, T.s("acc_back"), 2, v -> { mode = 0; build(); }), Ui.lp(Ui.WRAP, Ui.WRAP));
+        root.addView(Ui.one(a, T.s("acc_title"), 22, Pal.text, true), row(10));
+        root.addView(Ui.text(a, T.s("acc_hint"), 13, Pal.sub, false), row(2));
+        builtFiles = Access.allowed(a);
+        AccessCore.Host h = Access.host;
+        AccessCore.Ask ask = h == null ? null : h.ask;
+        if (ask != null) {
+            LinearLayout c = card(T.f("acc_ask", ask.name), T.f("acc_ask_code", Access.spaced(ask.sas)));
+            c.addView(Ui.text(a, Access.spaced(ask.sas), 36, Pal.accent, true), row(8));
+            c.addView(Ui.button(a, Icon.OPEN, T.s("acc_allow"), 0, v -> { h.answer(ask.id, true); build(); }), row(10));
+            c.addView(Ui.button(a, Icon.CLOSE, T.s("acc_deny"), 1, v -> { h.answer(ask.id, false); build(); }), row(8));
+        }
+        if (h != null) for (AccessCore.Session s : h.sessions.values()) {
+            LinearLayout c = card(T.s("acc_live"), T.f("acc_sees", s.name));
+            c.addView(Ui.button(a, Icon.CLOSE, T.f("acc_cut", s.name), 1, v -> { h.end(s.id); build(); }), row(10));
+        }
+
+        LinearLayout me = card(T.s("acc_this"), T.s("acc_this_hint"));
+        if (!builtFiles) {
+            me.addView(Ui.text(a, T.s("acc_need_files"), 13, Pal.red, false), row(8));
+            me.addView(Ui.button(a, Icon.FOLDER, T.s("acc_allow_files"), 0, v -> allowFiles()), row(8));
+        } else if (h == null) me.addView(Ui.button(a, Icon.LINK, T.s("acc_on"), 0, v -> accessOn()), row(10));
+        else {
+            me.addView(Ui.text(a, T.f("acc_me", Share.deviceName() + "  •  " + String.join("  /  ", Share.addresses())), 14, Pal.text, true), row(8));
+            me.addView(Ui.button(a, Icon.CLOSE, T.s("acc_off"), 1, v -> { Access.stop(); build(); }), row(10));
+        }
+
+        LinearLayout other = card(T.s("acc_other"), T.s("acc_other_hint"));
+        AccessCore.Client open = Access.client;
+        if (open != null) {
+            other.addView(Ui.button(a, Icon.FOLDER, T.f("acc_open_now", open.name), 0, v -> a.startActivity(new Intent(a, AccessActivity.class))), row(10));
+            other.addView(Ui.button(a, Icon.CLOSE, T.s("acc_close"), 1, v -> { Access.disconnect(); build(); }), row(8));
+        }
+        other.addView(Ui.button(a, Icon.SEARCH, T.s(accSearching ? "sh_searching" : "sh_find"), 2, v -> accessSearch()), row(8));
+        if (accPeers != null && !accSearching) {
+            if (accPeers.isEmpty()) other.addView(Ui.text(a, T.s("sh_none_found"), 12.5f, Pal.sub, false), row(6));
+            for (Share.Peer p : accPeers) other.addView(Ui.button(a, 0, p.name + (p.kind.equals("phone") ? "" : " (PC)"), 2, v -> openRemote(p.addr)), row(6));
+        }
+        other.addView(Ui.button(a, 0, T.s("acc_manual"), 2, v -> {
+            EditText e = SettingsX.field(a, T.s("acc_addr"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI);
+            LinearLayout box = Ui.col(a);
+            box.setPadding(Ui.dp(20), Ui.dp(8), Ui.dp(20), 0);
+            box.addView(e);
+            new AlertDialog.Builder(a).setTitle(T.s("acc_manual")).setView(box)
+                    .setPositiveButton(T.s("ok"), (d, w) -> { String to = e.getText().toString().trim(); if (!to.isEmpty()) openRemote(to); })
+                    .setNegativeButton(T.s("cancel"), null).show();
+        }), row(8));
+        other.addView(Ui.button(a, 0, T.s("sh_hotspot"), 2, v -> hotspot()), row(8));
+    }
+
+    private void openRemote(String addr) {
+        a.startActivity(new Intent(a, AccessActivity.class).putExtra("addr", addr));
+    }
+
+    private void accessSearch() {
+        if (accSearching) return;
+        accSearching = true;
+        build();
+        new Thread(() -> {
+            List<Share.Peer> found = Share.find("SMARTDMA", AccessCore.FIND_PORT);
+            a.runOnUiThread(() -> { accSearching = false; accPeers = found; build(); });
+        }, "access-search").start();
+    }
+
+    private void buildStart() {
+        TextView title = Ui.one(a, T.s("sh_files_title"), 28, Pal.text, true);
         title.setGravity(Gravity.CENTER);
         root.addView(title, row(56));
         TextView sub = Ui.text(a, T.s("sh_sub"), 13.5f, Pal.sub, false);
@@ -428,6 +562,7 @@ public class TabShare {
 
     /** চলার সময় অগ্রগতি (MainActivity-র টিকার থেকে) */
     void refresh() {
+        if (builtAsks != Share.pending.size() || builtAccess != Access.version || (mode == 4 && builtFiles != Access.allowed(a))) { build(); return; }
         if (panels == null) return;
         if (stamp() != seenSessions) {   // নতুন পাঠানো বা নেওয়া শুরু হলো: ওপরে নিয়ে দেখানো
             seenSessions = stamp();

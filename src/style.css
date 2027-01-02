@@ -530,3 +530,15 @@ html[lang=en] .c-name{width:26%}html[lang=en] .c-cat{width:11%}html[lang=en] .c-
 /* Mac: জানালার বন্ধ/ছোট করার বোতাম বাম কোণে থাকে, তাই সেখানে জায়গা */
 html.os-darwin #titlebar{padding-left:84px;padding-right:16px}
 html.os-darwin #dragbar{padding-left:80px}
+
+/* ডিভাইস অ্যাক্সেস পাতা */
+#sdmxAccess{flex:1;min-width:0;overflow:auto;padding:14px 16px 20px}
+.sdmx-code{font-size:34px;font-weight:800;letter-spacing:4px;color:var(--accent);margin:8px 0;font-variant-numeric:tabular-nums}
+.sdmx-two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.sdmx-pane{border:1px solid var(--line);border-radius:14px;padding:10px;min-width:0;background:var(--panel)}
+.sdmx-pane.over{border:1.5px dashed var(--accent)}
+.sdmx-rows{height:46vh;overflow:auto;margin-top:6px}
+.sdmx-frow{display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:8px;cursor:pointer;user-select:none}
+.sdmx-frow:hover{background:var(--accent-soft)}
+.sdmx-frow.on{background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent) inset}
+.sdmx-fname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}

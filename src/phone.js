@@ -145,23 +145,40 @@ function answerFind(port, findPort = FIND_PORT) {
 }
 
 // পাঠানোর আগে পুরো তালিকা: যাতে নেওয়ার দিকেও মোট কত আসবে আর কোনটা বাকি দেখানো যায়
-function takeOffer(req, json, onOffer) {
+function takeOffer(req, json, onOffer, gate) {
   const ip = req.socket.remoteAddress || '';
   const parts = []; let n = 0;
   req.on('data', (d) => { n += d.length; if (n > 512 * 1024) return req.destroy(); parts.push(d); });
-  req.on('end', () => {
+  req.on('end', async () => {
     try {
       const o = JSON.parse(Buffer.concat(parts).toString('utf8'));
       const files = o.files.slice(0, 2000).map((f) => ({ name: safeName(f.name), size: Math.max(0, Math.round(+f.size || 0)) }));
-      onOffer({ batch: String(o.batch).slice(0, 64), from: String(o.from || '').slice(0, 40), files, ip });
+      const offer = { batch: String(o.batch).slice(0, 64), from: String(o.from || '').slice(0, 40), files, ip };
+      // ফাইল আসার আগে ব্যবহারকারীর "নেব"
+      if (gate && !(await gate(offer.batch, { from: offer.from, ip, files }))) return json(403, { ok: false, error: 'declined' });
+      onOffer(offer);
       json(200, { ok: true });
     } catch (e) { json(400, { ok: false, error: 'bad request' }); }
   });
 }
 
-function start({ code, port = PORT, host = '0.0.0.0', onLink, saveDir, onFile = () => {}, onProgress = () => {}, onOffer = () => {}, onText, open = () => true, onConnect, onBye = () => {} }) {
+function start({ code, port = PORT, host = '0.0.0.0', onLink, saveDir, onFile = () => {}, onProgress = () => {}, onOffer = () => {}, onText, open = () => true, onConnect, onBye = () => {}, onAsk, trusted = () => false, askMs = 60000 }) {
   if (saveDir) sweepParts(saveDir());
   const hits = new Map(); // ঠিকানা অনুযায়ী মিনিটে কতবার
+  // "নেব কিনা": একটা দফার জন্য একবারই জিজ্ঞেস, উত্তর না পেলে "না"। যুক্ত ফোনকে আর জিজ্ঞেস করা হয় না।
+  const answers = new Map();
+  const gate = onAsk && ((batch, info) => {
+    if (trusted(info.ip)) return Promise.resolve(true);
+    const key = info.ip + '|' + batch;
+    if (!answers.has(key)) {
+      let timer;
+      const late = new Promise((r) => { timer = setTimeout(() => r(false), askMs); });
+      const p = Promise.race([Promise.resolve(onAsk(info)), late]).then((yes) => { clearTimeout(timer); return !!yes; }, () => false);
+      answers.set(key, p);
+      if (answers.size > 200) answers.delete(answers.keys().next().value);
+    }
+    return answers.get(key);
+  });
   const server = http.createServer((req, res) => {
     const json = (st, o) => { res.writeHead(st, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
     const ip = req.socket.remoteAddress || '';
@@ -214,9 +231,18 @@ function start({ code, port = PORT, host = '0.0.0.0', onLink, saveDir, onFile = 
     if (req.method === 'POST' && saveDir && !open(ip) && (req.url === '/offer' || req.url.startsWith('/file?'))) { req.resume(); return json(409, { ok: false, error: 'closed' }); }
     if (req.method === 'POST' && saveDir && req.url.startsWith('/file?')) {
       const q = new URL(req.url, 'http://x').searchParams, i = Number(q.get('i') ?? -1);
-      return takeFile(req, json, q, saveDir(), onProgress, onFile, q.get('batch'), Number.isInteger(i) ? i : -1);
+      const take = () => takeFile(req, json, q, saveDir(), onProgress, onFile, q.get('batch'), Number.isInteger(i) ? i : -1);
+      if (!gate) return take();
+      // তালিকা ছাড়া আসা ফাইল (পুরনো ভার্সন): ফাইল ধরে জিজ্ঞেস
+      const name = safeName(q.get('name')), batch = q.get('batch') || 'one:' + name;
+      return gate(batch, { from: '', ip, files: [{ name, size: Number(req.headers['content-length']) || 0 }] }).then((yes) => {
+        if (!q.get('batch')) setTimeout(() => answers.delete(ip + '|' + batch), askMs).unref();
+        if (req.destroyed) return;
+        if (!yes) { req.resume(); return json(403, { ok: false, error: 'declined' }); }
+        take();
+      });
     }
-    if (req.method === 'POST' && saveDir && req.url === '/offer') return takeOffer(req, json, onOffer);
+    if (req.method === 'POST' && saveDir && req.url === '/offer') return takeOffer(req, json, onOffer, gate);
     json(404, { ok: false });
   });
   server.requestTimeout = 0; // বড় ফাইল ৫ মিনিটের বেশি লাগতে পারে

@@ -2,7 +2,7 @@ name: Windows send and receive test
 on:
   push:
     branches: ['fix/**', 'feat/**']
-    paths: ['src/**', 'test/win/share-e2e.js', '.github/workflows/windows-share-test.yml']
+    paths: ['src/**', 'android/app/src/main/java/com/mohammadia/smartdm/AccessCore.java', 'test/win/share-e2e.js', '.github/workflows/windows-share-test.yml']
   workflow_dispatch:
 permissions:
   contents: write

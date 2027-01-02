@@ -1,0 +1,346 @@
+package com.mohammadia.smartdm;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.Log;
+import android.view.Gravity;
+import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
+import android.widget.BaseAdapter;
+import android.widget.LinearLayout;
+import android.widget.ListView;
+import android.widget.TextView;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+
+/** অন্য ফোন বা PC-র ফাইল: ফোল্ডারে ঢোকা, বেছে নামানো, এই ফোন থেকে তোলা */
+public class AccessActivity extends Activity {
+    private static final int REQ_UP = 31;
+
+    /** চলমান কাজ পাতা বন্ধ করলেও চলে */
+    private static volatile Thread job;
+    private static volatile boolean cancel;
+    private static volatile String progress = "";
+
+    private final Handler h = new Handler(Looper.getMainLooper());
+    private String path = "";
+    private final ArrayList<String> names = new ArrayList<>();
+    private List<AccessCore.Entry> items = new ArrayList<>();
+    private final LinkedHashMap<String, AccessCore.Entry> chosen = new LinkedHashMap<>();
+    private TextView title, where, status;
+    private LinearLayout foot, stopRow;
+    private boolean visible, wasBusy, browsing;
+    private int turn;
+
+    @Override protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        Ui.init(this);
+        Pal.apply(this);
+        Pal.window(this);
+        String addr = getIntent().getStringExtra("addr");
+        if (addr != null && b == null) connecting(addr);
+        else if (Access.client != null) browser();
+        else finish();
+    }
+
+    private void connecting(String addr) {
+        LinearLayout root = Ui.col(this);
+        root.setGravity(Gravity.CENTER);
+        root.setPadding(Ui.dp(24), Ui.dp(24), Ui.dp(24), Ui.dp(24));
+        TextView hint = Ui.text(this, T.s("acc_connecting"), 15, Pal.text, false);
+        hint.setGravity(Gravity.CENTER);
+        TextView code = Ui.text(this, "", 40, Pal.accent, true);
+        code.setGravity(Gravity.CENTER);
+        root.addView(hint);
+        root.addView(code, Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 16, 0, 16));
+        root.addView(Ui.button(this, Icon.CLOSE, T.s("cancel"), 2, v -> finish()));
+        setContentView(root);
+        Context app = getApplicationContext();
+        new Thread(() -> {
+            try {
+                AccessCore.Client c = Access.connect(addr, sas -> h.post(() -> { code.setText(Access.spaced(sas)); hint.setText(T.s("acc_match")); }));
+                h.post(() -> {
+                    if (isFinishing() || isDestroyed()) { new Thread(c::close).start(); return; }
+                    Access.disconnect();
+                    Access.client = c;
+                    Log.i("SmartDM", "ACCESS connected " + c.name);
+                    browser();
+                });
+            } catch (Exception e) {
+                Log.w("SmartDM", "ACCESS connect " + e);
+                h.post(() -> { Ui.toast(app, Access.error(e)); finish(); });
+            }
+        }, "access-connect").start();
+    }
+
+    private void browser() {
+        browsing = true;
+        LinearLayout root = Ui.col(this);
+        LinearLayout bar = Ui.row(this);
+        bar.setPadding(Ui.dp(8), Ui.dp(10), Ui.dp(12), Ui.dp(4));
+        bar.addView(Ui.iconBtn(this, Icon.BACK, Pal.text, 40, v -> onBackPressed()));
+        title = Ui.one(this, Access.client.name, 19, Pal.text, true);
+        bar.addView(title, Ui.margins(Ui.lpw(1), 6, 0, 0, 0));
+        bar.addView(Ui.chip(this, T.s("acc_close"), false, v -> { cancel = true; Access.disconnect(); finish(); }));
+        root.addView(bar);
+        where = Ui.one(this, "", 12.5f, Pal.sub, false);
+        where.setPadding(Ui.dp(16), 0, Ui.dp(16), Ui.dp(6));
+        root.addView(where);
+
+        ListView list = new ListView(this);
+        list.setAdapter(adapter);
+        list.setOnItemClickListener((p, v, i, id) -> {
+            AccessCore.Entry e = items.get(i);
+            if (e.dir && chosen.isEmpty()) { open(e); return; }
+            if (path.isEmpty()) { open(e); return; }
+            toggle(e);
+        });
+        // ফোল্ডার চেপে ধরলে বাছা হয় (পুরো ফোল্ডার নামাতে)
+        list.setOnItemLongClickListener((p, v, i, id) -> { if (!path.isEmpty()) toggle(items.get(i)); return true; });
+        root.addView(list, new LinearLayout.LayoutParams(Ui.MATCH, 0, 1));
+
+        stopRow = Ui.col(this);
+        stopRow.setPadding(Ui.dp(16), Ui.dp(6), Ui.dp(16), 0);
+        status = Ui.text(this, "", 13, Pal.accent, true);
+        stopRow.addView(status);
+        stopRow.addView(Ui.button(this, Icon.CLOSE, T.s("cancel"), 1, v -> cancel = true), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 6, 0, 0));
+        root.addView(stopRow);
+
+        foot = Ui.row(this);
+        foot.setPadding(Ui.dp(12), Ui.dp(8), Ui.dp(12), Ui.dp(12));
+        root.addView(foot);
+        setContentView(root);
+        buttons();
+        load();
+        h.post(tick);
+    }
+
+    private void buttons() {
+        foot.removeAllViews();
+        foot.addView(Ui.button(this, Icon.OPEN, T.s("acc_upload"), 2, v -> pickUpload()), Ui.lpw(1));
+        foot.addView(Ui.button(this, Icon.DOWNLOAD, T.f("acc_download", chosen.size()), chosen.isEmpty() ? 2 : 0, v -> download()), Ui.margins(Ui.lpw(1), 10, 0, 0, 0));
+    }
+
+    private void toggle(AccessCore.Entry e) {
+        if (chosen.remove(e.id) == null) chosen.put(e.id, e);
+        adapter.notifyDataSetChanged();
+        buttons();
+    }
+
+    private String child(AccessCore.Entry e) { return path.isEmpty() ? e.id : path + "/" + e.id; }
+
+    private void open(AccessCore.Entry e) {
+        path = child(e);
+        names.add(e.name);
+        load();
+    }
+
+    private void load() {
+        int t = ++turn;
+        String at = path;
+        AccessCore.Client c = Access.client;
+        if (c == null) { finish(); return; }
+        chosen.clear();
+        items = new ArrayList<>();
+        adapter.notifyDataSetChanged();
+        buttons();
+        where.setText(T.s("acc_loading"));
+        new Thread(() -> {
+            try {
+                List<AccessCore.Entry> l = c.list(at);
+                h.post(() -> {
+                    if (t != turn) return;
+                    items = l;
+                    adapter.notifyDataSetChanged();
+                    where.setText(names.isEmpty() ? T.s("acc_pick_hint") : String.join(" / ", names));
+                    Log.i("SmartDM", "ACCESS list " + l.size());
+                });
+            } catch (Exception e) {
+                h.post(() -> { if (t == turn) { where.setText(Access.error(e)); gone(c); } });
+            }
+        }, "access-list").start();
+    }
+
+    private void gone(AccessCore.Client c) {
+        if (Access.client == c && c.dead) {
+            Access.client = null;
+            Access.version++;
+            Ui.toast(this, T.s("acc_err_closed"));
+            finish();
+        }
+    }
+
+    private static boolean busy() { Thread t = job; return t != null && t.isAlive(); }
+
+    private void download() {
+        AccessCore.Client c = Access.client;
+        if (c == null || busy() || chosen.isEmpty()) return;
+        Context app = getApplicationContext();
+        String base = path;
+        ArrayList<AccessCore.Entry> list = new ArrayList<>(chosen.values());
+        chosen.clear();
+        adapter.notifyDataSetChanged();
+        buttons();
+        start(app, c, () -> {
+            int[] count = {0, 0};   // হয়েছে, হয়নি
+            for (AccessCore.Entry e : list) get(app, c, base.isEmpty() ? e.id : base + "/" + e.id, e, "", 0, count);
+            return T.f("acc_got", count[0]) + (count[1] > 0 ? " • " + T.f("acc_failed_n", count[1]) : "");
+        });
+    }
+
+    /** ফাইল Download/SmartDM-এ; ফোল্ডার হলে একই নামের ফোল্ডারে */
+    private static void get(Context app, AccessCore.Client c, String remote, AccessCore.Entry e, String sub, int depth, int[] count) throws Exception {
+        if (cancel || count[0] + count[1] >= 2000) return;
+        String name = Store.clean(e.name);
+        if (e.dir) {
+            if (depth >= 12) return;
+            for (AccessCore.Entry f : c.list(remote)) get(app, c, remote + "/" + f.id, f, sub.isEmpty() ? name : sub + "/" + name, depth + 1, count);
+            return;
+        }
+        File tmp = new File(Store.tempDir(app), "access-" + System.nanoTime() + ".part");
+        try {
+            if (tmp.getParentFile().getUsableSpace() < e.size * 2 + 50L * 1048576) throw new AccessCore.Fail("full");
+            c.download(remote, tmp, (done, size) -> { progress = name + "  " + Fmt.size(done) + " / " + Fmt.size(size); return !cancel; });
+            Share.Xfer x = new Share.Xfer(name, tmp.length());
+            x.savedUri = Store.publish(app, tmp, name, null, sub);
+            Share.listInDownloads(app, x);
+            count[0]++;
+        } catch (AccessCore.Fail f) {
+            if ("closed".equals(f.getMessage()) || "unreachable".equals(f.getMessage())) throw f;
+            count[1]++;
+        } catch (java.io.IOException io) {
+            count[1]++;
+        } finally {
+            tmp.delete();
+        }
+    }
+
+    private void pickUpload() {
+        if (path.isEmpty()) { Ui.toast(this, T.s("acc_open_first")); return; }
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).setType("*/*").addCategory(Intent.CATEGORY_OPENABLE).putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+        try { startActivityForResult(i, REQ_UP); } catch (Exception e) { Ui.toast(this, e.getMessage()); }
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_UP || res != RESULT_OK || data == null || path.isEmpty()) return;
+        ArrayList<Uri> uris = new ArrayList<>();
+        ClipData cd = data.getClipData();
+        if (cd != null) for (int i = 0; i < cd.getItemCount(); i++) uris.add(cd.getItemAt(i).getUri());
+        else if (data.getData() != null) uris.add(data.getData());
+        AccessCore.Client c = Access.client;
+        if (c == null || busy() || uris.isEmpty()) return;
+        Context app = getApplicationContext();
+        String into = path;
+        start(app, c, () -> {
+            int ok = 0, bad = 0;
+            for (Uri u : uris) {
+                if (cancel) break;
+                Share.Xfer x = Share.item(app, u, null);
+                File tmp = null;
+                try {
+                    long size = x.size;
+                    if (size < 0) {   // আকার জানা না গেলে আগে temp-এ কপি
+                        tmp = new File(Store.tempDir(app), "access-" + System.nanoTime() + ".part");
+                        try (InputStream in = app.getContentResolver().openInputStream(u); java.io.OutputStream o = new java.io.FileOutputStream(tmp)) { Store.copy(in, o); }
+                        size = tmp.length();
+                    }
+                    try (InputStream in = tmp != null ? new FileInputStream(tmp) : app.getContentResolver().openInputStream(u)) {
+                        c.upload(in, x.name, size, into, (done, all) -> { progress = x.name + "  " + Fmt.size(done) + " / " + Fmt.size(all); return !cancel; });
+                    }
+                    ok++;
+                } catch (AccessCore.Fail f) {
+                    if ("closed".equals(f.getMessage()) || "unreachable".equals(f.getMessage())) throw f;
+                    bad++;
+                } catch (java.io.IOException io) {
+                    bad++;
+                } finally {
+                    if (tmp != null) tmp.delete();
+                }
+            }
+            return T.f("acc_sent", ok) + (bad > 0 ? " • " + T.f("acc_failed_n", bad) : "");
+        });
+    }
+
+    private interface Work { String run() throws Exception; }
+
+    private static void start(Context app, AccessCore.Client c, Work w) {
+        cancel = false;
+        progress = "…";
+        job = new Thread(() -> {
+            String msg;
+            try { msg = w.run(); }
+            catch (Exception e) { msg = Access.error(e); }
+            String m = cancel ? T.s("acc_err_cancelled") : msg;
+            Log.i("SmartDM", "ACCESS job " + m);
+            new Handler(Looper.getMainLooper()).post(() -> Ui.toast(app, m));
+        }, "access-job");
+        job.start();
+    }
+
+    private int pings;
+
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            if (!visible) return;
+            AccessCore.Client c = Access.client;
+            if (c == null) { finish(); return; }
+            boolean b = busy();
+            stopRow.setVisibility(b ? View.VISIBLE : View.GONE);
+            if (b) { status.setText(progress); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }
+            else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            if (wasBusy && !b) load();
+            wasBusy = b;
+            gone(c);
+            // অন্য প্রান্ত থেকে বন্ধ করলে বোঝার জন্য
+            if (!b && ++pings % 10 == 0) new Thread(() -> { try { c.ping(); } catch (Exception ignored) { } }, "access-ping").start();
+            h.postDelayed(this, 500);
+        }
+    };
+
+    @Override protected void onResume() {
+        super.onResume();
+        visible = true;
+        if (browsing) { h.removeCallbacks(tick); h.post(tick); }
+    }
+
+    @Override protected void onPause() { visible = false; h.removeCallbacks(tick); super.onPause(); }
+
+    @Override public void onBackPressed() {
+        if (!browsing || path.isEmpty()) { finish(); return; }   // সংযোগ খোলাই থাকে
+        int at = path.lastIndexOf('/');
+        path = at < 0 ? "" : path.substring(0, at);
+        if (!names.isEmpty()) names.remove(names.size() - 1);
+        load();
+    }
+
+    private final BaseAdapter adapter = new BaseAdapter() {
+        @Override public int getCount() { return items.size(); }
+        @Override public Object getItem(int i) { return items.get(i); }
+        @Override public long getItemId(int i) { return i; }
+
+        @Override public View getView(int i, View v, ViewGroup p) {
+            AccessCore.Entry e = items.get(i);
+            LinearLayout r = Ui.row(AccessActivity.this);
+            r.setPadding(Ui.dp(16), Ui.dp(12), Ui.dp(16), Ui.dp(12));
+            boolean on = chosen.containsKey(e.id);
+            if (on) r.setBackgroundColor(Pal.tint(Pal.accent, 0x22));
+            r.addView(Ui.text(AccessActivity.this, on ? "✔" : e.dir ? "📁" : "📄", 18, Pal.accent, false));
+            r.addView(Ui.one(AccessActivity.this, e.name, 14.5f, Pal.text, e.dir), Ui.margins(Ui.lpw(1), 12, 0, 8, 0));
+            if (!e.dir) r.addView(Ui.one(AccessActivity.this, Fmt.size(e.size), 12, Pal.sub, false));
+            return r;
+        }
+    };
+}

@@ -55,7 +55,12 @@ async function connect() {
     const list = [{ name: path.basename(file), size: fs.statSync(file).size }, { name: 'second.bin', size: fs.statSync(file).size }];
     fs.copyFileSync(file, path.join(profile, 'second.bin'));
     const sendBoth = (async () => {
-      assert(await share.offer('127.0.0.1:6902', 'ABCD2345', 'e2e', list));
+      const offered = share.offer('127.0.0.1:6902', 'ABCD2345', 'e2e', list);
+      await until(`document.querySelector('#sdmxTake') && document.querySelector('#sdmxTake').open`, 'take ask');
+      await sleep(400); await shot('0-take-ask.png');
+      await run(`document.querySelector('#sdmxTakeYes').click()`);
+      assert.strictEqual(await offered, true);
+      console.log('PASS the PC asks before receiving files');
       assert(await share.sendFile('127.0.0.1:6902', 'ABCD2345', file, () => {}, { batch: 'e2e', index: 0 }));
       assert(await share.sendFile('127.0.0.1:6902', 'ABCD2345', path.join(profile, 'second.bin'), () => {}, { batch: 'e2e', index: 1 }));
     })();
@@ -150,6 +155,43 @@ async function connect() {
     await until(`document.querySelector('#sdmxLink').hidden`, 'unlinked');
     console.log('PASS disconnect works');
     phoneSrv.close(); phoneSrv.closeAllConnections();
+
+    // ডিভাইস অ্যাক্সেস: অন্য যন্ত্র এই PC-তে ঢোকে, তারপর এই PC অন্য যন্ত্রে
+    const access = require('../../src/access');
+    await run(`document.querySelector('#sdmxAccBtn').click(); document.querySelector('#sdmxAccOn').click()`);
+    await until(`!!document.querySelector('#sdmxAccMe').textContent`, 'access on');
+    const coming = access.connect('127.0.0.1:6804', { name: 'Galaxy A54', kind: 'phone' });
+    await until(`document.querySelector('#sdmxAccAsk').open`, 'access ask');
+    await sleep(400); await shot('10-access-ask.png');
+    await run(`document.querySelector('#sdmxAccYes').click()`);
+    const inside = await coming;
+    assert((await inside.list('')).length > 0);
+    await until(`document.querySelectorAll('#sdmxAccWhoList button').length === 1`, 'session shown');
+    await shot('11-access-on.png');
+    await run(`document.querySelector('#sdmxAccWhoList button').click()`);
+    await sleep(500);
+    await assert.rejects(inside.list(''), /closed/);
+    console.log('PASS the PC lets a device in only after Allow, and closing cuts it');
+
+    const shared = path.join(profile, 'shared'); fs.mkdirSync(shared); fs.writeFileSync(path.join(shared, 'ফোনের ছবি.bin'), crypto.randomBytes(1048576 + 5));
+    let h;
+    h = access.createHost({ roots: [{ id: 'Phone', name: 'ফোনের স্টোরেজ', dir: shared }], port: 6897, findPort: 0, name: 'Galaxy A54', kind: 'phone', onAsk: () => setTimeout(() => h.answer(h.state().ask.id, true), 1500) });
+    await h.start();
+    await run(`document.querySelector('#sdmxAccAddr').value = '127.0.0.1:6897'; document.querySelector('#sdmxAccGo').click()`);
+    await until(`/\\d/.test(document.querySelector('#sdmxAccMine').textContent)`, 'code shown');
+    await until(`!document.querySelector('#sdmxAccLink').hidden && document.querySelectorAll('[data-side="there"] .sdmx-frow').length === 1`, 'connected');
+    const clickRow = (side, name) => run(`[...document.querySelectorAll('[data-side="${side}"] .sdmx-frow')].find((r) => r.textContent.includes(${JSON.stringify(name)})).click()`);
+    await clickRow('there', 'ফোনের স্টোরেজ');
+    await until(`document.querySelectorAll('[data-side="there"] .sdmx-frow').length === 1 && document.querySelector('[data-side="there"] .sdmx-frow').textContent.includes('bin')`, 'remote files');
+    await clickRow('there', 'ফোনের ছবি.bin');
+    await sleep(300); await shot('12-access-two-panes.png');
+    await run(`document.querySelector('[data-side="there"] [data-a="move"]').click()`);
+    for (let i = 0; i < 50 && !fs.existsSync(path.join(dl, 'ফোনের ছবি.bin')); i++) await sleep(200);
+    assert.strictEqual(sha(path.join(dl, 'ফোনের ছবি.bin')), sha(path.join(shared, 'ফোনের ছবি.bin')));
+    await run(`document.querySelector('#sdmxAccClose').click()`);
+    await until(`document.querySelector('#sdmxAccLink').hidden`, 'closed');
+    await h.stop();
+    console.log('PASS the PC opens a device and downloads from it');
     console.log('ALL WINDOWS SHARE TESTS PASSED');
   } finally {
     app.kill(); slowOut.close(); peer.close(); peer.closeAllConnections();

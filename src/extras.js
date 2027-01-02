@@ -79,7 +79,7 @@
   function mainWindow() {
     const side = q('#side'), anchor = q('#btnSet2'); if (!side || !anchor) return;
     const w = el(`<button class="side-link sdmx-usage" id="sdmxUsage" title="ডেটার হিসাব ও দৈনিক সীমা"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span><b id="sdmxToday">আজ —</b><small id="sdmxMonth"></small><i class="sdmx-cap"><i id="sdmxCapBar"></i></i></span></button>`);
-    const ph = el(`<button class="side-link" id="sdmxPhone" title="একই Wi-Fi-র ফোন বা পিসির সাথে ফাইল দেওয়া-নেওয়া"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><span>পাঠান / নিন</span><em class="badge" id="sdmxPhoneOn" hidden>চালু</em></button>`);
+    const ph = el(`<button class="side-link" id="sdmxPhone" title="একই Wi-Fi-র ফোন বা পিসির সাথে ফাইল দেওয়া-নেওয়া"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg><span>ফাইল পাঠানো</span><em class="badge" id="sdmxPhoneOn" hidden>চালু</em></button>`);
     side.insertBefore(w, anchor); side.insertBefore(ph, anchor);
     document.body.appendChild(el(`<dialog id="sdmxDlgUsage" class="glass"><div class="dhead">ডেটার হিসাব ও দৈনিক সীমা</div>
       <div class="sdmx-tiles"><div class="tile"><span>আজ নামানো</span><b id="sdmxUT">0</b></div><div class="tile"><span>এই মাসে</span><b id="sdmxUM">0</b></div><div class="tile"><span>আজকের সীমা</span><b id="sdmxUC">নেই</b></div></div>
@@ -91,7 +91,7 @@
     document.body.appendChild(el(`<dialog id="sdmxAsk" class="glass"><div class="dhead">ফোন কানেক্ট করতে চায়</div><div><b id="sdmxAskName"></b></div>
       <div class="muted" style="margin:10px 0">Accept করলে এই পিসি থেকে ফোনের ছবি, ভিডিও, গান, অ্যাপ ও ডকুমেন্ট দেখা ও নামানো যাবে, আর ফোন এখানে ফাইল পাঠাতে পারবে। দেওয়া-নেওয়া শেষ হলে সংযোগ নিজে বন্ধ হবে। নিজের ফোন না হলে Refuse করুন।</div>
       <div class="dfoot"><div class="grow"></div><button class="btn ghost" id="sdmxRefuse">Refuse</button><button class="btn green" id="sdmxAccept">Accept</button></div></dialog>`));
-    q('#shell').appendChild(el(`<section id="sdmxPage" hidden><div class="sdmx-wrap"><div class="sdmx-phead"><button class="btn ghost" id="sdmxPhClose">← ডাউনলোড তালিকা</button><h2>পাঠান / নিন</h2></div>
+    q('#shell').appendChild(el(`<section id="sdmxPage" hidden><div class="sdmx-wrap"><div class="sdmx-phead"><button class="btn ghost" id="sdmxPhClose">← ডাউনলোড তালিকা</button><h2>ফাইল পাঠানো</h2></div>
       <div class="muted">একই Wi-Fi বা হটস্পটে থাকা ফোন আর পিসির মধ্যে ফাইল দেওয়া-নেওয়া। ইন্টারনেট বা MB লাগে না।</div>
       <div id="sdmxLink" hidden>
         <div class="sdmx-closed"><div><b id="sdmxLinkName"></b><small class="muted">ফোনের ছবি, ভিডিও, গান, অ্যাপ আর ডকুমেন্ট এখান থেকেই দেখুন আর নামান। নেওয়া শেষ হলে সংযোগ নিজে বন্ধ হয়।</small></div><button class="btn green" id="sdmxLinkSend">ফাইল পাঠান</button><button class="btn ghost" id="sdmxLinkEnd">সংযোগ কাটুন</button></div>
@@ -145,7 +145,7 @@
     q('#sdmxUSave').onclick = async () => { await dm.setCap(Math.max(0, +q('#sdmxCapVal').value || 0)); await refresh(); q('#sdmxDlgUsage').close(); };
 
     const page = q('#sdmxPage');
-    const showPage = (on) => { page.hidden = !on; q('#pane').hidden = on; ph.classList.toggle('on', on); };
+    const showPage = (on) => { const ac = q('#sdmxAccess'); if (ac && on) { ac.hidden = true; q('#sdmxAccBtn').classList.remove('on'); } page.hidden = !on; q('#pane').hidden = on; ph.classList.toggle('on', on); };
     const showPhone = (st) => {
       q('#sdmxPhOn').checked = st.enabled; q('#sdmxPhoneOn').hidden = !st.running || st.closed; q('#sdmxPhBody').hidden = !st.enabled || st.closed || !q('#sdmxLink').hidden;
       q('#sdmxClosed').hidden = !st.closed;
@@ -381,7 +381,7 @@
         box.appendChild(b);
       }
     };
-    const ERR = { code: 'কোড মেলেনি। অন্য যন্ত্রে দেখানো কোডটা দিন।', unreachable: 'যন্ত্রটা পাওয়া যায়নি। দুটো একই Wi-Fi-তে আছে কিনা আর সেখানে "নিন" চালু কিনা দেখুন।', nofile: 'আগে ফাইল বাছুন।', old: 'অন্য যন্ত্রের SmartDM পুরনো। সেটা আপডেট করুন।', some: 'কিছু ফাইল যায়নি। আবার পাঠান চাপুন।', busy: 'আগের পাঠানো এখনো চলছে।', closed: 'অন্য যন্ত্রে সংযোগ বন্ধ হয়ে গেছে। সেখানে "আবার নিন" চাপতে বলুন।', cancelled: 'পাঠানো বাতিল করা হয়েছে।' };
+    const ERR = { declined: 'অন্য যন্ত্র ফাইল নেয়নি।', code: 'কোড মেলেনি। অন্য যন্ত্রে দেখানো কোডটা দিন।', unreachable: 'যন্ত্রটা পাওয়া যায়নি। দুটো একই Wi-Fi-তে আছে কিনা আর সেখানে "নিন" চালু কিনা দেখুন।', nofile: 'আগে ফাইল বাছুন।', old: 'অন্য যন্ত্রের SmartDM পুরনো। সেটা আপডেট করুন।', some: 'কিছু ফাইল যায়নি। আবার পাঠান চাপুন।', busy: 'আগের পাঠানো এখনো চলছে।', closed: 'অন্য যন্ত্রে সংযোগ বন্ধ হয়ে গেছে। সেখানে "আবার নিন" চাপতে বলুন।', cancelled: 'পাঠানো বাতিল করা হয়েছে।' };
     q('#sdmxSendGo').onclick = async () => {
       q('#sdmxPhErr').textContent = '';
       const r = await dm.shareSend(targets());
