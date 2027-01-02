@@ -57,7 +57,7 @@ public class ScreenActivity extends Activity {
     }
 
     private void type() {
-        EditText e = SettingsX.field(this, T.s("scr_type"), android.text.InputType.TYPE_CLASS_TEXT);
+        EditText e = new EditText(this);
         new AlertDialog.Builder(this).setTitle(T.s("scr_type")).setView(e)
                 .setPositiveButton(T.s("ok"), (d, w) -> input("t", "text", "s", e.getText().toString()))
                 .setNegativeButton(T.s("cancel"), null).show();
