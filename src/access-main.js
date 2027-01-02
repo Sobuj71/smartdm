@@ -2,12 +2,12 @@
 // "ডিভাইস অ্যাক্সেস"-এর মূল অংশ: এই কম্পিউটারে ঢুকতে দেওয়া, আর অন্য ফোন/PC-তে ঢোকা। নিয়ম access.js-এ।
 const fs = require('fs');
 const path = require('path');
-const { ipcMain, dialog, shell, Notification, BrowserWindow, app, nativeImage } = require('electron');
+const { ipcMain, dialog, shell, Notification, BrowserWindow, app, nativeImage, safeStorage, powerSaveBlocker } = require('electron');
 const access = require('./access');
 const share = require('./share');
 const { safeName } = require('./phone');
 
-function setup({ manager, opt, showWin = () => {}, icon }) {
+function setup({ manager, opt, saveCfg = () => {}, showWin = () => {}, openWindow = () => {}, icon }) {
   const send = (ch, v) => BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send(ch, v));
   const tell = () => send('dm:accState');
   const note = (title, body) => {
@@ -16,6 +16,17 @@ function setup({ manager, opt, showWin = () => {}, icon }) {
   };
   const L = (bn, en) => (opt.lang === 'en' ? en : bn);
   let connected = new Set();
+  const store = () => (opt.access = Object.assign({ pw: '', on: false, log: [], saved: [] }, opt.access));
+  // পাসওয়ার্ড সিস্টেমের নিজস্ব তালা (Windows DPAPI ইত্যাদি) দিয়ে বন্ধ করে রাখা; তালা না থাকলে সেভ হয় না
+  const lock = (s) => { try { return s && safeStorage.isEncryptionAvailable() ? safeStorage.encryptString(s).toString('base64') : ''; } catch (e) { return ''; } };
+  const unlock = (s) => { try { return s ? safeStorage.decryptString(Buffer.from(s, 'base64')) : ''; } catch (e) { return ''; } };
+  const record = (name, how) => { const a = store(); a.log = [{ t: Date.now(), name, how }, ...a.log].slice(0, 50); saveCfg(); };
+  // অ্যাক্সেস চালু থাকা অবস্থায় কম্পিউটার ঘুমিয়ে পড়ে না
+  let awake = null;
+  const keepAwake = (on) => {
+    if (on && awake === null) awake = powerSaveBlocker.start('prevent-app-suspension');
+    else if (!on && awake !== null) { powerSaveBlocker.stop(awake); awake = null; }
+  };
   // অন্য যন্ত্রের "ছবি-ভিডিও" ট্যাবের ছোট ছবি
   const thumb = async (file) => {
     if (!/\.(jpe?g|png|gif|webp|bmp|heic|mp4|mkv|mov|avi|webm|m4v|3gp)$/i.test(file)) return null;
@@ -26,36 +37,65 @@ function setup({ manager, opt, showWin = () => {}, icon }) {
   };
   const host = access.createHost({
     thumb,
+    onLocked: (name) => { note(L('ভুল পাসওয়ার্ড', 'Wrong password'), L('পাঁচবার ভুল হওয়ায় ১০ মিনিট বন্ধ: ', 'Locked for 10 minutes after 5 tries: ') + name); record(name, 'locked'); },
+    onRevoke: () => { store().pw = ''; saveCfg(); note(L('সব অনুমতি বাতিল', 'All access revoked'), L('পাসওয়ার্ড মুছে গেছে।', 'The password was removed.')); },
     onAsk: () => { showWin(); note(L('এই কম্পিউটারে ঢুকতে চায়', 'A device wants access to this computer'), host.state().ask ? host.state().ask.name : 'SmartDM'); },
     onChange: () => {
       const now = host.state().sessions;
-      for (const s of now) if (!connected.has(s.id)) note(L('অ্যাক্সেস চালু', 'Access is on'), s.name);
+      for (const s of now) if (!connected.has(s.id)) {
+        note(L('এই কম্পিউটারে ঢুকেছে', 'Connected to this computer'), s.name + (s.pw ? L(' (পাসওয়ার্ড দিয়ে)', ' (by password)') : ''));
+        record(s.name, s.pw ? 'password' : 'ask');
+      }
       connected = new Set(now.map((s) => s.id));
       tell();
     },
   });
   app.on('before-quit', () => { host.stop(); });
+  const turn = async (on) => { if (on) await host.start(); else await host.stop(); keepAwake(on); };
+  // পাসওয়ার্ড দেওয়া থাকলে অ্যাপ চালু হলেই অ্যাক্সেস আবার চালু, যাতে বাইরে থেকে ঢোকা যায়
+  app.whenReady().then(async () => {
+    const pw = unlock(store().pw);
+    if (!pw) return;
+    try { host.setPassword(pw); if (store().on) await turn(true); } catch (e) { /* পোর্ট ব্যস্ত বা পাসওয়ার্ড ছোট */ }
+  });
 
   // একসাথে কয়েকটা যন্ত্রে যুক্ত থাকা যায়; প্রতিটার নিজের সংযোগ আর নিজের কাজ
   const links = new Map(); // নম্বর → { c, stop, timer }
   let nextId = 0, joining = null;
   const drop = (id) => { const l = links.get(id); if (!l) return; links.delete(id); clearInterval(l.timer); if (l.stop) l.stop.abort(); tell(); };
-  const state = () => ({ ...host.state(), joining: !!joining, others: [...links].map(([id, l]) => ({ id, name: l.c.name, kind: l.c.kind, addr: l.c.addr, busy: !!l.stop })) });
+  const state = () => ({ ...host.state(), pwSet: host.hasPassword(), log: store().log.slice(0, 20), saved: store().saved.map((d) => ({ addr: d.addr, name: d.name, hasPw: !!d.pw })), joining: !!joining, others: [...links].map(([id, l]) => ({ id, name: l.c.name, kind: l.c.kind, addr: l.c.addr, busy: !!l.stop })) });
   const roots = () => access.defaultRoots();
   const localDir = (p) => (p ? access.resolve(roots(), p) : manager.settings.defaultDir);
   const fail = (e) => ({ ok: false, error: e && e.message ? e.message : 'failed' });
 
   ipcMain.handle('dm:accState', () => state());
-  ipcMain.handle('dm:accOn', async (e, on) => { try { if (on) await host.start(); else await host.stop(); return { ok: true }; } catch (err) { return { ok: false, error: err.code === 'EADDRINUSE' ? 'port' : 'failed' }; } });
+  ipcMain.handle('dm:accOn', async (e, on) => { try { await turn(!!on); store().on = !!on; saveCfg(); return { ok: true }; } catch (err) { return { ok: false, error: err.code === 'EADDRINUSE' ? 'port' : 'failed' }; } });
   ipcMain.handle('dm:accAnswer', (e, id, yes) => host.answer(String(id), !!yes));
   ipcMain.handle('dm:accEnd', (e, id) => host.end(String(id)));
   ipcMain.handle('dm:accFind', () => access.find());
-  ipcMain.handle('dm:accConnect', async (e, addr) => {
+  ipcMain.handle('dm:accWindow', () => openWindow());
+  ipcMain.handle('dm:accPw', () => unlock(store().pw));
+  ipcMain.handle('dm:accSetPw', (e, p) => {
+    p = String(p || '');
+    try { host.setPassword(p); } catch (err) { return fail(err); }
+    store().pw = lock(p); saveCfg(); tell();
+    return { ok: true, kept: !p || !!store().pw };
+  });
+  ipcMain.handle('dm:accRevokeAll', () => { host.revokeAll(); });
+  // অন্য যন্ত্রের সব অনুমতি বাতিল (হারানো ফোনের জন্য)
+  ipcMain.handle('dm:accRevoke', async (e, id) => { const l = links.get(id); if (!l) return { ok: false, error: 'closed' }; try { await l.c.revoke(); drop(id); return { ok: true }; } catch (err) { return fail(err); } });
+  ipcMain.handle('dm:accForget', (e, addr) => { const a = store(); a.saved = a.saved.filter((d) => d.addr !== addr); saveCfg(); tell(); });
+  ipcMain.handle('dm:accConnect', async (e, addr, password, keep) => {
     if (joining) return { ok: false, error: 'busy' };
     const mine = joining = new AbortController(); tell();
     try {
       addr = String(addr).trim();
-      const c = await access.connect(addr, { signal: mine.signal, onCode: (code) => send('dm:accCode', code) });
+      const known = store().saved.find((d) => d.addr === addr);
+      const pw = String(password || '') || unlock(known && known.pw);
+      const c = await access.connect(addr, { signal: mine.signal, password: pw, onCode: (code) => send('dm:accCode', code) });
+      // ঠিকানা মনে রাখা; পাসওয়ার্ড শুধু "সেভ রাখুন" টিক থাকলে
+      const a = store();
+      a.saved = [{ addr, name: c.name, pw: keep ? lock(pw) : '' }, ...a.saved.filter((d) => d.addr !== addr)].slice(0, 12); saveCfg();
       for (const [id, l] of links) if (l.c.addr === addr) { drop(id); l.c.close(); } // একই যন্ত্রে আবার: পুরনোটা বন্ধ
       const id = ++nextId, l = { c, stop: null };
       links.set(id, l);

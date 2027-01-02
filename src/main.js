@@ -57,6 +57,16 @@ function openAddWindow(data) {
   w.webContents.once('did-finish-load', () => { w.webContents.send('dm:prefill', data); w.show(); w.focus(); });
   return w;
 }
+// "ডিভাইস অ্যাক্সেস" আলাদা জানালায়; মূল জানালা বন্ধ করলেও এটা চলে
+let accessWin = null;
+function openAccessWindow() {
+  if (accessWin && !accessWin.isDestroyed()) { if (accessWin.isMinimized()) accessWin.restore(); accessWin.show(); accessWin.focus(); return; }
+  const { screen } = require('electron'); const wa = screen.getDisplayNearestPoint(screen.getCursorScreenPoint()).workArea;
+  accessWin = new BrowserWindow({ width: Math.min(980, wa.width), height: Math.min(760, wa.height), title: 'SmartDM — ডিভাইস অ্যাক্সেস', autoHideMenuBar: true, icon: APP_ICON,
+    webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+  accessWin.loadFile(path.join(__dirname, 'access.html'));
+  accessWin.on('closed', () => { accessWin = null; });
+}
 function showWin() { if (!win) createWindow(); if (win.isMinimized()) win.restore(); win.show(); win.focus(); }
 function toMain(ch, data) { showWin(); if (win) { win.setAlwaysOnTop(true); setTimeout(() => win && !win.isDestroyed() && win.setAlwaysOnTop(false), 400); } const send = () => win && win.webContents.send(ch, data); if (win.webContents.isLoading()) win.webContents.once('did-finish-load', send); else send(); }
 
@@ -300,7 +310,7 @@ app.whenReady().then(async () => {
   const askBrowser = require('./ask-guard').createAskGuard({ open: openAddWindow, batch: (b) => toMain('dm:batch', b) });
   // নতুন সুবিধা: ডেটার হিসাব ও সীমা, নেট ফিরলে নিজে চালু, প্লেলিস্ট, ফোন থেকে লিংক (extras-main.js)
   require('./extras-main').setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon: nativeImage.createFromPath(APP_PNG), showWin });
-  require('./access-main').setup({ manager, opt, showWin, icon: nativeImage.createFromPath(APP_PNG) });
+  require('./access-main').setup({ manager, opt, saveCfg, showWin, openWindow: openAccessWindow, icon: nativeImage.createFromPath(APP_PNG) });
   try { await startApi(manager, { port: 6800, onShow: (item) => openPopup(item.id), onExtension: markExt, bundledExt, rpcSecret: () => (opt.rpc ? opt.rpcSecret : ''), onBatch: (b) => toMain('dm:batch', b), onAsk: (d) => { if (!opt.askFirst) return false; askBrowser(d); return true; } }); } catch (e) { console.error('port 6800 busy'); }
 
   // Windows চালু হলে অটো-স্টার্ট (IDM-এর মতো); সেটিংসে বন্ধ করা যায়
