@@ -16,7 +16,7 @@
       <div class="muted">নিজের আরেকটা ফোন বা কম্পিউটারের ফাইল দেখা, নামানো আর তোলা। একই Wi-Fi বা হটস্পটে থাকতে হবে।</div>
       <div id="sdmxAccHome">
         <div class="sdmx-card"><div class="frow"><label class="chk"><input type="checkbox" id="sdmxAccOn"> এই কম্পিউটারে অ্যাক্সেস নিতে দিন</label><span class="grow"></span><span class="muted" id="sdmxAccMe"></span></div>
-          <div class="muted">চালু থাকলেও প্রতিবার আপনার অনুমতি লাগে। দেখা যায় Desktop, Downloads, Documents, Pictures, Videos, Music আর C: বাদে অন্য ড্রাইভ।</div><div id="sdmxAccWhoList"></div></div>
+          <div class="muted">চালু থাকলেও প্রতিবার আপনার অনুমতি লাগে। যাকে অনুমতি দেবেন সে C: সহ সব ড্রাইভ, অর্থাৎ এই কম্পিউটারের প্রায় সব ফাইল দেখতে পাবে।</div><div id="sdmxAccWhoList"></div></div>
         <div class="sdmx-card"><b>অন্য ফোন বা PC-তে ঢুকুন (একসাথে কয়েকটা)</b><div class="muted">আগে ওই যন্ত্রের "ডিভাইস অ্যাক্সেস" পাতায় অ্যাক্সেস চালু করুন।</div>
           <div class="frow"><button class="btn" id="sdmxAccFind">কাছের যন্ত্র খুঁজুন</button><span class="sdmx-found" id="sdmxAccFound"></span></div>
           <div class="frow"><span class="lbl">ঠিকানা</span><input id="sdmxAccAddr" class="in" placeholder="192.168.0.5"><button class="btn green" id="sdmxAccGo">যুক্ত হন</button></div>

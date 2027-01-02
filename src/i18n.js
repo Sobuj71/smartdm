@@ -29,7 +29,7 @@
     'নিজের আরেকটা ফোন বা কম্পিউটারের ফাইল দেখা': 'Browse files on your other phone or computer',
     'নিজের আরেকটা ফোন বা কম্পিউটারের ফাইল দেখা, নামানো আর তোলা। একই Wi-Fi বা হটস্পটে থাকতে হবে।': 'Browse, download and upload files on your other phone or computer. Both must be on the same Wi-Fi or hotspot.',
     'এই কম্পিউটারে অ্যাক্সেস নিতে দিন': 'Let a device into this computer',
-    'চালু থাকলেও প্রতিবার আপনার অনুমতি লাগে। দেখা যায় Desktop, Downloads, Documents, Pictures, Videos, Music আর C: বাদে অন্য ড্রাইভ।': 'You are asked every time. Visible: Desktop, Downloads, Documents, Pictures, Videos, Music and drives other than C:.',
+    'চালু থাকলেও প্রতিবার আপনার অনুমতি লাগে। যাকে অনুমতি দেবেন সে C: সহ সব ড্রাইভ, অর্থাৎ এই কম্পিউটারের প্রায় সব ফাইল দেখতে পাবে।': 'You are asked every time. Whoever you allow can see all drives including C:, that is, almost every file on this computer.',
     'অন্য ফোন বা PC-তে ঢুকুন': 'Open another phone or PC',
     'আগে ওই যন্ত্রের "ডিভাইস অ্যাক্সেস" পাতায় অ্যাক্সেস চালু করুন।': 'First turn access on in "Device access" on that device.',
     'যুক্ত হন': 'Connect',

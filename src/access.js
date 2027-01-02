@@ -42,10 +42,10 @@ function defaultRoots() {
     const dir = path.join(home, id);
     try { if (fs.statSync(dir).isDirectory()) out.push({ id, name, dir }); } catch (e) { /* নেই */ }
   }
-  if (process.platform === 'win32') { // C: বাদে অন্য ড্রাইভ (D:, E: ...)
-    for (const l of 'DEFGHIJKLMNOPQRSTUVWXYZ') {
+  if (process.platform === 'win32') { // This PC-র মতো সব লোকাল ড্রাইভ (C:, D:, E: ...)
+    for (const l of 'CDEFGHIJKLMNOPQRSTUVWXYZ') {
       const dir = l + ':\\';
-      try { if (fs.statSync(dir).isDirectory()) out.push({ id: 'drive' + l, name: l + ': ড্রাইভ', dir }); } catch (e) { /* নেই */ }
+      try { if (fs.statSync(dir).isDirectory()) out.push({ id: 'drive' + l, name: l + ': ড্রাইভ', dir, noKinds: l === 'C' }); } catch (e) { /* নেই */ }
     }
   }
   return out;
@@ -92,7 +92,8 @@ function listKind(roots, kind) {
       found.push({ dir: false, size: st.size, id: encodeURIComponent(at), name: e.name, t: st.mtimeMs });
     }
   };
-  for (const r of roots) walk(r.dir, r.id, 0);
+  // C:-র সিস্টেম ফাইল "ছবি-ভিডিও" তালিকায় ঘাঁটা হয় না; সেখানকার নিজের ফোল্ডারগুলো আগেই আছে
+  for (const r of roots) if (!r.noKinds) walk(r.dir, r.id, 0);
   return found.sort((a, b) => b.t - a.t).slice(0, MAX_LIST);
 }
 // "@ধরন/id" থেকে আসল ফাইল; ভাগ করা ফোল্ডারের বাইরে যাওয়া যায় না
