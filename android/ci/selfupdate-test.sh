@@ -43,6 +43,7 @@ adb wait-for-device
 adb shell settings put system screen_off_timeout 1800000
 adb shell svc power stayon true
 adb shell input keyevent 82
+adb shell settings put global hide_error_dialogs 1   # ধীর ইমুলেটরের লঞ্চারের "isn't responding" বাক্স যেন পর্দা না ঢাকে
 FAIL=0
 echo fail > /tmp/mode
 python3 -I "$(dirname "$0")/update-server.py" "$NEW" /tmp/mode & SERVER=$!
