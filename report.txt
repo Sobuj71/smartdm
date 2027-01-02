@@ -1,0 +1,56 @@
+phone 1 booted
+phone 2 booted
+phone 3 booted
+phone 4 booted
+install 1 OK
+access on 1 OK
+install 2 OK
+access on 2 OK
+install 3 OK
+access on 3 OK
+install 4 OK
+access on 4 OK
+link phone 1 -> phone 2 ok 
+link phone 1 -> phone 3 ok 
+link phone 1 -> phone 4 FAILED --------- beginning of main
+01-02 17:48:33.324  2283  2375 W SmartDM : ACCESS connect com.mohammadia.smartdm.AccessCore$Fail: unreachable
+
+link phone 2 -> phone 1 ok 
+link phone 2 -> phone 3 ok 
+link phone 2 -> phone 4 FAILED --------- beginning of main
+01-02 17:50:41.464  2275  2506 W SmartDM : ACCESS connect com.mohammadia.smartdm.AccessCore$Fail: unreachable
+
+link phone 3 -> phone 1 ok 
+link phone 3 -> phone 2 ok 
+link phone 3 -> phone 4 FAILED --------- beginning of main
+01-02 17:52:57.140  2282  2657 W SmartDM : ACCESS connect com.mohammadia.smartdm.AccessCore$Fail: unreachable
+
+link phone 4 -> phone 1 FAILED --------- beginning of main
+01-02 17:53:55.437  2982  2982 I SmartDM : HUB loaded items=0 done=0
+01-02 17:53:55.760  2982  2999 I SmartDM : GATE open
+01-02 17:54:33.618  3026  3026 I SmartDM : HUB loaded items=0 done=0
+01-02 17:54:33.775  3026  3043 I SmartDM : GATE open
+
+link phone 4 -> phone 2 ok 
+link phone 4 -> phone 3 ok 
+12 LINKS FAILED 8
+phone 1 still shares with 3 FAILED 2
+phone 1 holds 3 named devices FAILED {'Android SDK built for x86_64-6ADE', 'Android SDK built for x86_64-FDCF'}
+phone 2 still shares with 3 OK
+phone 2 holds 3 named devices FAILED {'Android SDK built for x86_64-D480', 'Android SDK built for x86_64-6ADE'}
+phone 3 still shares with 3 OK
+phone 3 holds 3 named devices FAILED {'Android SDK built for x86_64-D480', 'Android SDK built for x86_64-FDCF'}
+phone 4 still shares with 3 FAILED 0
+phone 4 holds 3 named devices FAILED set()
+names ['Android SDK built for x86_64-6ADE', 'Android SDK built for x86_64-D480', 'Android SDK built for x86_64-FDCF']
+NOT FOUND on phone 1 ^Download \(1\)$ ['Android SDK built for x86_64-6ADE', 'Disconnect', 'Phone storage / Download', '✔', 'marker-3.bin', '3.0 MB', 'Upload', 'Download (1)']
+phone 1 downloads from another phone FAILED ['marker-3.bin']
+NOT FOUND on phone 2 ^Download \(1\)$ ['Android SDK built for x86_64-D480', 'Disconnect', 'Phone storage / Download', '✔', 'marker-1.bin', '3.0 MB', 'Upload', 'Download (1)']
+phone 2 downloads from another phone FAILED ['marker-1.bin']
+NOT FOUND on phone 3 ^Download \(1\)$ ['Android SDK built for x86_64-D480', 'Disconnect', 'Phone storage / Download', '✔', 'marker-1.bin', '3.0 MB', 'Upload', 'Download (1)']
+phone 3 downloads from another phone FAILED ['marker-1.bin']
+NOT FOUND on phone 4 ^Open .*-[0-9A-F]{4}$ ['Send / Receive', 'Send files', 'Below: files downloaded or received with SmartDM.', 'Send files', 'Accounts and sources', 'Browse, download and upload files on your other phone or PC until you close it', 'Accounts and sources', 'Downloads', 'Browser', 'Share', 'Settings']
+phone 1 sends to phone 2 OK
+phone 1 sends to phone 3 OK
+NOT FOUND on phone 4 ^accept$ ['Gallery', 'Phone', 'Messaging', 'WebView Browser Tester', 'Camera']
+phone 1 sends to phone 4 FAILED 
