@@ -196,6 +196,8 @@ function setup({ manager, opt, saveCfg, openAddWindow, openPopup, icon, showWin 
     if (r.ok) picked.length = 0;
     return r;
   });
+  // "যুক্ত হন": পাঠানোর আগে ঠিকানা আর কোড ঠিক আছে কিনা দেখা
+  ipcMain.handle('dm:shareCheck', async (e, target) => { const { h } = await reach(target || {}); return h.ok ? { ok: true, name: h.name } : { ok: false, error: h.error }; });
   ipcMain.handle('dm:shareText', async (e, targets, text) => {
     text = String(text || '').trim().slice(0, 20000);
     if (!text || !Array.isArray(targets) || !targets.length) return { ok: false, error: 'empty' };

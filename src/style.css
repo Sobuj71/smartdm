@@ -494,6 +494,7 @@ html[lang=en] .c-name{width:26%}html[lang=en] .c-cat{width:11%}html[lang=en] .c-
 .sdmx-closed div { flex: 1; } .sdmx-closed small { display: block; margin-top: 2px; }
 .side-link.on { background: var(--accent-soft); color: var(--ink); font-weight: 600; }
 .sdmx-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.sdmx-start:not(.picked) .btn { padding: 34px 10px; font-size: 20px; border-radius: 18px; }
 .sdmx-found { display: flex; flex-wrap: wrap; gap: 6px; margin-left: 8px; }
 .sdmx-panels { display: grid; gap: 10px; }
 .sdmx-drop { border: 1.5px dashed var(--line); border-radius: 14px; padding: 18px; text-align: center; opacity: .8; margin: 10px 0; }

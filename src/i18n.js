@@ -4,6 +4,12 @@
 (function () {
   const page = typeof document !== 'undefined'; // main process থেকেও require করা হয় (ট্রে, নোটিফিকেশন)
   const D = {
+    'এই ফোনে ফাইল পাঠাতে পারবেন। ফোনের ফাইল দেখতে "ডিভাইস অ্যাক্সেস" খুলুন।': 'You can send files to this phone. To browse its files, open "Device access".',
+    '১. যন্ত্রের সাথে যুক্ত হন': '1. Connect to a device',
+    '২. ফাইল বাছুন': '2. Choose files',
+    'যুক্ত আছে': 'Connected',
+    'অন্য যন্ত্র বাছুন': 'Choose another device',
+    'মেসেজ': 'Messages',
     'ছবি-ভিডিও': 'Media',
     'বড় করুন': 'Enlarge',
     'ছোট করুন': 'Shrink',

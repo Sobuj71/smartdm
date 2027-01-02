@@ -552,7 +552,7 @@ public class TabShare {
         box.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(16), Ui.dp(8));
         ScrollView sv = new ScrollView(a);
         sv.addView(box);
-        AlertDialog dlg = new AlertDialog.Builder(a).setTitle(only.isEmpty() ? T.s("sh_history") : only).setView(sv)
+        AlertDialog dlg = new AlertDialog.Builder(a).setTitle(only.isEmpty() ? T.s("sh_msg") : only).setView(sv)
                 .setPositiveButton(T.s("ok"), null)
                 .setNegativeButton(T.s("sh_history_clear"), (d, w) -> { ShareLog.clear(a); build(); }).create();
         if (peers.size() > 1 || !only.isEmpty()) {
@@ -563,7 +563,7 @@ public class TabShare {
         int shown = 0;
         for (int i = all.size() - 1; i >= 0 && shown < 60; i--) {   // নতুনটা ওপরে
             org.json.JSONObject o = all.get(i);
-            if (!only.isEmpty() && !only.equals(o.optString("peer"))) continue;
+            if (o.optString("text").isEmpty() || !only.isEmpty() && !only.equals(o.optString("peer"))) continue;   // শুধু মেসেজ; ফাইল থাকে ডাউনলোড পাতায়
             shown++;
             boolean in = o.optBoolean("in");
             String text = o.optString("text"), name = o.optString("name"), uri = o.optString("uri");

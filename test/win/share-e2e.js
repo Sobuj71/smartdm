@@ -91,7 +91,9 @@ async function connect() {
 
     await run(`document.querySelector('#sdmxModeSend').click(); document.querySelector('#sdmxPick').click()`);
     await until(`document.querySelector('#sdmxPicked').textContent.includes('1')`, 'picked');
-    await run(`document.querySelector('#sdmxToAddr').value = '127.0.0.1:6900'; document.querySelector('#sdmxToCode').value = 'wxyz-6789'; document.querySelector('#sdmxSendGo').click()`);
+    await run(`document.querySelector('#sdmxToAddr').value = '127.0.0.1:6900'; document.querySelector('#sdmxToCode').value = 'wxyz-6789'; document.querySelector('#sdmxJoin').click()`);
+    await until(`!document.querySelector('#sdmxStep2').hidden`, 'connected');
+    await run(`document.querySelector('#sdmxSendGo').click()`);
     await until(mid('#sdmxOut'), 'sending progress');
     await shot('5-sending.png');
     console.log('PASS sending progress shows');
@@ -114,18 +116,9 @@ async function connect() {
     await run(`document.querySelector('#sdmxAccept').click()`);
     assert.strictEqual((await asked).accepted, true);
     console.log('PASS the PC asks before connecting');
-    await until(`document.querySelectorAll('#sdmxGrid .sdmx-tile').length === 8`, 'list');
-    await run(`document.querySelector('#sdmxGrid').scrollIntoView()`);
-    await until(`document.querySelectorAll('#sdmxGrid .sdmx-pic img').length >= 3`, 'thumbs');
-    await run(`(() => { const t = document.querySelectorAll('#sdmxGrid .sdmx-tile'); t[0].click(); t[1].click(); document.querySelector('#sdmxPage').scrollTop = 0; })()`);
-    await sleep(300); await shot('7-phone-photos.png');
-    await run(`document.querySelector('#sdmxGet').click()`);
-    await until(`document.querySelector('#sdmxLink').hidden && !document.querySelector('#sdmxClosed').hidden`, 'closed after download');
-    assert.strictEqual(sha(path.join(dl, 'IMG_1001.png')), sha(shots[0].path));
-    assert(fs.existsSync(path.join(dl, 'IMG_1002.png')));
-    console.log('PASS the PC sees the phone photos and downloads the chosen ones');
-    await sleep(500); await shot('8-downloaded.png');
-    console.log('PASS the connection closes by itself after the download');
+    await until(`!document.querySelector('#sdmxLink').hidden`, 'linked');
+    assert(!(await run(`!!document.querySelector('#sdmxGrid')`)), 'the file page must not browse the phone');
+    await sleep(500); await shot('7-linked.png');
     const relink = async () => {
       const a = fetch('http://127.0.0.1:6801/connect', { method: 'POST', headers: { 'X-SmartDM-Code': 'ABCD2345' }, body: JSON.stringify({ name: 'Galaxy A54', port: 6898, token }) }).then((r) => r.json());
       await until(`document.querySelector('#sdmxAsk').open`, 'ask again');
@@ -133,12 +126,6 @@ async function connect() {
       assert.strictEqual((await a).accepted, true);
       await until(`!document.querySelector('#sdmxLink').hidden`, 'linked again');
     };
-    await relink();
-    await run(`document.querySelector('#sdmxKinds [data-k="docs"]').click()`);
-    await until(`document.querySelectorAll('#sdmxGrid .sdmx-tile').length === 2`, 'docs');
-    await run(`document.querySelector('#sdmxPage').scrollTop = 0`);
-    await sleep(500); await shot('9-phone-docs.png');
-    console.log('PASS the PC lists the phone documents');
     // ফোন থেকে দুটো ফাইল: প্রথমটার পরও যুক্ত, দুটোই এলে বন্ধ
     const two = [{ name: 'a.bin', size: pic.length }, { name: 'b.bin', size: pic.length }];
     for (const n of two) fs.writeFileSync(path.join(profile, n.name), pic);

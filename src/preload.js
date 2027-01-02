@@ -111,6 +111,7 @@ contextBridge.exposeInMainWorld('dm', {
   sharePick: (clear, folder) => ipcRenderer.invoke('dm:sharePick', clear, folder),
   // টেনে এনে ছাড়া ফাইল/ফোল্ডার: পথ শুধু আসল File থেকেই পাওয়া যায়
   shareDrop: (files) => ipcRenderer.invoke('dm:shareAdd', Array.from(files, (f) => webUtils.getPathForFile(f)).filter(Boolean)),
+  shareCheck: (target) => ipcRenderer.invoke('dm:shareCheck', target),
   shareSend: (targets) => ipcRenderer.invoke('dm:shareSend', targets),
   shareText: (targets, text) => ipcRenderer.invoke('dm:shareText', targets, text),
   shareLinkTarget: () => ipcRenderer.invoke('dm:shareTextTargetLink'),
