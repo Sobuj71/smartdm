@@ -1,0 +1,42 @@
+name: Four phones test
+on:
+  push:
+    branches: ['fix/four-phones']
+    paths: ['android/**', 'src/access.js', '.github/workflows/four-phones-test.yml']
+permissions:
+  contents: write
+jobs:
+  four:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: APK (debug)
+        working-directory: android
+        run: ./gradlew --no-daemon assembleDebug
+      - name: KVM চালু
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: চারটা ইমুলেটর ফোন
+        run: |
+          SDK=$ANDROID_HOME
+          export PATH="$SDK/platform-tools:$SDK/emulator:$SDK/cmdline-tools/latest/bin:$PATH"
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "system-images;android-34;default;x86_64" "emulator" "platform-tools" > /dev/null
+          for i in 1 2 3 4; do echo no | avdmanager create avd -n p$i -k "system-images;android-34;default;x86_64" -d pixel_4 > /dev/null; done
+          for i in 1 2 3 4; do
+            nohup emulator -avd p$i -port $((5552 + i * 2)) -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -memory 2048 -cores 1 -camera-back none > /tmp/emu$i.log 2>&1 &
+            sleep 20
+          done
+          python3 android/ci/four-phones.py android/app/build/outputs/apk/debug/app-x86_64-debug.apk screens
+      - name: ছবি ও ফল রাখা
+        if: always()
+        run: |
+          mkdir -p screens && cd screens && git init -q -b p && git config user.name "github-actions" && git config user.email "github-actions@users.noreply.github.com"
+          git add -A && git commit -q -m "Four phones ${GITHUB_SHA}" && git push -f "https://x-access-token:${{ github.token }}@github.com/${GITHUB_REPOSITORY}.git" HEAD:refs/heads/four-phones-preview
