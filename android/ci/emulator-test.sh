@@ -433,7 +433,9 @@ if [ "$SUITE" = "pc" ]; then
   adb logcat -c
   node android/ci/screen.js "$OUT" > /tmp/screen.log 2>&1 &
   SCR=$!
-  wait_log "ACCESS asked" 30; sleep 3; shot 110b-screen-ask 2; tap_text "^allow$" 20; shot 110c-screen-after-allow 1
+  wait_log "ACCESS asked" 30; sleep 3
+  for i in 1 2 3 4 5; do adb shell input swipe 540 600 540 1800 200; sleep 1; done   # অনুমতির কার্ড পাতার উপরে থাকে
+  shot 110b-screen-ask 2; tap_text "^allow$" 20; shot 110c-screen-after-allow 1
   wait $SCR
   cat /tmp/screen.log | tee -a "$REPORT"
   if grep -q "CONTROL OK" /tmp/screen.log; then log "PC SEES AND CONTROLS PHONE OK"; else log "SCREEN FAILED: $(adb logcat -d -s SmartDM:* | grep -E 'SCREEN|ACCESS' | tail -5 | cut -c1-200)"; FAIL=1; fi
