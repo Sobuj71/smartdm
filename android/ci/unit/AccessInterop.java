@@ -33,11 +33,21 @@ public class AccessInterop {
                 }
                 public byte[] thumb(String kind, String id) { return "THUMB".getBytes(); }
             };
+            h[0].setPassword("phone-secret-99");
             h[0].start(s);
             System.out.println("PORT " + s.getLocalPort());
             System.out.flush();
             Thread.sleep(60000);
             return;
+        }
+        if (args[0].equals("password")) {
+            AccessCore.Client p = AccessCore.Client.connect(u -> (HttpURLConnection) u.openConnection(), args[1], "Java Phone", "phone", code -> { System.out.println("ASKED"); System.exit(1); }, args[2]);
+            StringBuilder got = new StringBuilder();
+            for (AccessCore.Entry e : p.list("Desktop")) got.append(e.name).append('|');
+            System.out.println("LIST " + got);
+            p.close();
+            System.out.println("DONE");
+            System.exit(0);
         }
         AccessCore.Client c = AccessCore.Client.connect(u -> (HttpURLConnection) u.openConnection(), args[1], "Java Phone", "phone", code -> { System.out.println("CODE " + code); System.out.flush(); });
         File work = new File(args[2]);

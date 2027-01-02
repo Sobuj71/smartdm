@@ -55,6 +55,19 @@ const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest
   h.end(s.id);
   await assert.rejects(c.list('Desktop'), /closed/);
   console.log('PASS closing on the accessed side cuts access at once');
+  // পাসওয়ার্ডে ঢোকা: অনুমতি চাওয়া হয় না, ভুলে আটকায়, সব বাতিল করা যায়
+  assert.throws(() => h.setPassword('short'), /weak/);
+  h.setPassword('অনেক-বড়-পাসওয়ার্ড');
+  let asked = false;
+  const p1 = await access.connect(addr, { password: 'অনেক-বড়-পাসওয়ার্ড', onCode: () => { asked = true; } });
+  assert(!asked && h.state().sessions.some((x) => x.pw));
+  assert((await p1.list('Desktop')).length);
+  for (let i = 0; i < 5; i++) await assert.rejects(access.connect(addr, { password: 'wrong-password' }), /password/);
+  await assert.rejects(access.connect(addr, { password: 'অনেক-বড়-পাসওয়ার্ড' }), /locked/);
+  console.log('PASS password access; wrong tries lock it');
+  await p1.revoke();
+  assert(!h.hasPassword() && h.state().sessions.length === 0);
+  console.log('PASS revoke all from the other device');
   await h.stop();
 
   // চার যন্ত্র (২ ফোন, ল্যাপটপ, PC): প্রত্যেকে বাকি তিনটায় যুক্ত, সব কপি একসাথে
@@ -108,6 +121,9 @@ const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest
     const name = await pc.upload(f, 'Phone');
     assert.strictEqual(sha(path.join(desk, name)), sha(big));
     await assert.rejects(pc.list('Phone/..'), /path/);
+    const pw = await access.connect('127.0.0.1:' + port, { password: 'phone-secret-99', onCode: () => assert.fail('asked') });
+    assert((await pw.list('Phone')).length);
+    await assert.rejects(access.connect('127.0.0.1:' + port, { password: 'nope-nope-nope' }), /password/);
     const photos = await pc.list('@photos');
     assert.deepStrictEqual(photos.map((f) => f.name), ['a.jpg']);
     assert.strictEqual(sha(await pc.download('@photos/' + photos[0].id, work, 'a.jpg')), sha(big));
@@ -120,6 +136,10 @@ const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest
   let shown = '';
   h = access.createHost({ roots: [{ id: 'Desktop', name: 'Desktop', dir: desk }], port: 0, host: '127.0.0.1', findPort: 0, onAsk: () => setTimeout(() => { const a = h.state().ask; shown = a.sas; h.answer(a.id, true); }, 50) });
   await h.start();
+  h.setPassword('laptop-secret-99');
+  const jp = java('password', '127.0.0.1:' + h.port(), 'laptop-secret-99');
+  try { await until(jp, /DONE/); assert(/LIST .*Desktop|LIST .+/.test(jp.text), jp.text); console.log('PASS phone (Java client) enters the PC by password'); } finally { jp.kill(); }
+  h.setPassword(null);
   const j = java('client', '127.0.0.1:' + h.port(), work);
   try {
     await until(j, /DONE/);
@@ -128,5 +148,6 @@ const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest
     assert.strictEqual(sha(path.join(desk, j.text.match(/UP (.+)/)[1].trim())), sha(big));
     assert.strictEqual(h.state().sessions.length, 0);
     console.log('PASS phone (Java client) opens the PC');
+    // ফোনের পাসওয়ার্ড দিয়ে PC ঢোকে, আর PC-র পাসওয়ার্ড দিয়ে ফোন
   } finally { j.kill(); await h.stop(); }
 })().catch((e) => { console.error('FAIL', e); process.exit(1); });

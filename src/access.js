@@ -51,6 +51,11 @@ function defaultRoots() {
   return out;
 }
 
+// পাসওয়ার্ডে ঢোকা: পাসওয়ার্ড কখনো তারে যায় না; দুই পক্ষ এই সংযোগের চাবির ওপর প্রমাণ দেয়
+const verifier = (password, salt) => crypto.pbkdf2Sync(Buffer.from(String(password), 'utf8'), salt, 150000, 32, 'sha256');
+const proof = (v, side, key) => crypto.createHmac('sha256', v).update(side).update(key).digest('hex');
+const MIN_PASSWORD = 8, TRIES = 5, LOCK_MS = 10 * 60000;
+
 const badPart = (s) => !s || s === '.' || s === '..' || s.startsWith('.') || /[\\/\0:]/.test(s);
 function resolve(roots, p) {
   const [id, ...parts] = String(p || '').split('/').filter((x) => x !== '');
@@ -115,8 +120,17 @@ function freePath(dir, name) {
 
 // ===== যে যন্ত্রে ঢোকা হয় =====
 // onAsk: অনুমতি চাই; onChange: অবস্থা বদলেছে
-function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {}, port = PORT, host = '0.0.0.0', findPort = FIND_PORT, kind = 'pc', name = os.hostname().slice(0, 40), askMs = ASK_MS, thumb = null } = {}) {
+function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {}, port = PORT, host = '0.0.0.0', findPort = FIND_PORT, kind = 'pc', name = os.hostname().slice(0, 40), askMs = ASK_MS, thumb = null, onLocked = () => {}, onRevoke = () => {}, lockMs = LOCK_MS } = {}) {
   let server = null, finder = null, ask = null;
+  let secretPw = null, wrong = 0, lockedUntil = 0; // { salt, v }
+  const setPassword = (p) => {
+    wrong = 0; lockedUntil = 0;
+    if (!p) { secretPw = null; return; }
+    if ([...String(p)].length < MIN_PASSWORD) throw new Error('weak');
+    const salt = crypto.randomBytes(16); secretPw = { salt, v: verifier(p, salt) };
+  };
+  // সব অনুমতি বাতিল: পাসওয়ার্ড মুছে যায়, সব সংযোগ কেটে যায়
+  const revokeAll = (keep) => { setPassword(null); for (const id of [...sessions.keys()]) if (id !== keep) end(id); onRevoke(); onChange(); };
   const pairs = new Map(), sessions = new Map();
 
   const closeUploads = (s) => { for (const u of s.ups.values()) { try { fs.closeSync(u.fd); } catch (e) { /* ignore */ } fs.rmSync(u.part, { force: true }); } s.ups.clear(); };
@@ -188,13 +202,17 @@ function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {
           if (pairs.size >= 8) return say(429, '');
           const ecdh = crypto.createECDH('prime256v1'), pub = ecdh.generateKeys(), id = crypto.randomBytes(16).toString('hex');
           pairs.set(id, { commit, ecdh, pub, t: Date.now() });
-          return say(200, form({ id, pub: pub.toString('base64'), name, kind }));
+          return say(200, form({ id, pub: pub.toString('base64'), name, kind, ...(secretPw ? { pw: secretPw.salt.toString('hex') } : {}) }));
         }
         if (url.pathname === '/a/reveal') { // ধাপ ২: আসল চাবি; ছাপ না মিললে বাতিল
           const q = unform(body), p = pairs.get(q.id), a = Buffer.from(q.pub || '', 'base64');
           if (!p || p.key || sha(a).toString('hex') !== p.commit) { pairs.delete(q.id); return say(403, ''); }
-          if (ask) return say(423, ''); // একবারে একটাই অনুরোধ
+          if (q.auth !== '1' && ask) return say(423, ''); // একবারে একটাই অনুরোধ
           p.key = keyOf(p.ecdh.computeSecret(a), a, p.pub);
+          if (q.auth === '1') { // পাসওয়ার্ড দিয়ে: অনুমতি চাওয়ার জানালা লাগে না
+            p.who = { name: String(q.name || '').slice(0, 40), kind: q.kind === 'phone' ? 'phone' : 'pc' };
+            return say(200, form({ ok: 1 }));
+          }
           const me = ask = { id: q.id, name: String(q.name || '').slice(0, 40), kind: q.kind === 'phone' ? 'phone' : 'pc', ip: String(req.socket.remoteAddress || '').replace(/^::ffff:/, ''), sas: sasOf(p.key), waiting: [] };
           me.answer = (yes) => {
             if (ask !== me) return;
@@ -208,6 +226,21 @@ function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {
           say(200, form({ ok: 1 }));
           onAsk(); return onChange();
         }
+        if (url.pathname === '/a/auth') {
+          const q = unform(body), p = pairs.get(q.id);
+          pairs.delete(q.id); // প্রতিটা চেষ্টা আলাদা জোড়ায়
+          if (!p || !p.who || !secretPw) return say(403, '');
+          if (Date.now() < lockedUntil) return say(429, '');
+          const want = Buffer.from(proof(secretPw.v, 'c', p.key)), got = Buffer.from(String(q.proof || ''));
+          if (want.length !== got.length || !crypto.timingSafeEqual(want, got)) {
+            if (++wrong >= TRIES) { wrong = 0; lockedUntil = Date.now() + lockMs; onLocked(p.who.name); }
+            return say(403, '');
+          }
+          wrong = 0;
+          sessions.set(q.id, { id: q.id, key: p.key, name: p.who.name, kind: p.who.kind, ip: String(req.socket.remoteAddress || '').replace(/^::ffff:/, ''), seq: 0, ups: new Map(), since: Date.now(), pw: true });
+          say(200, form({ proof: proof(secretPw.v, 's', p.key) }));
+          return onChange();
+        }
         if (url.pathname === '/a/wait') {
           const id = url.searchParams.get('id'), p = pairs.get(id);
           const done = (yes) => { pairs.delete(id); say(200, form({ accepted: yes ? 1 : 0 })); };
@@ -220,10 +253,11 @@ function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {
           let m; try { m = open(s.key, `q:${id}:${seq}`, body); } catch (e) { return say(403, ''); }
           s.seq = seq;
           let out;
-          if (m.head.op === 'bye') out = [{ ok: 1 }];
+          if (m.head.op === 'bye' || m.head.op === 'revoke') out = [{ ok: 1 }];
           else { try { out = await rpc(s, m.head, m.data); } catch (e) { out = [{ ok: 0, error: /^(path|full|busy|offset|short)$/.test(e.message) ? e.message : e.code === 'EACCES' || e.code === 'EPERM' ? 'denied' : 'failed' }]; } }
           say(200, seal(s.key, `r:${id}:${seq}`, out[0], out[1]));
-          if (m.head.op === 'bye') end(id);
+          if (m.head.op === 'revoke') revokeAll(id);
+          if (m.head.op === 'bye' || m.head.op === 'revoke') end(id);
           return;
         }
         say(404, '');
@@ -257,12 +291,15 @@ function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {
       onChange();
     },
     end,
+    setPassword,
+    revokeAll: () => revokeAll(null),
+    hasPassword: () => !!secretPw,
     answer(id, yes) { if (ask && ask.id === id) ask.answer(!!yes); },
     port: () => (server ? server.address().port : 0),
     state: () => ({
       on: !!server, name, addrs: server ? lanAddrs() : [],
       ask: ask ? { id: ask.id, name: ask.name, ip: ask.ip, sas: ask.sas, kind: ask.kind } : null,
-      sessions: [...sessions.values()].map((s) => ({ id: s.id, name: s.name, kind: s.kind, ip: s.ip, since: s.since })),
+      sessions: [...sessions.values()].map((s) => ({ id: s.id, name: s.name, kind: s.kind, ip: s.ip, since: s.since, pw: !!s.pw })),
     }),
   };
 }
@@ -284,7 +321,7 @@ function post(addr, pathAndQuery, body, { timeout = 30000, signal } = {}) {
 }
 
 // onCode: অন্য পর্দার সাথে মিলিয়ে দেখার নম্বর। ফল: সংযোগ, নইলে ত্রুটি (refused/busy/unreachable)
-async function connect(addr, { name = os.hostname().slice(0, 40), kind = 'pc', onCode = () => {}, signal } = {}) {
+async function connect(addr, { name = os.hostname().slice(0, 40), kind = 'pc', onCode = () => {}, signal, password = '' } = {}) {
   const ecdh = crypto.createECDH('prime256v1'), pub = ecdh.generateKeys();
   const call = async (p, body, o) => {
     let r; try { r = await post(addr, p, body, { signal, ...o }); } catch (e) { throw new Error('unreachable'); }
@@ -294,10 +331,19 @@ async function connect(addr, { name = os.hostname().slice(0, 40), kind = 'pc', o
   };
   const a = await call('/a/pair', form({ commit: sha(pub).toString('hex') }), { timeout: 8000 });
   const theirs = Buffer.from(a.pub, 'base64'), key = keyOf(ecdh.computeSecret(theirs), pub, theirs);
-  await call('/a/reveal', form({ id: a.id, pub: pub.toString('base64'), name, kind }), { timeout: 8000 });
-  onCode(sasOf(key));
-  const w = await call('/a/wait?id=' + a.id, '', { timeout: ASK_MS + 10000 });
-  if (w.accepted !== '1') throw new Error('refused');
+  const byPassword = !!password && !!a.pw;
+  await call('/a/reveal', form({ id: a.id, pub: pub.toString('base64'), name, kind, ...(byPassword ? { auth: 1 } : {}) }), { timeout: 8000 });
+  if (byPassword) {
+    const v = verifier(password, Buffer.from(a.pw, 'hex'));
+    let r; try { r = await post(addr, '/a/auth', form({ id: a.id, proof: proof(v, 'c', key) }), { signal, timeout: 15000 }); } catch (e) { throw new Error('unreachable'); }
+    if (r.status === 429) throw new Error('locked');
+    if (r.status !== 200) throw new Error('password');
+    if (unform(r.body.toString('utf8')).proof !== proof(v, 's', key)) throw new Error('password'); // অন্য যন্ত্রও পাসওয়ার্ড জানে কিনা
+  } else {
+    onCode(sasOf(key));
+    const w = await call('/a/wait?id=' + a.id, '', { timeout: ASK_MS + 10000 });
+    if (w.accepted !== '1') throw new Error('refused');
+  }
 
   let seq = 0, queue = Promise.resolve(), dead = false;
   const rpc = (head, data) => {
@@ -325,6 +371,7 @@ async function connect(addr, { name = os.hostname().slice(0, 40), kind = 'pc', o
     name: String(a.name || '').slice(0, 40), kind: a.kind === 'phone' ? 'phone' : 'pc', addr,
     dead: () => dead,
     ping: () => rpc({ op: 'ping' }),
+    revoke: async () => { await rpc({ op: 'revoke' }); dead = true; },
     list: async (p = '') => decodeList((await rpc({ op: 'list', path: p })).data),
     thumb: async (p) => (await rpc({ op: 'thumb', path: p })).data,
     async download(remote, localDir, wanted, { onProgress = () => {}, signal: stop } = {}) {
@@ -376,4 +423,4 @@ function find({ ms = 1500, findPort = FIND_PORT, targets = broadcasts(), self = 
   });
 }
 
-module.exports = { listKind, createHost, connect, find, listDir, resolve, defaultRoots, seal, open, encodeList, decodeList, PORT, FIND_PORT };
+module.exports = { MIN_PASSWORD, listKind, createHost, connect, find, listDir, resolve, defaultRoots, seal, open, encodeList, decodeList, PORT, FIND_PORT };

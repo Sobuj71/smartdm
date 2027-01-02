@@ -116,6 +116,39 @@ final class AccessCore {
         return "000000".substring(s.length()) + s;
     }
 
+    // ---------- পাসওয়ার্ডে ঢোকা (পিসির access.js-এর মতো) ----------
+
+    static final int MIN_PASSWORD = 8, TRIES = 5;
+
+    private static byte[] hmac(byte[] key, byte[]... parts) throws Exception {
+        javax.crypto.Mac m = javax.crypto.Mac.getInstance("HmacSHA256");
+        m.init(new SecretKeySpec(key, "HmacSHA256"));
+        for (byte[] p : parts) m.update(p);
+        return m.doFinal();
+    }
+
+    /** PBKDF2-HMAC-SHA256, ১৫০০০০ বার; Android 7-এও চলে */
+    private static byte[] verifier(String password, byte[] salt) throws Exception {
+        byte[] pw = bytes(password);
+        javax.crypto.Mac m = javax.crypto.Mac.getInstance("HmacSHA256");
+        m.init(new SecretKeySpec(pw, "HmacSHA256"));
+        m.update(salt);
+        byte[] u = m.doFinal(new byte[]{0, 0, 0, 1}), out = u.clone();
+        for (int i = 1; i < 150000; i++) {
+            u = m.doFinal(u);
+            for (int k = 0; k < 32; k++) out[k] ^= u[k];
+        }
+        return out;
+    }
+
+    private static String proof(byte[] v, String side, byte[] key) throws Exception { return hex(hmac(v, bytes(side), key)); }
+
+    private static byte[] unhex(String s) {
+        byte[] out = new byte[s.length() / 2];
+        for (int i = 0; i < out.length; i++) out[i] = (byte) Integer.parseInt(s.substring(i * 2, i * 2 + 2), 16);
+        return out;
+    }
+
     // ---------- চাবি (P-256) ----------
 
     private static KeyPair pair() throws Exception {
@@ -293,6 +326,7 @@ final class AccessCore {
         final String id, name, kind, ip;
         private final byte[] key;
         private long seq;
+        boolean pw;   // পাসওয়ার্ড দিয়ে ঢুকেছে
         private final HashMap<String, Up> ups = new HashMap<>();
         Session(String id, String name, String kind, String ip, byte[] key) { this.id = id; this.name = name; this.kind = kind; this.ip = ip; this.key = key; }
     }
@@ -308,6 +342,7 @@ final class AccessCore {
         KeyPair mine;
         byte[] key;
         volatile boolean accepted;
+        String who, whoKind;
         final long t = System.currentTimeMillis();
         Ask ask;
     }
@@ -320,6 +355,33 @@ final class AccessCore {
         final ConcurrentHashMap<String, Session> sessions = new ConcurrentHashMap<>();
         volatile Ask ask;
         volatile Library library;
+        private volatile byte[] salt, secretV;
+        private int wrong;
+        private long lockedUntil;
+        long lockMs = 10 * 60000;
+        /** পাঁচবার ভুল পাসওয়ার্ডে আটকালে; আর সব অনুমতি বাতিল হলে */
+        volatile Runnable onLocked, onRevoke;
+
+        synchronized void setPassword(String p) throws Exception {
+            wrong = 0;
+            lockedUntil = 0;
+            if (p == null || p.isEmpty()) { salt = secretV = null; return; }
+            if (p.codePointCount(0, p.length()) < MIN_PASSWORD) throw new Fail("weak");
+            byte[] s = unhex(randomHex(16));
+            secretV = verifier(p, s);
+            salt = s;
+        }
+
+        boolean hasPassword() { return salt != null; }
+
+        /** পাসওয়ার্ড মুছে সব সংযোগ কাটা */
+        void revokeAll(String keep) {
+            salt = secretV = null;
+            for (String id : new ArrayList<>(sessions.keySet())) if (!id.equals(keep)) end(id);
+            Runnable r = onRevoke;
+            if (r != null) r.run();
+            changed.run();
+        }
         private ServerSocket server;
         long askMs = 60000;
 
@@ -417,7 +479,9 @@ final class AccessCore {
                     p.mine = pair();
                     String id = randomHex(16);
                     pairs.put(id, p);
-                    say(out, 200, bytes(form("id", id, "pub", Base64.getEncoder().encodeToString(raw(p.mine)), "name", name, "kind", kind)));
+                    byte[] now = salt;
+                    String base = form("id", id, "pub", Base64.getEncoder().encodeToString(raw(p.mine)), "name", name, "kind", kind);
+                    say(out, 200, bytes(now == null ? base : base + "&pw=" + hex(now)));
                 } else if (path.equals("/a/reveal")) {
                     Map<String, String> m = unform(new String(body, StandardCharsets.UTF_8));
                     String id = str(m, "id");
@@ -425,9 +489,16 @@ final class AccessCore {
                     byte[] theirs = Base64.getDecoder().decode(str(m, "pub"));
                     synchronized (this) {
                         if (p == null || p.key != null || !hex(sha(theirs)).equals(p.commit)) { pairs.remove(id); say(out, 403); return; }
-                        if (ask != null) { say(out, 423); return; }
+                        boolean auth = str(m, "auth").equals("1");
+                        if (!auth && ask != null) { say(out, 423); return; }
                         p.key = sha(bytes("smartdm-access-1"), secret(p.mine, theirs), theirs, raw(p.mine));
                         String who = str(m, "name");
+                        if (auth) {
+                            p.who = who.length() > 40 ? who.substring(0, 40) : who;
+                            p.whoKind = str(m, "kind").equals("phone") ? "phone" : "pc";
+                            say(out, 200, bytes("ok=1"));
+                            return;
+                        }
                         p.ask = ask = new Ask(id, who.length() > 40 ? who.substring(0, 40) : who, str(m, "kind").equals("phone") ? "phone" : "pc", sock.getInetAddress().getHostAddress(), sas(p.key));
                     }
                     Ask a = p.ask;
@@ -436,6 +507,29 @@ final class AccessCore {
                     new Thread(() -> {
                         try { if (!a.latch.await(askMs, TimeUnit.MILLISECONDS)) answer(a.id, false); } catch (InterruptedException ignored) { }
                     }, "access-ask").start();
+                } else if (path.equals("/a/auth")) {
+                    Map<String, String> m = unform(new String(body, StandardCharsets.UTF_8));
+                    String id = str(m, "id");
+                    Pairing p = pairs.remove(id);   // প্রতিটা চেষ্টা আলাদা জোড়ায়
+                    byte[] v = secretV;
+                    if (p == null || p.who == null || v == null) { say(out, 403); return; }
+                    boolean locked = false;
+                    synchronized (this) {
+                        if (System.currentTimeMillis() < lockedUntil) { say(out, 429); return; }
+                        if (!MessageDigest.isEqual(bytes(proof(v, "c", p.key)), bytes(str(m, "proof")))) {
+                            if (++wrong >= TRIES) { wrong = 0; lockedUntil = System.currentTimeMillis() + lockMs; locked = true; }
+                            say(out, 403);
+                            Runnable l = onLocked;
+                            if (locked && l != null) l.run();
+                            return;
+                        }
+                        wrong = 0;
+                    }
+                    Session s = new Session(id, p.who, p.whoKind, sock.getInetAddress().getHostAddress(), p.key);
+                    s.pw = true;
+                    sessions.put(id, s);
+                    say(out, 200, bytes("proof=" + proof(v, "s", p.key)));
+                    changed.run();
                 } else if (path.equals("/a/wait")) {
                     String id = str(query, "id");
                     Pairing p = pairs.get(id);
@@ -447,7 +541,7 @@ final class AccessCore {
                     long n = num(query, "n");
                     if (s == null) { say(out, 403); return; }
                     byte[] reply;
-                    boolean bye = false;
+                    boolean bye = false, revoke = false;
                     synchronized (s) {
                         if (n <= s.seq) { say(out, 403); return; }
                         Msg m;
@@ -460,6 +554,7 @@ final class AccessCore {
                             String op = str(m.head, "op");
                             if (op.equals("ping")) head = "ok=1";
                             else if (op.equals("bye")) { head = "ok=1"; bye = true; }
+                            else if (op.equals("revoke")) { head = "ok=1"; bye = revoke = true; }
                             else if (op.equals("list")) {
                                 head = "ok=1";
                                 String p = str(m.head, "path");
@@ -499,6 +594,7 @@ final class AccessCore {
                         reply = seal(s.key, "r:" + s.id + ":" + n, head, data, len);
                     }
                     say(out, 200, reply);
+                    if (revoke) revokeAll(s.id);
                     if (bye) end(s.id);
                 } else say(out, 404);
             } catch (Exception ignored) { }
@@ -627,6 +723,11 @@ final class AccessCore {
 
         /** code: অন্য পর্দার সাথে মিলিয়ে দেখার নম্বর। আলাদা থ্রেডে ডাকতে হয়। */
         static Client connect(Opener o, String addr, String name, String kind, java.util.function.Consumer<String> code) throws Exception {
+            return connect(o, addr, name, kind, code, "");
+        }
+
+        /** password দিলে আর অন্য যন্ত্রে পাসওয়ার্ড চালু থাকলে অনুমতি ছাড়াই ঢোকা */
+        static Client connect(Opener o, String addr, String name, String kind, java.util.function.Consumer<String> code, String password) throws Exception {
             String base = "http://" + addr;
             KeyPair mine = pair();
             byte[] pub = raw(mine);
@@ -634,9 +735,20 @@ final class AccessCore {
             byte[] theirs = Base64.getDecoder().decode(str(a, "pub"));
             byte[] key = sha(bytes("smartdm-access-1"), secret(mine, theirs), pub, theirs);
             String id = str(a, "id");
-            ask(o, base + "/a/reveal", form("id", id, "pub", Base64.getEncoder().encodeToString(pub), "name", name, "kind", kind), 8000);
-            code.accept(sas(key));
-            if (!"1".equals(ask(o, base + "/a/wait?id=" + enc(id), "", 70000).get("accepted"))) throw new Fail("refused");
+            boolean byPassword = password != null && !password.isEmpty() && !str(a, "pw").isEmpty();
+            String reveal = form("id", id, "pub", Base64.getEncoder().encodeToString(pub), "name", name, "kind", kind);
+            ask(o, base + "/a/reveal", byPassword ? reveal + "&auth=1" : reveal, 8000);
+            if (byPassword) {
+                byte[] v = verifier(password, unhex(str(a, "pw")));
+                int[] st = new int[1];
+                byte[] r;
+                try { r = post(o, base + "/a/auth", bytes(form("id", id, "proof", proof(v, "c", key))), 15000, st); } catch (IOException e) { throw new Fail("unreachable"); }
+                if (st[0] == 429) throw new Fail("locked");
+                if (st[0] != 200 || !proof(v, "s", key).equals(unform(new String(r, StandardCharsets.UTF_8)).get("proof"))) throw new Fail("password");
+            } else {
+                code.accept(sas(key));
+                if (!"1".equals(ask(o, base + "/a/wait?id=" + enc(id), "", 70000).get("accepted"))) throw new Fail("refused");
+            }
             String who = str(a, "name");
             return new Client(o, addr, id, key, who.length() > 40 ? who.substring(0, 40) : who, str(a, "kind").equals("phone") ? "phone" : "pc");
         }
@@ -666,6 +778,11 @@ final class AccessCore {
         }
 
         void ping() throws Exception { rpc("op=ping", null, 0); }
+
+        void revoke() throws Exception {
+            rpc(form("op", "revoke"), new byte[0], 0);
+            dead = true;
+        }
 
         byte[] thumb(String path) throws Exception {
             return rpc(form("op", "thumb", "path", path), new byte[0], 0).data;
