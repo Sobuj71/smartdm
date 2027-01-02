@@ -423,6 +423,7 @@ if [ "$SUITE" = "pc" ]; then
   adb shell settings put secure enabled_accessibility_services $PKG/$PKG.ControlService
   start_main --es test_lang en --ez test_access_on true --ei tab 5; sleep 5
   adb shell input swipe 540 1700 540 700 300; sleep 2
+  adb shell pm grant $PKG android.permission.RECORD_AUDIO
   tap_text "^allow screen viewing" 20
   sleep 2
   dump
@@ -442,6 +443,7 @@ if [ "$SUITE" = "pc" ]; then
   shot 110b-screen-ask 2; tap_text "^allow$" 20; shot 110c-screen-after-allow 1
   wait $SCR
   cat /tmp/screen.log | tee -a "$REPORT"
+  if grep -q "^AUDIO OK" /tmp/screen.log; then log "PC GETS PHONE SOUND OK"; else log "AUDIO FAILED: $(adb logcat -d -s SmartDM:* | grep audio | tail -3 | cut -c1-200)"; FAIL=1; fi
   if [ "$(grep -c "^CAMERA OK" /tmp/screen.log)" = 2 ]; then log "PC SEES PHONE CAMERA OK"; else log "CAMERA FAILED: $(adb logcat -d -s SmartDM:* | grep CAMERA | tail -4 | cut -c1-200)"; FAIL=1; fi
   if grep -q "CONTROL OK" /tmp/screen.log; then log "PC SEES AND CONTROLS PHONE OK"; else log "SCREEN FAILED: $(adb logcat -d -s SmartDM:* | grep -E 'SCREEN|ACCESS' | tail -5 | cut -c1-200)"; FAIL=1; fi
   kill $SRV $SRV2 2>/dev/null

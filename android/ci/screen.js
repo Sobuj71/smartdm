@@ -14,6 +14,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const b = await c.screen();
   fs.writeFileSync(process.argv[2] + '/112-remote-after-home.jpg', b.data);
   console.log(a.data.equals(b.data) ? 'HOME DID NOTHING' : 'CONTROL OK');
+  try {
+    await c.audio(); await sleep(800);
+    const s = await c.audio();
+    console.log(s.rate === 32000 && s.data.length > 10000 ? 'AUDIO OK' : 'AUDIO BAD', s.rate, s.data.length);
+  } catch (e) { console.log('AUDIO FAIL', e.message); }
   for (const front of [false, true]) {
     try {
       const f = await c.camera(front);

@@ -154,6 +154,12 @@ function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {
       if (!f) throw new Error('off');
       return [{ ok: 1, w: f.w, h: f.h }, f.data];
     }
+    // ফোনের শব্দ: পর্দা দেখানো চালু থাকলে, শেষবার চাওয়ার পরের অংশ
+    if (head.op === 'audio') {
+      const a = screen && screen.audio && (await screen.audio(s));
+      if (!a) throw new Error('off');
+      return [{ ok: 1, rate: a.rate }, a.data];
+    }
     if (head.op === 'input') {
       if (!screen || !(await screen.input(unform(data.toString('utf8')), s))) throw new Error('off');
       return [{ ok: 1 }];
@@ -393,6 +399,7 @@ async function connect(addr, { name = os.hostname().slice(0, 40), kind = 'pc', o
     ping: () => rpc({ op: 'ping' }),
     screen: async () => { const m = await rpc({ op: 'screen' }); return { w: +m.head.w, h: +m.head.h, data: m.data }; },
     camera: async (front) => { const m = await rpc({ op: 'camera', facing: front ? 'front' : 'back' }); return { w: +m.head.w, h: +m.head.h, data: m.data }; },
+    audio: async () => { const m = await rpc({ op: 'audio' }); return { rate: +m.head.rate, data: m.data }; },
     input: (cmd) => rpc({ op: 'input' }, Buffer.from(form(cmd), 'utf8')),
     clipSet: (text) => rpc({ op: 'clip' }, Buffer.from(String(text).slice(0, CLIP_MAX), 'utf8')),
     clipGet: async () => (await rpc({ op: 'clipget' })).data.toString('utf8'),

@@ -2,6 +2,7 @@ package com.mohammadia.smartdm;
 
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.os.Build;
 import android.graphics.Bitmap;
 import android.net.Uri;
 import android.provider.Settings;
@@ -297,6 +298,7 @@ public class TabShare {
     /** এই ফোনের পর্দা দেখাতে আর চালাতে দেওয়া: দুটোই ব্যবহারকারী নিজে চালু করেন */
     private void screenCard() {
         LinearLayout c = card(T.s("scr_title"), T.s("scr_about"));
+        if (Build.VERSION.SDK_INT >= 29) c.addView(Ui.text(a, T.s("scr_audio"), 12, Pal.sub, false), row(4));
         if (ScreenService.on()) c.addView(Ui.button(a, Icon.CLOSE, T.s("scr_stop"), 1, v -> { ScreenService.finish(); }), row(8));
         else c.addView(Ui.button(a, Icon.OPEN, T.s("scr_start"), 2, v -> {
             if (Access.host == null) Ui.toast(a, T.s("scr_need_access"));

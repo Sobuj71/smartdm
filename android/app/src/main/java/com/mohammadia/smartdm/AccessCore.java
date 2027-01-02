@@ -318,7 +318,7 @@ final class AccessCore {
         String get();
         void set(String text, String from);
     }
-    static final int CLIP_MAX = 100000;
+    static final int CLIP_MAX = 100000, AUDIO_RATE = 32000;
 
     static final class Frame {
         final byte[] data;
@@ -329,6 +329,8 @@ final class AccessCore {
     /** স্ক্রিন দেখা আর চালানো; চালু না থাকলে frame() null, input() false */
     interface Screen {
         Frame frame();
+        /** 16 বিট স্টেরিও PCM; শব্দ নেওয়া না গেলে null */
+        byte[] audio();
         boolean input(Map<String, String> cmd);
     }
 
@@ -594,6 +596,12 @@ final class AccessCore {
                                 data = f.data;
                                 len = data.length;
                                 head = form("ok", 1, "w", f.w, "h", f.h);
+                            } else if (op.equals("audio")) {
+                                byte[] a = screen == null ? null : screen.audio();
+                                if (a == null) throw new Fail("off");
+                                data = a;
+                                len = a.length;
+                                head = form("ok", 1, "rate", AUDIO_RATE);
                             } else if (op.equals("input")) {
                                 if (screen == null || !screen.input(unform(new String(m.data, StandardCharsets.UTF_8)))) throw new Fail("off");
                                 head = "ok=1";

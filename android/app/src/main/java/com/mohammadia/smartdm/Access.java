@@ -70,6 +70,7 @@ final class Access {
         outbox = "";
         h.screen = new AccessCore.Screen() {
             @Override public AccessCore.Frame frame() { return ScreenService.frame(); }
+            @Override public byte[] audio() { return ScreenService.audio(); }
             @Override public boolean input(java.util.Map<String, String> cmd) {
                 ControlService c = ControlService.on;
                 // চালানো যায় শুধু পর্দা দেখানো চালু থাকা অবস্থায়

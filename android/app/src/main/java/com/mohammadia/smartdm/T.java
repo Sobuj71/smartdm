@@ -104,6 +104,7 @@ public final class T {
         p("cam_live", "ক্যামেরা এখন চলছে", "The camera is live");
         p("scr_title", "স্ক্রিন দেখা ও চালানো", "Screen view and control");
         p("scr_about", "অনুমোদিত যন্ত্র আপনার পর্দা দেখতে আর চাপতে পারবে, শুধু আপনি চালু রাখলে। দেখানোর সময় নোটিফিকেশন থাকে।", "An approved device can see and tap your screen, only while you keep this on. A notification stays while it does.");
+        p("scr_audio", "ফোনের গান-ভিডিওর শব্দও পাঠাতে Android মাইক্রোফোনের অনুমতি চায়; মাইক দিয়ে কিছু শোনা হয় না।", "To send the sound of music and video, Android asks for the microphone permission; the microphone itself is not listened to.");
         p("scr_start", "পর্দা দেখাতে দিন", "Allow screen viewing");
         p("scr_stop", "পর্দা দেখানো বন্ধ করুন", "Stop showing the screen");
         p("scr_need_access", "আগে ডিভাইস অ্যাক্সেস চালু করুন", "Turn on device access first");

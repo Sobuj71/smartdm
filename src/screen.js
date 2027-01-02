@@ -32,6 +32,31 @@
     else if (r.error === 'closed') say('সংযোগ বন্ধ হয়ে গেছে।');
     else { say(r.error === 'off' ? 'ফোনে "ক্যামেরা দেখতে দিন" চালু নেই, বা অন্য অ্যাপ ক্যামেরা ব্যবহার করছে।' : 'ছবি আসছে না। আবার চেষ্টা হচ্ছে…'); setTimeout(look, 2000); }
   };
+  // ফোনে যা বাজছে তা এখানে শোনা
+  let ear = null;
+  q('#sound').hidden = !phone;
+  q('#sound').onclick = () => {
+    if (ear) { ear.close(); ear = null; q('#sound').textContent = 'ফোনের শব্দ শুনুন'; return; }
+    const ctx = (ear = new AudioContext());
+    q('#sound').textContent = 'শব্দ বন্ধ করুন';
+    let next = 0;
+    const hear = async () => {
+      if (ear !== ctx) return;
+      const r = await dm.accAudio(id);
+      if (ear !== ctx) return;
+      if (!r.ok) { say(r.error === 'off' ? 'ফোন শব্দ পাঠাচ্ছে না। ফোনে পর্দা দেখানো বন্ধ করে আবার চালু করুন, মাইক্রোফোনের অনুমতি দিন।' : 'সংযোগ বন্ধ হয়ে গেছে।'); q('#sound').onclick(); return; }
+      const bytes = new Uint8Array(r.data), n = bytes.length >> 2;
+      if (n) {
+        const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength), b = ctx.createBuffer(2, n, r.rate);
+        for (let c = 0; c < 2; c++) { const d = b.getChannelData(c); for (let i = 0; i < n; i++) d[i] = v.getInt16(i * 4 + c * 2, true) / 32768; }
+        const src = ctx.createBufferSource(); src.buffer = b; src.connect(ctx.destination);
+        if (next < ctx.currentTime + 0.05 || next > ctx.currentTime + 1.5) next = ctx.currentTime + 0.2; // পিছিয়ে পড়লে নতুন করে ধরা
+        src.start(next); next += b.duration;
+      }
+      setTimeout(hear, 20);
+    };
+    hear();
+  };
   const loop = async () => {
     const r = await dm.accScreen(id);
     if (r.ok) {

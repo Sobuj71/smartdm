@@ -27,6 +27,7 @@
 
     <!-- শুধু QR স্ক্যানের সময়; ক্যামেরা না থাকলেও অ্যাপ বসে -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <!-- "পাঠান" পাতার অ্যাপের তালিকা: যেসব অ্যাপের আইকন ফোনে দেখা যায় -->

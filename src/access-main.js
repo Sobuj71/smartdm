@@ -134,6 +134,11 @@ function setup({ manager, opt, saveCfg = () => {}, showWin = () => {}, openWindo
       return { ok: true, name };
     } catch (err) { return fail(err); }
   });
+  ipcMain.handle('dm:accAudio', async (e, id) => {
+    const l = links.get(id);
+    if (!l) return { ok: false, error: 'closed' };
+    try { const a = await l.c.audio(); return { ok: true, rate: a.rate, data: a.data }; } catch (err) { return fail(err); }
+  });
   ipcMain.handle('dm:accInput', async (e, id, cmd) => {
     const l = links.get(id);
     if (!l || !cmd || typeof cmd !== 'object') return { ok: false, error: 'closed' };
