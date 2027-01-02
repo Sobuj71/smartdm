@@ -262,6 +262,27 @@ if [ "$SUITE" = "pc" ]; then
   start_main --ei tab 5
   adb shell input swipe 540 1500 540 900 300
   shot 96-share-buttons 2
+  # ৬) ফোল্ডার, কেটে গিয়ে আবার শুরু, মেসেজ, আর অন্য অ্যাপ থেকে "Share"
+  adb shell am force-stop $PKG; adb logcat -c
+  start_main --es test_lang bn --es test_theme light --es test_share_receive ABCD2345 --ei tab 5
+  wait_log "SHARE receiving" 40 || log "SHARE SERVER NOT SEEN"
+  adb forward tcp:6811 tcp:6801
+  node android/ci/wireferry.js > /tmp/wf.log 2>&1
+  cat /tmp/wf.log | tee -a "$REPORT"
+  shot 100-message-history 4
+  N=$(adb shell "ls /sdcard/Download/SmartDM/trip/inner | wc -l" | tr -d '\r ')
+  A=$(sha256sum /tmp/wf/resume.bin | cut -d' ' -f1)
+  B=$(adb shell "sha256sum /sdcard/Download/SmartDM/resume.bin" | cut -d' ' -f1)
+  if [ "$N" = "60" ]; then log "FOLDER RECEIVE OK"; else log "FOLDER RECEIVE FAILED: $N"; FAIL=1; fi
+  if [ "$A" = "$B" ] && grep -q "RESUMED true true" /tmp/wf.log; then log "RESUME OK"; else log "RESUME FAILED"; FAIL=1; fi
+  if wait_log "SHARE message from=Office-PC" 5 && grep -q "TEXT true" /tmp/wf.log; then log "MESSAGE OK"; else log "MESSAGE FAILED"; FAIL=1; fi
+  adb shell am force-stop $PKG; adb logcat -c
+  ID=$(adb shell content query --uri content://media/external/images/media --projection _id | head -1 | sed 's/.*_id=//' | tr -d '\r ')
+  adb shell am start -W -n $PKG/.MainActivity -a android.intent.action.SEND -t image/png --eu android.intent.extra.STREAM content://media/external/images/media/$ID --grant-read-uri-permission > /dev/null
+  shot 101-shared-from-other-app 5
+  adb logcat -d -s AndroidRuntime:E | grep -q smartdm && { log "SHARE INTENT CRASHED"; FAIL=1; } || log "SHARE INTENT OPENED"
+  adb shell input swipe 540 1700 540 500 300
+  shot 102-send-page-more 3
   log "---- SmartDM share log ----"
   adb logcat -d -s SmartDM:* | grep SHARE | cut -c1-300 | tee -a "$REPORT"
   finish
