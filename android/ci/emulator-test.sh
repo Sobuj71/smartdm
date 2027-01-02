@@ -412,8 +412,7 @@ if [ "$SUITE" = "pc" ]; then
   start_main --es test_access_open "10.0.2.2:6816"
   wait_log "ACCESS list" 40 || log "SECOND HOST NOT SEEN"
   start_main --ei tab 5
-  adb shell input swipe 540 1700 540 600 300; sleep 2
-  adb shell input swipe 540 1700 540 600 300; sleep 2
+  for i in 1 2 3 4; do adb shell input swipe 540 1700 540 600 300; sleep 1; dump; grep -q "Open My-Laptop" /tmp/ui.xml && grep -q "Open Office-PC" /tmp/ui.xml && break; done
   shot 110-two-devices 2
   dump
   if grep -q "Open Office-PC" /tmp/ui.xml && grep -q "Open My-Laptop" /tmp/ui.xml; then log "PHONE HOLDS TWO DEVICES OK"; else log "PHONE HOLDS TWO DEVICES FAILED"; FAIL=1; fi
@@ -434,7 +433,7 @@ if [ "$SUITE" = "pc" ]; then
   adb logcat -c
   node android/ci/screen.js "$OUT" > /tmp/screen.log 2>&1 &
   SCR=$!
-  wait_log "ACCESS asked" 30; tap_text "^allow$" 20
+  wait_log "ACCESS asked" 30; sleep 3; shot 110b-screen-ask 2; tap_text "^allow$" 20; shot 110c-screen-after-allow 1
   wait $SCR
   cat /tmp/screen.log | tee -a "$REPORT"
   if grep -q "CONTROL OK" /tmp/screen.log; then log "PC SEES AND CONTROLS PHONE OK"; else log "SCREEN FAILED: $(adb logcat -d -s SmartDM:* | grep -E 'SCREEN|ACCESS' | tail -5 | cut -c1-200)"; FAIL=1; fi
