@@ -53,6 +53,7 @@ public class MainActivity extends Activity {
         askPermissions();
         String ou = getIntent().getStringExtra("open_url");
         if (ou != null) h.post(() -> openUrl(ou));
+        if (b == null) h.post(() -> shareIn(getIntent()));
         if (!debuggable(this)) UpdateCheck.check(this, false); // দিনে একবার সাইট থেকে নতুন ভার্সন দেখা
         if (!debuggable(this) || getIntent().getBooleanExtra("test_restore_offer", false)) h.postDelayed(() -> Restore.offerOnce(this), 1200);   // আবার বসানোর পর আগের ফাইল ফেরানোর প্রস্তাব, একবারই
     }
@@ -194,8 +195,32 @@ public class MainActivity extends Activity {
             return;
         }
         if (debuggable(this)) testHooks(i);
+        if (shareIn(i)) return;
         if (i.getStringExtra("open_url") != null) { openUrl(i.getStringExtra("open_url")); return; }
         if (i.hasExtra("tab")) select(i.getIntExtra("tab", 0));
+    }
+
+    /** অন্য অ্যাপ থেকে "Share → SmartDM দিয়ে পাঠান": ফাইলগুলো শেয়ার ট্যাবে বাছা অবস্থায় */
+    private boolean shareIn(Intent i) {
+        String act = i.getAction();
+        if (!Intent.ACTION_SEND.equals(act) && !Intent.ACTION_SEND_MULTIPLE.equals(act)) return false;
+        if ((i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return false;
+        java.util.ArrayList<android.net.Uri> uris = new java.util.ArrayList<>();
+        if (Intent.ACTION_SEND.equals(act)) {
+            android.net.Uri u = i.getParcelableExtra(Intent.EXTRA_STREAM);
+            if (u != null) uris.add(u);
+        } else {
+            java.util.ArrayList<android.net.Uri> l = i.getParcelableArrayListExtra(Intent.EXTRA_STREAM);
+            if (l != null) uris.addAll(l);
+        }
+        i.setAction(null);   // একবারই
+        java.util.ArrayList<Share.Xfer> items = new java.util.ArrayList<>();
+        // শুধু content: — file: দিয়ে কেউ যেন এই অ্যাপের নিজের ফাইল পাঠাতে না পারে
+        for (android.net.Uri u : uris) if (u != null && "content".equals(u.getScheme()) && items.size() < 2000) items.add(Share.item(this, u, null));
+        if (items.isEmpty()) return false;
+        select(5);
+        tSh.shareIn(items);
+        return true;
     }
 
     @Override protected void onSaveInstanceState(Bundle o) { super.onSaveInstanceState(o); o.putInt("tab", tab); }

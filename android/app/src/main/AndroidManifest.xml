@@ -57,6 +57,16 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- যেকোনো অ্যাপ থেকে ফাইল "Share" করে অন্য ফোন বা পিসিতে পাঠানো -->
+            <intent-filter android:label="@string/share_send">
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="image/*" />
+                <data android:mimeType="video/*" />
+                <data android:mimeType="audio/*" />
+                <data android:mimeType="application/*" />
+            </intent-filter>
         </activity>
 
         <!-- Facebook, Instagram, TikTok, YouTube বা যেকোনো অ্যাপ থেকে "Share" করলে লিংক এখানে আসে -->

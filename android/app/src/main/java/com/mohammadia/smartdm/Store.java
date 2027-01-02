@@ -75,6 +75,11 @@ public final class Store {
 
     /** temp ফাইলটা Download/SmartDM-এ সরায়, আর খোলার জন্য content:// ঠিকানা ফেরত দেয়। */
     public static String publish(Context c, File src, String name, String mime) throws IOException {
+        return publish(c, src, name, mime, "");
+    }
+
+    /** sub: Download/SmartDM-এর ভেতরের ফোল্ডার (আগেই নিরাপদ করা) */
+    static String publish(Context c, File src, String name, String mime, String sub) throws IOException {
         name = clean(name);
         mime = mimeOf(name, mime);
         if (Build.VERSION.SDK_INT >= 29) {
@@ -82,7 +87,7 @@ public final class Store {
             ContentValues v = new ContentValues();
             v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
             v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-            v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + FOLDER);
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/" + FOLDER + (sub.isEmpty() ? "" : "/" + sub));
             v.put(MediaStore.MediaColumns.IS_PENDING, 1);
             Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
             if (uri == null) throw new IOException("MediaStore insert failed");
@@ -99,7 +104,7 @@ public final class Store {
             src.delete();
             return uri.toString();
         }
-        File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), FOLDER);
+        File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), FOLDER + (sub.isEmpty() ? "" : "/" + sub));
         if (!dir.exists() && !dir.mkdirs()) throw new IOException("cannot create " + dir);
         File dst = unique(dir, name);
         if (!src.renameTo(dst)) {

@@ -116,13 +116,17 @@
       <div id="sdmxSend" hidden>
         <div class="sdmx-panels" id="sdmxOut"></div>
         <div class="frow" id="sdmxCancelRow" hidden><span class="grow"></span><button class="btn ghost" id="sdmxCancel">পাঠানো বাতিল করুন</button></div>
-        <div class="frow"><button class="btn" id="sdmxPick">ফাইল বাছুন</button><button class="btn ghost" id="sdmxPickClear">বাছা বাদ দিন</button><span class="grow"></span><span class="muted" id="sdmxPicked"></span></div>
+        <div class="sdmx-drop" id="sdmxDrop">ফাইল বা ফোল্ডার টেনে এনে এখানে ছাড়ুন</div>
+        <div class="frow"><button class="btn" id="sdmxPick">ফাইল বাছুন</button><button class="btn ghost" id="sdmxPickDir">ফোল্ডার বাছুন</button><button class="btn ghost" id="sdmxPickClear">বাছা বাদ দিন</button><span class="grow"></span><span class="muted" id="sdmxPicked"></span></div>
         <div class="muted" style="margin-top:12px">যে ফোন বা পিসিতে পাঠাবেন সেখানে "নিন" চালু করুন। তারপর খুঁজুন চেপে বাছুন, অথবা ঠিকানা লিখুন, আর সেখানে দেখানো কোড দিন।</div>
+        <div id="sdmxSaved" hidden><div class="muted" style="margin-top:10px">আগের যন্ত্র (এক বা একাধিকে টিক দিন; টিক দিলে নিচের ঠিকানা-কোড লাগে না)</div><div class="sdmx-devs" id="sdmxDevs"></div></div>
         <div class="frow" style="margin-top:8px"><button class="btn ghost" id="sdmxFind">কাছের যন্ত্র খুঁজুন</button><span class="sdmx-found" id="sdmxFound"></span></div>
         <div class="frow"><span class="lbl">ঠিকানা</span><input id="sdmxToAddr" class="in" placeholder="192.168.0.5:6801"></div>
         <div class="frow"><span class="lbl">কোড</span><input id="sdmxToCode" class="in" maxlength="12"></div>
         <div class="frow"><span class="grow"></span><button class="btn green" id="sdmxSendGo">পাঠান</button></div>
+        <div class="frow"><textarea id="sdmxText" class="in" rows="2" maxlength="20000" placeholder="মেসেজ, লিংক বা নম্বর লিখুন"></textarea><button class="btn ghost" id="sdmxTextGo">লেখা পাঠান</button></div>
       </div>
+      <div class="sdmx-hist"><div class="frow"><b>আগের দেওয়া-নেওয়া</b><span class="grow"></span><button class="btn ghost" id="sdmxHistClear">মুছুন</button></div><div class="sdmx-chips" id="sdmxChips"></div><div class="sdmx-chat" id="sdmxChat"></div></div>
       <div class="err" id="sdmxPhErr"></div></div></section>`));
 
     let usage = null;
@@ -307,12 +311,64 @@
     q('#sdmxLinkEnd').onclick = () => dm.linkEnd();
     q('#sdmxIn').onclick = (e) => { const r = e.target.closest('[data-path]'); if (r) dm.shareShow(r.dataset.path); };
     q('#sdmxCancel').onclick = () => dm.shareCancel();
-    // ফাইল আসা শুরু হলে পর্দাটা নিজে খোলে (অন্য কোনো জানালা খোলা না থাকলে)
+    // ফাইল বা মেসেজ আসা শুরু হলে পর্দাটা নিজে খোলে (অন্য কোনো জানালা খোলা না থাকলে)
     dm.onShareIncoming(async () => {
       if (page.hidden) { if (document.querySelector('dialog[open]')) return; showPhone(await dm.phone()); showPage(true); }
       mode(false); await update(); page.scrollTop = 0;
     });
     const picked = (names) => { q('#sdmxPicked').textContent = names.length ? '✔ ' + names.length : ''; q('#sdmxPicked').title = names.join('\n'); };
+    q('#sdmxPickDir').onclick = async () => picked(await dm.sharePick(false, true));
+    // টেনে আনা ফাইল/ফোল্ডার: শেয়ারের পাতার যেকোনো জায়গায় ছাড়া যায়
+    const drop = q('#sdmxDrop');
+    page.addEventListener('dragover', (e) => { if (![...e.dataTransfer.types].includes('Files')) return; e.preventDefault(); e.stopPropagation(); drop.classList.add('over'); });
+    page.addEventListener('dragleave', () => drop.classList.remove('over'));
+    page.addEventListener('drop', async (e) => { if (!e.dataTransfer.files.length) return; e.preventDefault(); e.stopPropagation(); drop.classList.remove('over'); mode(true); picked(await dm.shareDrop(e.dataTransfer.files)); });
+    const ticked = new Set();
+    const devices = async (list) => {
+      list = list || await dm.shareDevices();
+      for (const n of [...ticked]) if (!list.some((d) => d.name === n)) ticked.delete(n);
+      q('#sdmxSaved').hidden = !list.length;
+      q('#sdmxDevs').replaceChildren(...list.map((d) => {
+        const l = node('label', 'chk sdmx-dev'), c = document.createElement('input'), x = node('button', 'sdmx-x', '✕');
+        c.type = 'checkbox'; c.checked = ticked.has(d.name);
+        c.onchange = () => { if (c.checked) ticked.add(d.name); else ticked.delete(d.name); };
+        x.title = 'ভুলে যান'; x.onclick = async (e) => { e.preventDefault(); devices(await dm.shareForget(d.name)); };
+        l.append(c, node('span', '', d.name), x);
+        return l;
+      }));
+    };
+    const targets = () => (ticked.size ? [...ticked].map((saved) => ({ saved })) : [{ addr: q('#sdmxToAddr').value, code: q('#sdmxToCode').value }]);
+    // আগের দেওয়া-নেওয়া: যন্ত্র বাছলে শুধু তার সাথে কথাবার্তার মতো
+    let peerPick = '', histKey = '';
+    const history = async () => {
+      const list = await dm.shareHistory();
+      const key = JSON.stringify([peerPick, list.length, list.length && list[list.length - 1].time]);
+      if (key === histKey) return; histKey = key;
+      const peers = [...new Set(list.map((e) => e.peer).filter(Boolean))];
+      if (!peers.includes(peerPick)) peerPick = '';
+      q('#sdmxChips').replaceChildren(...(peers.length > 1 ? ['', ...peers] : []).map((p) => {
+        const b = node('button', 'btn ' + (p === peerPick ? 'green' : 'ghost'), p || 'সব'); b.onclick = () => { peerPick = p; history(); }; return b;
+      }));
+      const box = q('#sdmxChat');
+      box.replaceChildren(...list.filter((e) => !peerPick || e.peer === peerPick).slice(-100).map((e) => {
+        const m = node('div', 'sdmx-msg ' + e.dir + (e.ok ? '' : ' bad'));
+        m.appendChild(node('small', '', (e.dir === 'in' ? '⬇ ' : '⬆ ') + (e.peer || '') + ' • ' + new Date(e.time).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })));
+        if (e.kind === 'text') {
+          const b = node('button', 'btn ghost', 'কপি'); b.onclick = async () => { await dm.shareCopy(e.text); b.textContent = 'কপি হয়েছে'; };
+          m.append(node('div', 'sdmx-text', e.text), b);
+        } else {
+          m.appendChild(node('div', 'sdmx-text', '📄 ' + e.name + ' • ' + fmt(e.size)));
+          if (e.path) { m.classList.add('open'); m.onclick = () => dm.shareShow(e.path); }
+        }
+        if (!e.ok) m.appendChild(node('small', '', '✖ হয়নি'));
+        return m;
+      }));
+      box.scrollTop = box.scrollHeight;
+    };
+    q('#sdmxHistClear').onclick = async () => { await dm.shareHistoryClear(); history(); };
+    setInterval(() => { if (!page.hidden) history(); }, 1500);
+    ph.addEventListener('click', () => { devices(); history(); });
+    devices(); history();
     q('#sdmxPick').onclick = async () => picked(await dm.sharePick(false));
     q('#sdmxPickClear').onclick = async () => picked(await dm.sharePick(true));
     q('#sdmxFind').onclick = async () => {
@@ -328,10 +384,21 @@
     const ERR = { code: 'কোড মেলেনি। অন্য যন্ত্রে দেখানো কোডটা দিন।', unreachable: 'যন্ত্রটা পাওয়া যায়নি। দুটো একই Wi-Fi-তে আছে কিনা আর সেখানে "নিন" চালু কিনা দেখুন।', nofile: 'আগে ফাইল বাছুন।', old: 'অন্য যন্ত্রের SmartDM পুরনো। সেটা আপডেট করুন।', some: 'কিছু ফাইল যায়নি। আবার পাঠান চাপুন।', busy: 'আগের পাঠানো এখনো চলছে।', closed: 'অন্য যন্ত্রে সংযোগ বন্ধ হয়ে গেছে। সেখানে "আবার নিন" চাপতে বলুন।', cancelled: 'পাঠানো বাতিল করা হয়েছে।' };
     q('#sdmxSendGo').onclick = async () => {
       q('#sdmxPhErr').textContent = '';
-      const r = await dm.shareSend(q('#sdmxToAddr').value, q('#sdmxToCode').value);
-      q('#sdmxPhErr').textContent = r.ok ? '' : (ERR[r.error] || ERR.unreachable);
+      const r = await dm.shareSend(targets());
+      q('#sdmxPhErr').textContent = r.ok ? (NOTE[r.note] || '') : (ERR[r.error] || ERR.unreachable);
       if (r.ok) picked([]);
+      devices(); history();
     };
+    q('#sdmxTextGo').onclick = async () => {
+      const text = q('#sdmxText').value.trim(); if (!text) return;
+      q('#sdmxPhErr').textContent = '';
+      const linked = await dm.shareLinkTarget();
+      const r = await dm.shareText(linked && !ticked.size && !q('#sdmxToAddr').value ? [linked] : targets(), text);
+      q('#sdmxPhErr').textContent = r.ok ? '' : (ERR[r.error] || ERR.unreachable);
+      if (r.ok) q('#sdmxText').value = '';
+      devices(); history();
+    };
+    const NOTE = { more: 'একবারে ২০০০টা ফাইল যায়; বাকিগুলো পরের বারে পাঠান।', flat: 'অন্য যন্ত্রের SmartDM পুরনো, তাই ফোল্ডার ছাড়া শুধু ফাইলগুলো গেছে।' };
     q('#sdmxPhClose').onclick = () => showPage(false);
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mainWindow); else mainWindow();

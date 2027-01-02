@@ -1,4 +1,4 @@
-const { contextBridge, ipcRenderer } = require('electron');
+const { contextBridge, ipcRenderer, webUtils } = require('electron');
 // পাতার CSS/JS যেন জানে কোন কম্পিউটারে চলছে (Mac-এ জানালার বোতাম বাম দিকে)
 window.addEventListener('DOMContentLoaded', () => document.documentElement.classList.add('os-' + process.platform));
 contextBridge.exposeInMainWorld('dm', {
@@ -88,8 +88,17 @@ contextBridge.exposeInMainWorld('dm', {
   shareLists: () => ipcRenderer.invoke('dm:shareLists'),
   shareShow: (p) => ipcRenderer.invoke('dm:shareShow', p),
   shareFind: () => ipcRenderer.invoke('dm:shareFind'),
-  sharePick: (clear) => ipcRenderer.invoke('dm:sharePick', clear),
-  shareSend: (addr, code) => ipcRenderer.invoke('dm:shareSend', addr, code),
+  sharePick: (clear, folder) => ipcRenderer.invoke('dm:sharePick', clear, folder),
+  // টেনে এনে ছাড়া ফাইল/ফোল্ডার: পথ শুধু আসল File থেকেই পাওয়া যায়
+  shareDrop: (files) => ipcRenderer.invoke('dm:shareAdd', Array.from(files, (f) => webUtils.getPathForFile(f)).filter(Boolean)),
+  shareSend: (targets) => ipcRenderer.invoke('dm:shareSend', targets),
+  shareText: (targets, text) => ipcRenderer.invoke('dm:shareText', targets, text),
+  shareLinkTarget: () => ipcRenderer.invoke('dm:shareTextTargetLink'),
+  shareDevices: () => ipcRenderer.invoke('dm:shareDevices'),
+  shareForget: (name) => ipcRenderer.invoke('dm:shareForget', name),
+  shareHistory: () => ipcRenderer.invoke('dm:shareHistory'),
+  shareHistoryClear: () => ipcRenderer.invoke('dm:shareHistoryClear'),
+  shareCopy: (text) => ipcRenderer.invoke('dm:shareCopy', text),
   shareCancel: () => ipcRenderer.invoke('dm:shareCancel'),
   shareReopen: () => ipcRenderer.invoke('dm:shareReopen'),
   onShareState: (fn) => ipcRenderer.on('dm:shareState', () => fn()),

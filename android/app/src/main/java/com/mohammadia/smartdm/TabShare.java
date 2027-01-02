@@ -92,6 +92,7 @@ public class TabShare {
 
         if (mode == 1) buildReceive(); else if (mode == 2) buildSend();
         buildPc();
+        historyButton();
         keepOn();
     }
 
@@ -106,6 +107,7 @@ public class TabShare {
         two.addView(new Glass.Round(a, Icon.OPEN, T.s("sh_send"), 120, v -> open(2)).view, Ui.lpw(1));
         two.addView(new Glass.Round(a, Icon.DOWNLOAD, T.s("sh_recv"), 120, v -> open(1)).view, Ui.lpw(1));
         root.addView(two, row(72));
+        root.addView(Ui.button(a, 0, T.s("sh_history"), 2, v -> history("")), row(40));
         Glass.enter(root);
     }
 
@@ -202,6 +204,7 @@ public class TabShare {
                 c.addView(Ui.text(a, T.s("sh_addr") + ": " + String.join("  /  ", full), 14, Pal.text, true), row(10));
                 c.addView(Ui.text(a, T.s("sh_code") + ": " + Share.code.substring(0, 4) + "-" + Share.code.substring(4), 20, Pal.accent, true), row(4));
             }
+            c.addView(Ui.button(a, 0, T.s("sh_new_code"), 2, v -> { Share.changeCode(); build(); }), row(8));
             c.addView(Ui.button(a, Icon.CLOSE, T.s("sh_stop"), 1, v -> { Link.disconnect(); Share.stop(); mode = 0; build(); }), row(12));
         }
         c.addView(Ui.button(a, 0, T.s("sh_hotspot"), 2, v -> hotspot()), row(8));
@@ -222,6 +225,8 @@ public class TabShare {
             f.addView(Ui.button(a, Icon.TRASH, T.s("sh_clear"), 1, v -> { if (!Share.sending) { Share.picked.clear(); build(); } }), row(8));
         }
 
+        buildSaved();
+        buildMessage();
         LinearLayout p = card(T.s("sh_step_peer"), T.s("sh_step_peer_hint"));
         p.addView(Ui.button(a, Icon.LINK, T.s("pc_scan"), 0, v -> scan()), row(10));
         p.addView(Ui.button(a, Icon.SEARCH, T.s(searching ? "sh_searching" : "sh_find"), 2, v -> search()), row(8));
@@ -231,6 +236,176 @@ public class TabShare {
         }
         p.addView(Ui.button(a, 0, T.s("pc_manual"), 2, v -> manual("")), row(8));
         p.addView(Ui.button(a, 0, T.s("sh_hotspot"), 2, v -> hotspot()), row(8));
+    }
+
+    private final java.util.LinkedHashSet<String> ticked = new java.util.LinkedHashSet<>();
+    private String draft = "";
+
+    /** আগের যন্ত্র: চাপলে বাছা হয় (একাধিকও), চেপে ধরলে ভুলে যায় */
+    private void buildSaved() {
+        ArrayList<ShareLog.Dev> devs = ShareLog.devices();
+        if (devs.isEmpty()) return;
+        LinearLayout c = card(T.s("sh_saved"), T.s("sh_saved_hint"));
+        for (ShareLog.Dev d : devs) {
+            boolean on = ticked.contains(d.name);
+            LinearLayout b = Ui.button(a, 0, (on ? "✔ " : "") + d.name, on ? 0 : 2, v -> { if (!ticked.remove(d.name)) ticked.add(d.name); build(); });
+            b.setOnLongClickListener(v -> {
+                new AlertDialog.Builder(a).setTitle(d.name)
+                        .setPositiveButton(T.s("sh_forget"), (x, w) -> { ShareLog.forget(d.name); ticked.remove(d.name); build(); })
+                        .setNegativeButton(T.s("cancel"), null).show();
+                return true;
+            });
+            c.addView(b, row(6));
+        }
+        if (!ticked.isEmpty()) c.addView(Ui.button(a, Icon.OPEN, T.f("sh_send_to", ticked.size()), 0, v -> sendTicked()), row(10));
+    }
+
+    private ArrayList<ShareLog.Dev> tickedDevs() {
+        ArrayList<ShareLog.Dev> out = new ArrayList<>();
+        for (ShareLog.Dev d : ShareLog.devices()) if (ticked.contains(d.name)) out.add(d);
+        return out;
+    }
+
+    /** বাছা সব যন্ত্রে একসাথে */
+    private void sendTicked() {
+        if (!ready()) return;
+        ArrayList<ShareLog.Dev> to = tickedDevs();
+        Share.sending = true;
+        build();
+        ArrayList<Share.Xfer> files = new ArrayList<>(Share.picked);
+        android.content.Context app = a.getApplicationContext();
+        new Thread(() -> {
+            String[] err = new String[to.size()];
+            Thread[] t = new Thread[to.size()];
+            for (int i = 0; i < t.length; i++) {
+                int at = i;
+                ShareLog.Dev d = to.get(i);
+                ArrayList<Share.Xfer> mine = new ArrayList<>();   // প্রতিটা যন্ত্রের নিজের অগ্রগতি
+                for (Share.Xfer x : files) mine.add(x.copy());
+                t[i] = new Thread(() -> {
+                    String e = Share.send(app, Share.addressOf(d), d.code, mine);
+                    err[at] = e == null ? null : d.name + ": " + e;
+                }, "share-send-many");
+                t[i].start();
+            }
+            String first = null;
+            for (int i = 0; i < t.length; i++) {
+                try { t[i].join(); } catch (InterruptedException ignored) { }
+                if (first == null) first = err[i];
+            }
+            String msg = first;
+            a.runOnUiThread(() -> {
+                Share.sending = false;
+                if (msg == null) for (Share.Xfer x : files) x.state = 2;
+                Ui.toast(a, msg == null ? T.s("sh_done") : msg);
+                build();
+            });
+        }, "share-many").start();
+    }
+
+    private void buildMessage() {
+        LinearLayout c = card(T.s("sh_msg"), null);
+        EditText e = SettingsX.field(a, T.s("sh_msg_hint"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
+        e.setText(draft);
+        e.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int st, int n, int f) { }
+            @Override public void onTextChanged(CharSequence s, int st, int b, int n) { draft = s.toString(); }
+            @Override public void afterTextChanged(android.text.Editable s) { }
+        });
+        c.addView(e, row(8));
+        c.addView(Ui.button(a, Icon.OPEN, T.s("sh_msg_send"), 2, v -> sendMessage()), row(8));
+    }
+
+    /** টিক দেওয়া যন্ত্রে, নইলে যুক্ত পিসিতে, নইলে ঠিকানা-কোড চেয়ে */
+    private void sendMessage() {
+        String text = draft.trim();
+        if (text.isEmpty()) return;
+        ArrayList<ShareLog.Dev> to = tickedDevs();
+        Link.Pc pc = Link.pc;
+        if (to.isEmpty() && pc != null) to.add(new ShareLog.Dev(pc.name, pc.addr, pc.code));
+        if (to.isEmpty()) {
+            addrDialog(T.s("sh_msg_send"), "", (addr, code) -> message(java.util.Collections.singletonList(new ShareLog.Dev("", addr, code)), text));
+            return;
+        }
+        message(to, text);
+    }
+
+    private void message(List<ShareLog.Dev> to, String text) {
+        android.content.Context app = a.getApplicationContext();
+        new Thread(() -> {
+            String first = null;
+            for (ShareLog.Dev d : to) {
+                String err = Share.sendText(app, d.name.isEmpty() ? d.addr : Share.addressOf(d), d.code, text);
+                if (first == null) first = err;
+            }
+            String err = first;
+            a.runOnUiThread(() -> {
+                if (err == null) draft = "";
+                Ui.toast(a, err == null ? T.s("sh_msg_sent") : err);
+                build();
+            });
+        }, "share-message").start();
+    }
+
+    private void historyButton() {
+        root.addView(Ui.button(a, 0, T.s("sh_history"), 2, v -> history("")), row(12));
+    }
+
+    /** আগের দেওয়া-নেওয়া: যন্ত্র বাছলে শুধু তার সাথে কথাবার্তার মতো */
+    private void history(String only) {
+        ArrayList<org.json.JSONObject> all = ShareLog.all(a);
+        java.util.LinkedHashSet<String> peers = new java.util.LinkedHashSet<>();
+        for (org.json.JSONObject o : all) if (!o.optString("peer").isEmpty()) peers.add(o.optString("peer"));
+        LinearLayout box = Ui.col(a);
+        box.setPadding(Ui.dp(16), Ui.dp(8), Ui.dp(16), Ui.dp(8));
+        ScrollView sv = new ScrollView(a);
+        sv.addView(box);
+        AlertDialog dlg = new AlertDialog.Builder(a).setTitle(only.isEmpty() ? T.s("sh_history") : only).setView(sv)
+                .setPositiveButton(T.s("ok"), null)
+                .setNegativeButton(T.s("sh_history_clear"), (d, w) -> { ShareLog.clear(a); build(); }).create();
+        if (peers.size() > 1 || !only.isEmpty()) {
+            if (!only.isEmpty()) box.addView(Ui.button(a, 0, T.s("sh_all"), 2, v -> { dlg.dismiss(); history(""); }), row(4));
+            else for (String p : peers) box.addView(Ui.button(a, 0, p, 2, v -> { dlg.dismiss(); history(p); }), row(4));
+        }
+        java.text.SimpleDateFormat when = new java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.US);
+        int shown = 0;
+        for (int i = all.size() - 1; i >= 0 && shown < 60; i--) {   // নতুনটা ওপরে
+            org.json.JSONObject o = all.get(i);
+            if (!only.isEmpty() && !only.equals(o.optString("peer"))) continue;
+            shown++;
+            boolean in = o.optBoolean("in");
+            String text = o.optString("text"), name = o.optString("name"), uri = o.optString("uri");
+            LinearLayout m = Ui.card(a);
+            m.addView(Ui.text(a, (in ? "⬇ " : "⬆ ") + o.optString("peer") + " • " + when.format(new java.util.Date(o.optLong("t"))) + (o.optBoolean("ok") ? "" : " • " + T.s("sh_failed")), 11.5f, Pal.sub, false));
+            m.addView(Ui.text(a, text.isEmpty() ? "📄 " + name + " • " + Fmt.size(o.optLong("size")) : text, 14, Pal.text, false), row(3));
+            if (!text.isEmpty()) m.setOnClickListener(v -> {
+                ((android.content.ClipboardManager) a.getSystemService(android.content.Context.CLIPBOARD_SERVICE)).setPrimaryClip(android.content.ClipData.newPlainText("SmartDM", text));
+                Ui.toast(a, T.s("sh_copied"));
+            });
+            else if (in && uri.startsWith("content:")) {
+                Share.Xfer x = new Share.Xfer(name.substring(name.lastIndexOf('/') + 1), o.optLong("size"));
+                x.savedUri = uri;
+                m.setOnClickListener(v -> openFile(x));
+            }
+            LinearLayout.LayoutParams lp = row(8);
+            lp.leftMargin = Ui.dp(in ? 0 : 32);
+            lp.rightMargin = Ui.dp(in ? 32 : 0);
+            box.addView(m, lp);
+        }
+        if (shown == 0) box.addView(Ui.text(a, T.s("sh_history_none"), 13.5f, Pal.sub, false), row(8));
+        dlg.show();
+    }
+
+    private int seenLog = ShareLog.version;
+
+    /** অন্য অ্যাপ থেকে "Share" করা ফাইল */
+    void shareIn(List<Share.Xfer> items) {
+        if (Share.sending) { Ui.toast(a, T.s("sh_busy")); return; }
+        Share.picked.clear();
+        Share.picked.addAll(items);
+        mode = 2;
+        build();
+        search();
     }
 
     /** পিসিতে লিংক পাঠানোর জোড়া (আগে সেটিংসে ছিল) */
@@ -263,6 +438,14 @@ public class TabShare {
             if (s.finished()) s.millis();     // পর্দায় না থাকা পুরনো দফার জন্য বারবার আঁকা বন্ধ
         }
         if (live) drawPanels();
+        if (seenLog != ShareLog.version) {   // নতুন মেসেজ এলে ইতিহাস খুলে দেখার জন্য
+            seenLog = ShareLog.version;
+            ArrayList<org.json.JSONObject> all = ShareLog.all(a);
+            if (!all.isEmpty()) {
+                org.json.JSONObject last = all.get(all.size() - 1);
+                if (last.optBoolean("in") && !last.optString("text").isEmpty()) history(last.optString("peer"));
+            }
+        }
     }
 
     private void drawPanels() {

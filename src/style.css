@@ -496,6 +496,21 @@ html[lang=en] .c-name{width:26%}html[lang=en] .c-cat{width:11%}html[lang=en] .c-
 .sdmx-modes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
 .sdmx-found { display: flex; flex-wrap: wrap; gap: 6px; margin-left: 8px; }
 .sdmx-panels { display: grid; gap: 10px; }
+.sdmx-drop { border: 1.5px dashed var(--line); border-radius: 14px; padding: 18px; text-align: center; opacity: .8; margin: 10px 0; }
+.sdmx-drop.over { border-color: var(--accent); opacity: 1; }
+.sdmx-devs { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.sdmx-dev { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; }
+.sdmx-x { border: 0; background: none; color: inherit; opacity: .6; cursor: pointer; }
+#sdmxText { flex: 1; resize: vertical; margin-right: 8px; }
+.sdmx-hist { margin-top: 18px; }
+.sdmx-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.sdmx-chat { display: flex; flex-direction: column; gap: 8px; max-height: 320px; overflow: auto; }
+.sdmx-msg { border: 1px solid var(--line); border-radius: 14px; padding: 7px 11px; max-width: 78%; align-self: flex-start; }
+.sdmx-msg.out { align-self: flex-end; }
+.sdmx-msg.bad { border-color: #ef4444; }
+.sdmx-msg.open { cursor: pointer; }
+.sdmx-msg small { display: block; opacity: .65; }
+.sdmx-text { white-space: pre-wrap; word-break: break-word; user-select: text; }
 .sdmx-card { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; margin-bottom: 10px; --tone: var(--accent); }
 .sdmx-card.good { --tone: #22c55e; } .sdmx-card.bad { --tone: #ef4444; }
 .sdmx-head { display: flex; align-items: center; gap: 10px; }

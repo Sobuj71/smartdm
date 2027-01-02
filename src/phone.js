@@ -48,35 +48,91 @@ function freePath(dir, name) {
   for (let i = 0; ; i++) { const p = path.join(dir, i ? `${b} (${i})${e}` : name); if (!fs.existsSync(p) && !fs.existsSync(p + '.part')) return p; }
 }
 
-// ফাইল নেওয়া: আগে .part নামে, পুরো আকার এলে তবেই আসল নামে
-function takeFile(req, json, name, dir, onProgress, onFile, batch = null, index = -1) {
-  const size = Number(req.headers['content-length']);
-  if (!Number.isSafeInteger(size) || size < 0) return json(411, { ok: false, error: 'no size' });
-  let dest, out;
+// ফোল্ডারসহ পাঠানো ফাইলের ভেতরের পথ: প্রতিটা অংশ আলাদা করে নিরাপদ করা, তাই বাইরে যাওয়া যায় না
+function safeRel(rel) {
+  return String(rel || '').split(/[\\/]+/).filter((x) => x && x !== '.' && x !== '..').slice(0, 12).map(safeName);
+}
+const KEY = /^[a-f0-9]{16,40}$/;
+const partOf = (dir, key) => path.join(dir, `.sdm-${key}.part`);
+const busyKeys = new Set();
+// কেটে যাওয়া ফাইলের অংশ সাত দিন রাখা, তারপর মোছা
+function sweepParts(dir, maxAge = 7 * 86400000) {
   try {
-    fs.mkdirSync(dir, { recursive: true });
-    if (fs.statfsSync) { const v = fs.statfsSync(dir); if (v.bavail * v.bsize < size + 50 * 1048576) return json(507, { ok: false, error: 'disk full' }); }
-    dest = freePath(dir, safeName(name));
-    out = fs.createWriteStream(dest + '.part', { flags: 'wx' });
+    for (const n of fs.readdirSync(dir)) {
+      if (!/^\.sdm-[a-f0-9]+\.part$/.test(n)) continue;
+      const p = path.join(dir, n);
+      if (Date.now() - fs.statSync(p).mtimeMs > maxAge) fs.rmSync(p, { force: true });
+    }
+  } catch (e) { /* ফোল্ডার এখনো নেই */ }
+}
+
+// ফাইল নেওয়া: আগে .part নামে, পুরো আকার এলে তবেই আসল নামে।
+// প্রেরক key দিলে কেটে যাওয়া অংশ থেকে যায়, পরে off থেকে বাকিটা আসে।
+function takeFile(req, json, q, dir, onProgress, onFile, batch = null, index = -1) {
+  const len = Number(req.headers['content-length']);
+  if (!Number.isSafeInteger(len) || len < 0) return json(411, { ok: false, error: 'no size' });
+  const key = KEY.test(q.get('key') || '') ? q.get('key') : '';
+  const off = key ? Number(q.get('off') || 0) : 0;
+  if (!Number.isSafeInteger(off) || off < 0) return json(400, { ok: false, error: 'bad request' });
+  if (key && busyKeys.has(key)) { req.resume(); return json(423, { ok: false, error: 'busy' }); }
+  const size = off + len;
+  let dest, part, fd, folder, name;
+  try {
+    folder = path.join(dir, ...safeRel(q.get('rel')));
+    name = safeName(q.get('name'));
+    fs.mkdirSync(folder, { recursive: true });
+    if (fs.statfsSync) { const v = fs.statfsSync(folder); if (v.bavail * v.bsize < len + 50 * 1048576) return json(507, { ok: false, error: 'disk full' }); }
+    dest = freePath(folder, name);
+    part = key ? partOf(dir, key) : dest + '.part';
+    if (off > 0) {
+      let have = -1; try { have = fs.statSync(part).size; } catch (e) { /* নেই */ }
+      if (have !== off) { req.resume(); return json(409, { ok: false, error: 'offset' }); }
+      fd = fs.openSync(part, 'a');
+    } else fd = fs.openSync(part, key ? 'w' : 'wx'); // নামটা সাথে সাথে দখল, পাশাপাশি আসা ফাইল যেন একই নাম না নেয়
   } catch (e) { return json(500, { ok: false, error: 'cannot save' }); }
-  let done = 0, ended = false;
-  const info = { name: path.basename(dest), path: dest, size, batch, index };
+  if (key) busyKeys.add(key);
+  const out = fs.createWriteStream(part, { fd });
+  let done = off, ended = false;
+  const info = { name: path.basename(dest), path: dest, slot: part, size, batch, index };
   const fail = () => {
     if (ended) return; ended = true;
-    out.destroy(); fs.rm(dest + '.part', { force: true }, () => {});
+    req.unpipe(out);
+    out.end(() => { if (key) busyKeys.delete(key); else fs.rm(part, { force: true }, () => {}); });
     onProgress({ ...info, done, state: 'failed' });
   };
-  req.socket.setTimeout(60000, () => req.destroy());
+  req.socket.setTimeout(60000); // থেমে গেলে সার্ভার নিজে সংযোগ কাটে; callback দিলে একই সংযোগে জমতে থাকে
   req.on('data', (d) => { done += d.length; onProgress({ ...info, done, state: 'running' }); });
   req.on('aborted', fail); req.on('error', fail); out.on('error', () => { fail(); json(500, { ok: false, error: 'cannot save' }); });
   out.on('finish', () => {
     if (ended) return;
     if (done !== size) { fail(); return json(400, { ok: false, error: 'short' }); }
     ended = true;
-    try { fs.renameSync(dest + '.part', dest); } catch (e) { onProgress({ ...info, done, state: 'failed' }); return json(500, { ok: false, error: 'cannot save' }); }
-    onProgress({ ...info, done, state: 'done' }); onFile(info); json(200, { ok: true });
+    out.once('close', () => {
+      try {
+        info.path = key ? freePath(folder, name) : dest; info.name = path.basename(info.path);
+        fs.renameSync(part, info.path);
+      } catch (e) { if (key) busyKeys.delete(key); onProgress({ ...info, done, state: 'failed' }); return json(500, { ok: false, error: 'cannot save' }); }
+      if (key) busyKeys.delete(key);
+      onProgress({ ...info, done, state: 'done' }); onFile(info); json(200, { ok: true });
+    });
   });
   req.pipe(out);
+}
+
+// ছোট লেখা (মেসেজ, লিংক, নম্বর) এক যন্ত্র থেকে অন্যটায়
+function takeText(req, json, onText) {
+  const ip = req.socket.remoteAddress || '';
+  const parts = []; let n = 0;
+  req.on('data', (d) => { n += d.length; if (n > 70 * 1024) return req.destroy(); parts.push(d); });
+  req.on('end', () => {
+    try {
+      const o = JSON.parse(Buffer.concat(parts).toString('utf8'));
+      const text = String(o.text || '').slice(0, 20000);
+      if (!text.trim()) return json(400, { ok: false, error: 'empty' });
+      onText({ from: String(o.from || '').slice(0, 40), text, ip });
+      json(200, { ok: true });
+    } catch (e) { json(400, { ok: false, error: 'bad request' }); }
+  });
 }
 
 // কাছের যন্ত্রের "কে আছেন?" প্রশ্নের উত্তর: শুধু নাম আর পোর্ট, কোড নয়
@@ -103,18 +159,25 @@ function takeOffer(req, json, onOffer) {
   });
 }
 
-function start({ code, port = PORT, host = '0.0.0.0', onLink, saveDir, onFile = () => {}, onProgress = () => {}, onOffer = () => {}, open = () => true, onConnect, onBye = () => {} }) {
+function start({ code, port = PORT, host = '0.0.0.0', onLink, saveDir, onFile = () => {}, onProgress = () => {}, onOffer = () => {}, onText, open = () => true, onConnect, onBye = () => {} }) {
+  if (saveDir) sweepParts(saveDir());
   const hits = new Map(); // ঠিকানা অনুযায়ী মিনিটে কতবার
   const server = http.createServer((req, res) => {
     const json = (st, o) => { res.writeHead(st, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(o)); };
     const ip = req.socket.remoteAddress || '';
-    const now = Date.now(), h = hits.get(ip) || { t: now, n: 0, bad: 0 };
-    if (now - h.t > 60000) { h.t = now; h.n = 0; h.bad = 0; }
-    h.n++; hits.set(ip, h);
-    // অনুমতি পাওয়া ফোন অনেক ছোট ফাইল পাঠাতে পারে, তার জন্য সংখ্যার সীমা নেই
-    if ((h.n > 600 && !(open(ip) === 'linked')) || h.bad > 10) return json(429, { ok: false, error: 'too many' });
+    const now = Date.now(), h = hits.get(ip) || { t: now, bad: 0 };
+    if (now - h.t > 60000) { h.t = now; h.bad = 0; }
+    hits.set(ip, h);
+    // সঠিক কোডে অনেক ছোট ফাইল আসতে পারে, তাই সীমা শুধু ভুল কোডে
+    if (h.bad > 10) return json(429, { ok: false, error: 'too many' });
     if (!same(req.headers['x-smartdm-code'], code())) { h.bad++; return json(403, { ok: false, error: 'wrong code' }); }
-    if (req.method === 'GET' && req.url === '/hello') return json(200, { ok: true, app: 'SmartDM', pc: os.hostname(), kind: 'pc', files: !!saveDir, closed: !open(ip) });
+    if (req.method === 'GET' && req.url === '/hello') return json(200, { ok: true, app: 'SmartDM', pc: os.hostname(), kind: 'pc', files: !!saveDir, closed: !open(ip), v: 2, text: !!onText });
+    if (req.method === 'GET' && saveDir && req.url.startsWith('/have?')) {
+      const key = new URL(req.url, 'http://x').searchParams.get('key') || '';
+      let size = 0; try { if (KEY.test(key)) size = fs.statSync(partOf(saveDir(), key)).size; } catch (e) { /* কিছু নেই */ }
+      return json(200, { ok: true, size });
+    }
+    if (req.method === 'POST' && onText && req.url === '/text') return takeText(req, json, onText);
     // ফোন থেকে কানেক্টের অনুরোধ: পিসিতে Accept / Refuse চাপা পর্যন্ত উত্তর আটকে থাকে
     if (req.method === 'POST' && onConnect && (req.url === '/connect' || req.url === '/bye')) {
       let body = '';
@@ -151,7 +214,7 @@ function start({ code, port = PORT, host = '0.0.0.0', onLink, saveDir, onFile = 
     if (req.method === 'POST' && saveDir && !open(ip) && (req.url === '/offer' || req.url.startsWith('/file?'))) { req.resume(); return json(409, { ok: false, error: 'closed' }); }
     if (req.method === 'POST' && saveDir && req.url.startsWith('/file?')) {
       const q = new URL(req.url, 'http://x').searchParams, i = Number(q.get('i') ?? -1);
-      return takeFile(req, json, q.get('name'), saveDir(), onProgress, onFile, q.get('batch'), Number.isInteger(i) ? i : -1);
+      return takeFile(req, json, q, saveDir(), onProgress, onFile, q.get('batch'), Number.isInteger(i) ? i : -1);
     }
     if (req.method === 'POST' && saveDir && req.url === '/offer') return takeOffer(req, json, onOffer);
     json(404, { ok: false });
@@ -160,4 +223,4 @@ function start({ code, port = PORT, host = '0.0.0.0', onLink, saveDir, onFile = 
   return new Promise((resolve, reject) => { server.once('error', reject); server.listen(port, host, () => resolve(server)); });
 }
 
-module.exports = { start, newCode, pairText, lanAddrs, norm, same, safeName, answerFind, PORT, FIND_PORT };
+module.exports = { start, newCode, pairText, lanAddrs, norm, same, safeName, safeRel, answerFind, PORT, FIND_PORT };
