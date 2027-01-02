@@ -11,8 +11,7 @@ const addr = '127.0.0.1:6811', code = 'ABCD2345';
   const h = await share.hello(addr, code);
   console.log('HELLO', h.v, h.text);
   const { files } = share.expand([dir]);
-  await share.offer(addr, code, 'wf1', files);
-  // এক দফা পুরো হলে ফোন নেওয়া বন্ধ করে, তাই আগে কাটা ফাইলটা রাখা
+  // তালিকা দেওয়া দফা পুরো হলে ফোন নেওয়া বন্ধ করে, তাই ফোল্ডারটা সবার শেষে
   const [big] = share.expand(['/tmp/wf/resume.bin']).files, key = share.keyOf('ci', big);
   await new Promise((done) => {
     const req = http.request({ host: '127.0.0.1', port: 6811, method: 'POST', path: `/file?name=resume.bin&key=${key}&off=0`, headers: { 'X-SmartDM-Code': code, 'Content-Length': big.size } });
@@ -25,5 +24,8 @@ const addr = '127.0.0.1:6811', code = 'ABCD2345';
   let first = null;
   const a = await share.sendAll(addr, code, [big], { batch: 'wf0', peer: h, from: 'ci', onState: (i, p) => { if (first === null && p.done != null) first = p.done; } });
   console.log('RESUMED', a[0], first > 1048576);
+  await share.offer(addr, code, 'wf1', files);
+  const f = await share.sendAll(addr, code, files, { batch: 'wf1', peer: h, from: 'ci' });
+  console.log('FOLDER', f.filter(Boolean).length, files.length);
   await new Promise((r) => setTimeout(r, 1000));
 })();

@@ -273,7 +273,7 @@ if [ "$SUITE" = "pc" ]; then
   N=$(adb shell "ls /sdcard/Download/SmartDM/trip/inner | wc -l" | tr -d '\r ')
   A=$(sha256sum /tmp/wf/resume.bin | cut -d' ' -f1)
   B=$(adb shell "sha256sum /sdcard/Download/SmartDM/resume.bin" | cut -d' ' -f1)
-  if [ "$N" = "60" ]; then log "FOLDER RECEIVE OK"; else log "FOLDER RECEIVE FAILED: $N"; FAIL=1; fi
+  if [ "$N" = "60" ] && grep -q "FOLDER 60 60" /tmp/wf.log; then log "FOLDER RECEIVE OK"; else log "FOLDER RECEIVE FAILED: $N"; FAIL=1; fi
   if [ "$A" = "$B" ] && grep -q "RESUMED true true" /tmp/wf.log; then log "RESUME OK"; else log "RESUME FAILED"; FAIL=1; fi
   if wait_log "SHARE message from=Office-PC" 5 && grep -q "TEXT true" /tmp/wf.log; then log "MESSAGE OK"; else log "MESSAGE FAILED"; FAIL=1; fi
   adb shell am force-stop $PKG; adb logcat -c
