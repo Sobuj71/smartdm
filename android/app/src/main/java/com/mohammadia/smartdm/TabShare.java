@@ -110,9 +110,7 @@ public class TabShare {
         }), row(10));
 
         if (mode == 1) buildReceive(); else if (mode == 2) buildSend();
-        buildPc();
         batteryButton();
-        historyButton();
         keepOn();
     }
 
@@ -134,6 +132,7 @@ public class TabShare {
         f.addView(Ui.button(a, Icon.OPEN, T.s("sh_files_title"), 0, v -> { mode = 3; build(); }), row(10));
         LinearLayout d = card(T.s("acc_title"), T.s("acc_hint"));
         d.addView(Ui.button(a, Icon.LINK, T.s("acc_title"), 0, v -> { mode = 4; build(); }), row(10));
+        buildPc();
         Glass.enter(root);
     }
 
@@ -242,7 +241,6 @@ public class TabShare {
         two.addView(new Glass.Round(a, Icon.OPEN, T.s("sh_send"), 120, v -> open(2)).view, Ui.lpw(1));
         two.addView(new Glass.Round(a, Icon.DOWNLOAD, T.s("sh_recv"), 120, v -> open(1)).view, Ui.lpw(1));
         root.addView(two, row(72));
-        root.addView(Ui.button(a, 0, T.s("sh_history"), 2, v -> history("")), row(40));
         Glass.enter(root);
     }
 
@@ -260,9 +258,6 @@ public class TabShare {
             c.addView(Ui.button(a, Icon.OPEN, T.s("sh_send_files"), 0, v -> { thenSend = true; pick(Media.PHOTOS); }), row(10));
             if (!Media.allowed(a, Media.DOCS)) c.addView(Ui.button(a, Icon.FOLDER, T.s("sh_allow_docs"), 2, v -> allowDocs()), row(8));
             c.addView(Ui.button(a, Icon.CLOSE, T.s("sh_unlink"), 1, v -> { Link.disconnect(); build(); }), row(8));
-        } else {
-            LinearLayout c = card(T.s("sh_pc"), T.s("sh_pc_hint"));
-            c.addView(Ui.button(a, Icon.LINK, T.s("sh_pc_connect"), 0, v -> { connectOnly = true; scanQr(false); }), row(10));
         }
     }
 
@@ -345,25 +340,21 @@ public class TabShare {
         c.addView(Ui.button(a, 0, T.s("sh_hotspot"), 2, v -> hotspot()), row(8));
     }
 
-    private void buildSend() {
-        LinearLayout f = card(T.s("sh_step_files"), null);
-        f.addView(Ui.button(a, Icon.FOLDER, T.s("sh_pick_title"), 0, v -> pick(Media.PHOTOS)), row(10));
-        LinearLayout r1 = Ui.row(a);
-        r1.addView(Ui.button(a, 0, T.s("sh_photos"), 2, v -> pick(Media.PHOTOS)), Ui.lpw(1));
-        r1.addView(Ui.button(a, Icon.VIDEO, T.s("sh_videos"), 2, v -> pick(Media.VIDEOS)), Ui.margins(Ui.lpw(1), 8, 0, 0, 0));
-        r1.addView(Ui.button(a, 0, T.s("sh_apps"), 2, v -> pick(Media.APPS)), Ui.margins(Ui.lpw(1), 8, 0, 0, 0));
-        f.addView(r1, row(8));
-        if (!Share.picked.isEmpty()) {
-            long total = 0;
-            for (Share.Xfer x : Share.picked) total += Math.max(0, x.size);
-            f.addView(Ui.text(a, T.f("sh_picked", Share.picked.size(), Fmt.size(total)), 13.5f, Pal.green, true), row(10));
-            f.addView(Ui.button(a, Icon.TRASH, T.s("sh_clear"), 1, v -> { if (!Share.sending) { Share.picked.clear(); build(); } }), row(8));
-        }
+    /** যাদের সাথে যুক্ত (পাঠানোর জন্য বেছে নেওয়া) */
+    private final ArrayList<ShareLog.Dev> target = new ArrayList<>();
+    private boolean checking;
 
+    private void buildSend() {
+        if (target.isEmpty()) buildConnect(); else buildFiles();
+    }
+
+    /** ধাপ ১: কার সাথে যুক্ত হবেন */
+    private void buildConnect() {
+        if (!Share.picked.isEmpty()) card(pickedLine(), null);
         buildSaved();
-        buildMessage();
         LinearLayout p = card(T.s("sh_step_peer"), T.s("sh_step_peer_hint"));
-        p.addView(Ui.button(a, Icon.LINK, T.s("pc_scan"), 0, v -> scan()), row(10));
+        if (checking) p.addView(Ui.text(a, T.s("acc_connecting"), 14, Pal.accent, true), row(8));
+        p.addView(Ui.button(a, Icon.LINK, T.s("sh_scan_connect"), 0, v -> scanQr(false)), row(10));
         p.addView(Ui.button(a, Icon.SEARCH, T.s(searching ? "sh_searching" : "sh_find"), 2, v -> search()), row(8));
         if (peers != null && !searching) {
             if (peers.isEmpty()) p.addView(Ui.text(a, T.s("sh_none_found"), 12.5f, Pal.sub, false), row(6));
@@ -371,6 +362,56 @@ public class TabShare {
         }
         p.addView(Ui.button(a, 0, T.s("pc_manual"), 2, v -> manual("")), row(8));
         p.addView(Ui.button(a, 0, T.s("sh_hotspot"), 2, v -> hotspot()), row(8));
+    }
+
+    private String pickedLine() {
+        long total = 0;
+        for (Share.Xfer x : Share.picked) total += Math.max(0, x.size);
+        return T.f("sh_picked", Share.picked.size(), Fmt.size(total));
+    }
+
+    /** ধাপ ২ আর ৩: ফাইল বেছে পাঠান */
+    private void buildFiles() {
+        ArrayList<String> names = new ArrayList<>();
+        for (ShareLog.Dev d : target) names.add(d.name.isEmpty() ? d.addr : d.name);
+        LinearLayout who = card(T.f("sh_connected", String.join(", ", names)), null);
+        if (!Share.sending) who.addView(Ui.button(a, Icon.CLOSE, T.s("sh_change"), 2, v -> { target.clear(); build(); }), row(8));
+
+        LinearLayout f = card(T.s("sh_step_files"), null);
+        f.addView(Ui.button(a, Icon.FOLDER, T.s("sh_pick_title"), 2, v -> pick(Media.PHOTOS)), row(10));
+        LinearLayout r1 = Ui.row(a);
+        r1.addView(Ui.button(a, 0, T.s("sh_photos"), 2, v -> pick(Media.PHOTOS)), Ui.lpw(1));
+        r1.addView(Ui.button(a, Icon.VIDEO, T.s("sh_videos"), 2, v -> pick(Media.VIDEOS)), Ui.margins(Ui.lpw(1), 8, 0, 0, 0));
+        r1.addView(Ui.button(a, 0, T.s("sh_apps"), 2, v -> pick(Media.APPS)), Ui.margins(Ui.lpw(1), 8, 0, 0, 0));
+        f.addView(r1, row(8));
+        if (!Share.picked.isEmpty()) {
+            f.addView(Ui.text(a, pickedLine(), 13.5f, Pal.green, true), row(10));
+            if (!Share.sending) {
+                f.addView(Ui.button(a, Icon.OPEN, T.s("sh_send"), 0, v -> sendTo(target)), row(10));
+                f.addView(Ui.button(a, Icon.TRASH, T.s("sh_clear"), 1, v -> { Share.picked.clear(); build(); }), row(8));
+            }
+        }
+        buildMessage();
+    }
+
+    /** ঠিকানা আর কোড ঠিক আছে কিনা দেখে যুক্ত হওয়া */
+    private void join(String addr, String code) {
+        if (checking) return;
+        checking = true;
+        build();
+        new Thread(() -> {
+            Share.Target t = Share.reach(addr, code, null);
+            a.runOnUiThread(() -> {
+                checking = false;
+                if (t.error != null) Ui.toast(a, t.error);
+                else {
+                    target.clear();
+                    target.add(new ShareLog.Dev(t.hello.optString("pc", ""), t.hp, t.code));
+                    mode = 2;
+                }
+                build();
+            });
+        }, "share-join").start();
     }
 
     private final java.util.LinkedHashSet<String> ticked = new java.util.LinkedHashSet<>();
@@ -392,7 +433,10 @@ public class TabShare {
             });
             c.addView(b, row(6));
         }
-        if (!ticked.isEmpty()) c.addView(Ui.button(a, Icon.OPEN, T.f("sh_send_to", ticked.size()), 0, v -> sendTicked()), row(10));
+        if (ticked.isEmpty()) return;
+        // ফাইল আগে থেকে বাছা থাকলে (অন্য অ্যাপ থেকে শেয়ার) সোজা পাঠানো
+        if (!Share.picked.isEmpty()) c.addView(Ui.button(a, Icon.OPEN, T.f("sh_send_to", ticked.size()), 0, v -> sendTo(tickedDevs())), row(10));
+        else c.addView(Ui.button(a, Icon.OPEN, T.s("sh_next"), 0, v -> { target.clear(); target.addAll(tickedDevs()); ticked.clear(); build(); }), row(10));
     }
 
     private ArrayList<ShareLog.Dev> tickedDevs() {
@@ -402,9 +446,12 @@ public class TabShare {
     }
 
     /** বাছা সব যন্ত্রে একসাথে */
-    private void sendTicked() {
+    private void sendTo(List<ShareLog.Dev> devs) {
         if (!ready()) return;
-        ArrayList<ShareLog.Dev> to = tickedDevs();
+        ArrayList<ShareLog.Dev> to = new ArrayList<>(devs);
+        target.clear();
+        target.addAll(to);
+        ticked.clear();
         Share.sending = true;
         build();
         ArrayList<Share.Xfer> files = new ArrayList<>(Share.picked);
@@ -415,11 +462,11 @@ public class TabShare {
             for (int i = 0; i < t.length; i++) {
                 int at = i;
                 ShareLog.Dev d = to.get(i);
-                ArrayList<Share.Xfer> mine = new ArrayList<>();   // প্রতিটা যন্ত্রের নিজের অগ্রগতি
-                for (Share.Xfer x : files) mine.add(x.copy());
+                ArrayList<Share.Xfer> mine = to.size() == 1 ? files : new ArrayList<>();   // প্রতিটা যন্ত্রের নিজের অগ্রগতি
+                if (to.size() > 1) for (Share.Xfer x : files) mine.add(x.copy());
                 t[i] = new Thread(() -> {
-                    String e = Share.send(app, Share.addressOf(d), d.code, mine);
-                    err[at] = e == null ? null : d.name + ": " + e;
+                    String e = Share.send(app, d.name.isEmpty() ? d.addr : Share.addressOf(d), d.code, mine);
+                    err[at] = e == null ? null : to.size() == 1 ? e : d.name + ": " + e;
                 }, "share-send-many");
                 t[i].start();
             }
@@ -429,6 +476,7 @@ public class TabShare {
                 if (first == null) first = err[i];
             }
             String msg = first;
+            Log.i("SmartDM", "SHARE send finished " + (msg == null ? "ok" : msg));
             a.runOnUiThread(() -> {
                 Share.sending = false;
                 if (msg == null) for (Share.Xfer x : files) x.state = 2;
@@ -458,7 +506,7 @@ public class TabShare {
     private void sendMessage() {
         String text = draft.trim();
         if (text.isEmpty()) return;
-        ArrayList<ShareLog.Dev> to = tickedDevs();
+        ArrayList<ShareLog.Dev> to = new ArrayList<>(target);
         Link.Pc pc = Link.pc;
         if (to.isEmpty() && pc != null) to.add(new ShareLog.Dev(pc.name, pc.addr, pc.code));
         if (to.isEmpty()) {
@@ -493,10 +541,6 @@ public class TabShare {
             try { a.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.getPackageName()))); }
             catch (Exception e) { Ui.toast(a, e.getMessage()); }
         }), row(12));
-    }
-
-    private void historyButton() {
-        root.addView(Ui.button(a, 0, T.s("sh_history"), 2, v -> history("")), row(12));
     }
 
     /** আগের দেওয়া-নেওয়া: যন্ত্র বাছলে শুধু তার সাথে কথাবার্তার মতো */
@@ -713,48 +757,27 @@ public class TabShare {
     }
 
     void onQr(int result, Intent data) {
-        boolean only = connectOnly;
-        connectOnly = false;
         if (result == android.app.Activity.RESULT_CANCELED) return;   // ব্যবহারকারী ফিরে এসেছেন
         if (result != android.app.Activity.RESULT_OK || data == null) {
             Ui.toast(a, T.s(result == ScanActivity.RESULT_DENIED ? "sh_cam_denied" : "pc_scan_fail"));
-            if (qrForLink) linkManual(); else if (only) connectManual(); else manual("");
+            if (qrForLink) linkManual(); else manual("");
             return;
         }
         String[] q = PcLink.parseQr(data.getStringExtra("qr"));
         if (q == null) { Ui.toast(a, T.s("pc_bad_qr")); return; }
-        if (qrForLink) link(q[0], q[1], q[2], q[3]); else sendTo(q, only);
+        if (qrForLink) link(q[0], q[1], q[2], q[3]); else joinQr(q);
     }
 
-    /** QR-এর কয়েকটা ঠিকানার যেটায় সাড়া মেলে সেটায় পাঠানো */
-    private void scan() {
-        if (ready()) scanQr(false);
-    }
-
-    private void connectManual() {
-        addrDialog(T.s("sh_pc_connect"), "", (addr, code) -> connect(addr, code, false));
-    }
-
-    private void sendTo(String[] q, boolean only) {
+    /** QR-এর কয়েকটা ঠিকানার যেটায় সাড়া মেলে সেটায় যুক্ত হওয়া */
+    private void joinQr(String[] q) {
         new Thread(() -> {
             String[] addrs = q[0].split(",");
             String hit = addrs[0];
-            boolean pc = only;
             for (String s : addrs) {
-                try {
-                    java.net.HttpURLConnection c = PcLink.open(PcLink.hostPort(s, q[1]), "/hello", q[2], "GET");
-                    int st = c.getResponseCode();
-                    if (st == 200) {
-                        hit = s;
-                        pc |= !"phone".equals(new org.json.JSONObject(PcLink.read(c)).optString("kind"));
-                    }
-                    c.disconnect();
-                    if (st == 200) break;
-                } catch (Exception ignored) { }
+                if (Share.reach(PcLink.hostPort(s, q[1]), q[2], null).error == null) { hit = s; break; }
             }
             String to = PcLink.hostPort(hit, q[1]);
-            boolean ask = pc;
-            a.runOnUiThread(() -> { if (ask) connect(to, q[2], !only); else send(to, q[2]); });
+            a.runOnUiThread(() -> join(to, q[2]));
         }, "share-qr").start();
     }
 
@@ -785,8 +808,7 @@ public class TabShare {
     }
 
     private void manual(String preset) {
-        if (!ready()) return;
-        addrDialog(T.s("sh_send"), preset, this::send);
+        addrDialog(T.s("sh_send"), preset, this::join);
     }
 
     private void linkManual() {

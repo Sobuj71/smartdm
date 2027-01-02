@@ -758,7 +758,7 @@ final class Share {
     }
 
     /** যন্ত্রে পৌঁছানো; saved নাম থাকলে আর ঠিকানা বদলে গেলে আবার খোঁজা */
-    private static Target reach(String addr, String pairCode, String saved) {
+    static Target reach(String addr, String pairCode, String saved) {
         Target t = new Target();
         t.hp = PcLink.hostPort(addr, String.valueOf(PORT));
         t.code = PcLink.norm(pairCode);

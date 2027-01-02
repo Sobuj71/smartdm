@@ -63,6 +63,10 @@ public final class T {
         p("acc_kind_docs", "ডকুমেন্ট", "Documents");
         p("acc_kind_count", "%d টা", "%d items");
         p("acc_kind_old", "অন্য যন্ত্রের SmartDM পুরনো। সেটা আপডেট করুন।", "Update SmartDM on the other device.");
+        p("sh_scan_connect", "QR স্ক্যান করে যুক্ত হন", "Scan QR to connect");
+        p("sh_next", "যুক্ত হন", "Connect");
+        p("sh_connected", "যুক্ত: %s", "Connected: %s");
+        p("sh_change", "অন্য যন্ত্র বাছুন", "Choose another device");
         p("acc_manual", "ঠিকানা লিখে যুক্ত হন", "Connect by address");
         p("acc_addr", "ঠিকানা (যেমন 192.168.0.5)", "Address (e.g. 192.168.0.5)");
         p("acc_connecting", "যুক্ত হচ্ছে…", "Connecting…");
