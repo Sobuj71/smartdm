@@ -307,6 +307,9 @@ public class TabShare {
         LinearLayout c = card(T.s("sh_msg"), null);
         EditText e = SettingsX.field(a, T.s("sh_msg_hint"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE);
         e.setText(draft);
+        e.setTextColor(Pal.text);   // কার্ডের ওপর, তাই থিমের রঙ নিজে দেওয়া
+        e.setHintTextColor(Pal.sub);
+        e.setSingleLine(false);
         e.addTextChangedListener(new android.text.TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int st, int n, int f) { }
             @Override public void onTextChanged(CharSequence s, int st, int b, int n) { draft = s.toString(); }
