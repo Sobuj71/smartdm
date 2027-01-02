@@ -9,11 +9,11 @@ const out = path.resolve(process.argv[2] || 'share-shots');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest('hex');
 
-async function connect() {
+async function connect(file = 'index.html') {
   let page = null;
   for (let i = 0; i < 60 && !page; i++) {
     await sleep(1000);
-    try { page = (await (await fetch('http://127.0.0.1:9334/json/list')).json()).find((t) => t.url.endsWith('index.html')); } catch (e) { /* এখনো চালু হয়নি */ }
+    try { page = (await (await fetch('http://127.0.0.1:9334/json/list')).json()).find((t) => t.url.endsWith(file)); } catch (e) { /* এখনো চালু হয়নি */ }
   }
   assert(page, 'অ্যাপের জানালা পাওয়া যায়নি');
   const ws = new WebSocket(page.webSocketDebuggerUrl);
@@ -42,7 +42,7 @@ async function connect() {
   const slowOut = throttle(6900, 6899, 900 * 1024);
   const peer = await phone.start({ code: () => 'WXYZ6789', port: 6899, onLink() {}, saveDir: () => other });
   try {
-    const { run, shot } = await connect();
+    let { run, shot } = await connect();
     const until = async (expr, what) => { for (let i = 0; i < 100; i++) { if (await run(expr)) return; await sleep(300); } throw new Error('timeout: ' + what); };
     await run(`document.querySelectorAll('dialog[open]').forEach((d) => d.close()); localStorage.setItem('wizShown', '1'); sessionStorage.setItem('bannerX', '1'); document.querySelector('#banner').hidden = true`);
     await sleep(2000);
@@ -145,7 +145,11 @@ async function connect() {
 
     // ডিভাইস অ্যাক্সেস: অন্য যন্ত্র এই PC-তে ঢোকে, তারপর এই PC অন্য যন্ত্রে
     const access = require('../../src/access');
-    await run(`document.querySelector('#sdmxAccBtn').click(); document.querySelector('#sdmxAccOn').click()`);
+    await run(`document.querySelector('#sdmxAccBtn').click()`);
+    ({ run, shot } = await connect('access.html')); // আলাদা জানালা
+    await until(`!!document.querySelector('#sdmxAccOn')`, 'access window');
+    console.log('PASS device access opens in its own window');
+    await run(`document.querySelector('#sdmxAccOn').click()`);
     await until(`!!document.querySelector('#sdmxAccMe').textContent`, 'access on');
     const coming = access.connect('127.0.0.1:6804', { name: 'Galaxy A54', kind: 'phone' });
     await until(`document.querySelector('#sdmxAccAsk').open`, 'access ask');
@@ -191,6 +195,17 @@ async function connect() {
     await run(`document.querySelector('#sdmxAccClose').click()`);
     await until(`document.querySelector('#sdmxAccLink').hidden`, 'closed');
     await h.stop(); await h2.stop();
+    // পাসওয়ার্ডে ঢোকা: অনুমতি চাপা লাগে না
+    await run(`document.querySelector('#sdmxAccPw').value = 'laptop-secret-99'; document.querySelector('#sdmxAccPwSave').click()`);
+    await until(`document.querySelector('#sdmxAccPwState').textContent.includes('চালু')`, 'password on');
+    const byPw = await access.connect('127.0.0.1:6804', { name: 'Galaxy A54', kind: 'phone', password: 'laptop-secret-99', onCode: () => assert.fail('asked') });
+    assert((await byPw.list('')).some((f) => /^drive/.test(f.id)), 'drives are shown');
+    assert((await byPw.list('driveC')).length > 0);
+    await until(`document.querySelector('#sdmxAccLog').textContent.includes('Galaxy A54')`, 'log');
+    await sleep(300); await shot('14-password.png');
+    await byPw.revoke();
+    await until(`document.querySelector('#sdmxAccPwState').textContent.includes('বন্ধ আছে')`, 'revoked');
+    console.log('PASS password access and revoke, with the C: drive');
     console.log('PASS two devices stay connected together');
     console.log('PASS the PC opens a device and downloads from it');
     console.log('ALL WINDOWS SHARE TESTS PASSED');
