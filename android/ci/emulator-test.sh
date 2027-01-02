@@ -321,10 +321,12 @@ if [ "$SUITE" = "pc" ]; then
   S1=$!
   wait_log "ACCESS asked" 30; shot 106-access-ask 2
   tap_text "^allow$" 20
+  sleep 3; tap_text "^allow$" 20
   for i in $(seq 1 60); do grep -q "PC IN PHONE OK" /tmp/acc.log && break; sleep 1; done
   shot 107-access-live 2
   tap_text "stop access" 20
   wait $S1
+  if grep -q "TWO AT ONCE OK" /tmp/acc.log && grep -q "SECOND STILL ON" /tmp/acc.log; then log "TWO DEVICES IN PHONE OK"; else log "TWO DEVICES IN PHONE FAILED: $(cat /tmp/acc.log)"; FAIL=1; fi
   if grep -q "PC IN PHONE OK" /tmp/acc.log && grep -q "CUT closed" /tmp/acc.log; then log "PC TO PHONE ACCESS OK"; else log "PC TO PHONE ACCESS FAILED: $(cat /tmp/acc.log)"; FAIL=1; fi
   node android/ci/access.js host > /tmp/acch.log 2>&1 &
   SRV=$!
@@ -337,7 +339,20 @@ if [ "$SUITE" = "pc" ]; then
   tap_text "^download \(1\)" 10
   if wait_log "ACCESS job 1 downloaded" 40; then log "PHONE DOWNLOAD FROM PC OK"; else log "PHONE DOWNLOAD FROM PC FAILED: $(adb logcat -d -s SmartDM:* | grep ACCESS | tail -3 | cut -c1-200)"; FAIL=1; fi
   shot 109-access-downloaded 2
-  kill $SRV 2>/dev/null
+  # ফোন একসাথে দুটো যন্ত্রে
+  node android/ci/access.js host 6816 > /tmp/acch2.log 2>&1 &
+  SRV2=$!
+  sleep 2
+  adb logcat -c
+  start_main --es test_access_open "10.0.2.2:6816"
+  wait_log "ACCESS list" 40 || log "SECOND HOST NOT SEEN"
+  start_main --ei tab 5
+  tap_text "^device access$" 20
+  adb shell input swipe 540 1700 540 600 300; sleep 2
+  shot 110-two-devices 2
+  dump
+  if grep -q "Open Office-PC" /tmp/ui.xml && grep -q "Open My-Laptop" /tmp/ui.xml; then log "PHONE HOLDS TWO DEVICES OK"; else log "PHONE HOLDS TWO DEVICES FAILED"; FAIL=1; fi
+  kill $SRV $SRV2 2>/dev/null
   log "---- SmartDM share log ----"
   adb logcat -d -s SmartDM:* | grep SHARE | cut -c1-300 | tee -a "$REPORT"
   finish

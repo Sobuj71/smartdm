@@ -26,8 +26,9 @@ import java.util.List;
 final class Access {
     static volatile AccessCore.Host host;
     private static DatagramSocket finder;
-    /** অন্য যন্ত্রের সাথে খোলা সংযোগ; পাতা বন্ধ করলেও থাকে, "সংযোগ বন্ধ" চাপা পর্যন্ত */
-    static volatile AccessCore.Client client;
+    /** অন্য যন্ত্রগুলোর সাথে খোলা সংযোগ (একসাথে কয়েকটা); পাতা বন্ধ করলেও থাকে, "সংযোগ বন্ধ" চাপা পর্যন্ত */
+    static final java.util.concurrent.CopyOnWriteArrayList<AccessCore.Client> clients = new java.util.concurrent.CopyOnWriteArrayList<>();
+    private static Thread watch;
     /** অবস্থা বদলালে বাড়ে, পাতা তা দেখে নতুন করে আঁকে */
     static volatile int version;
 
@@ -163,11 +164,37 @@ final class Access {
         return AccessCore.Client.connect(u -> (HttpURLConnection) u.openConnection(), addr, Share.deviceName(), "phone", code);
     }
 
-    static void disconnect() {
-        AccessCore.Client c = client;
-        client = null;
+    static int keyOf(AccessCore.Client c) { return System.identityHashCode(c); }
+
+    static AccessCore.Client byKey(int key) {
+        for (AccessCore.Client c : clients) if (keyOf(c) == key) return c;
+        return null;
+    }
+
+    static synchronized void add(AccessCore.Client c) {
+        for (AccessCore.Client old : clients) if (old.addr.equals(c.addr)) disconnect(old);   // একই যন্ত্রে আবার
+        clients.add(c);
         version++;
-        if (c != null) new Thread(c::close, "access-bye").start();
+        if (watch != null && watch.isAlive()) return;
+        // অন্য প্রান্ত থেকে বন্ধ হওয়া সংযোগ তালিকা থেকে সরানো
+        watch = new Thread(() -> {
+            while (!clients.isEmpty()) {
+                try { Thread.sleep(5000); } catch (InterruptedException e) { return; }
+                for (AccessCore.Client x : clients) {
+                    try { x.ping(); } catch (Exception ignored) { }
+                    if (x.dead) forget(x);
+                }
+            }
+        }, "access-watch");
+        watch.start();
+    }
+
+    static void forget(AccessCore.Client c) { if (clients.remove(c)) version++; }
+
+    static void disconnect(AccessCore.Client c) {
+        if (!clients.remove(c)) return;
+        version++;
+        new Thread(c::close, "access-bye").start();
     }
 
     static String error(Exception e) {

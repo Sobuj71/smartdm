@@ -29,10 +29,14 @@ import java.util.List;
 public class AccessActivity extends Activity {
     private static final int REQ_UP = 31;
 
-    /** চলমান কাজ পাতা বন্ধ করলেও চলে */
-    private static volatile Thread job;
-    private static volatile boolean cancel;
-    private static volatile String progress = "";
+    /** এক যন্ত্রের চলমান কাজ; পাতা বন্ধ করলেও চলে, আলাদা যন্ত্রে পাশাপাশি */
+    private static final class Job {
+        Thread thread;
+        volatile boolean cancel;
+        volatile String progress = "…";
+    }
+    private static final java.util.concurrent.ConcurrentHashMap<Integer, Job> jobs = new java.util.concurrent.ConcurrentHashMap<>();
+    private AccessCore.Client client;
 
     private final Handler h = new Handler(Looper.getMainLooper());
     private String path = "";
@@ -50,8 +54,9 @@ public class AccessActivity extends Activity {
         Pal.apply(this);
         Pal.window(this);
         String addr = getIntent().getStringExtra("addr");
-        if (addr != null && b == null) connecting(addr);
-        else if (Access.client != null) browser();
+        if (addr != null && b == null) { connecting(addr); return; }
+        client = Access.byKey(b != null && b.containsKey("link") ? b.getInt("link") : getIntent().getIntExtra("link", 0));
+        if (client != null) browser();
         else finish();
     }
 
@@ -73,8 +78,8 @@ public class AccessActivity extends Activity {
                 AccessCore.Client c = Access.connect(addr, sas -> h.post(() -> { code.setText(Access.spaced(sas)); hint.setText(T.s("acc_match")); }));
                 h.post(() -> {
                     if (isFinishing() || isDestroyed()) { new Thread(c::close).start(); return; }
-                    Access.disconnect();
-                    Access.client = c;
+                    Access.add(c);
+                    client = c;
                     Log.i("SmartDM", "ACCESS connected " + c.name);
                     browser();
                 });
@@ -85,15 +90,20 @@ public class AccessActivity extends Activity {
         }, "access-connect").start();
     }
 
+    @Override protected void onSaveInstanceState(Bundle o) {
+        super.onSaveInstanceState(o);
+        if (client != null) o.putInt("link", Access.keyOf(client));
+    }
+
     private void browser() {
         browsing = true;
         LinearLayout root = Ui.col(this);
         LinearLayout bar = Ui.row(this);
         bar.setPadding(Ui.dp(8), Ui.dp(10), Ui.dp(12), Ui.dp(4));
         bar.addView(Ui.iconBtn(this, Icon.BACK, Pal.text, 40, v -> onBackPressed()));
-        title = Ui.one(this, Access.client.name, 19, Pal.text, true);
+        title = Ui.one(this, client.name, 19, Pal.text, true);
         bar.addView(title, Ui.margins(Ui.lpw(1), 6, 0, 0, 0));
-        bar.addView(Ui.chip(this, T.s("acc_close"), false, v -> { cancel = true; Access.disconnect(); finish(); }));
+        bar.addView(Ui.chip(this, T.s("acc_close"), false, v -> { stopJob(); Access.disconnect(client); finish(); }));
         root.addView(bar);
         where = Ui.one(this, "", 12.5f, Pal.sub, false);
         where.setPadding(Ui.dp(16), 0, Ui.dp(16), Ui.dp(6));
@@ -115,7 +125,7 @@ public class AccessActivity extends Activity {
         stopRow.setPadding(Ui.dp(16), Ui.dp(6), Ui.dp(16), 0);
         status = Ui.text(this, "", 13, Pal.accent, true);
         stopRow.addView(status);
-        stopRow.addView(Ui.button(this, Icon.CLOSE, T.s("cancel"), 1, v -> cancel = true), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 6, 0, 0));
+        stopRow.addView(Ui.button(this, Icon.CLOSE, T.s("cancel"), 1, v -> stopJob()), Ui.margins(Ui.lp(Ui.MATCH, Ui.WRAP), 0, 6, 0, 0));
         root.addView(stopRow);
 
         foot = Ui.row(this);
@@ -150,8 +160,8 @@ public class AccessActivity extends Activity {
     private void load() {
         int t = ++turn;
         String at = path;
-        AccessCore.Client c = Access.client;
-        if (c == null) { finish(); return; }
+        AccessCore.Client c = client;
+        if (!Access.clients.contains(c)) { finish(); return; }
         chosen.clear();
         items = new ArrayList<>();
         adapter.notifyDataSetChanged();
@@ -174,45 +184,48 @@ public class AccessActivity extends Activity {
     }
 
     private void gone(AccessCore.Client c) {
-        if (Access.client == c && c.dead) {
-            Access.client = null;
-            Access.version++;
+        if (c.dead && Access.clients.contains(c)) {
+            Access.forget(c);
             Ui.toast(this, T.s("acc_err_closed"));
             finish();
         }
     }
 
-    private static boolean busy() { Thread t = job; return t != null && t.isAlive(); }
+    private Job job() { return jobs.get(Access.keyOf(client)); }
+
+    private boolean busy() { Job j = job(); return j != null && j.thread.isAlive(); }
+
+    private void stopJob() { Job j = job(); if (j != null) j.cancel = true; }
 
     private void download() {
-        AccessCore.Client c = Access.client;
-        if (c == null || busy() || chosen.isEmpty()) return;
+        AccessCore.Client c = client;
+        if (busy() || chosen.isEmpty()) return;
         Context app = getApplicationContext();
         String base = path;
         ArrayList<AccessCore.Entry> list = new ArrayList<>(chosen.values());
         chosen.clear();
         adapter.notifyDataSetChanged();
         buttons();
-        start(app, c, () -> {
+        start(app, c, j -> {
             int[] count = {0, 0};   // হয়েছে, হয়নি
-            for (AccessCore.Entry e : list) get(app, c, base.isEmpty() ? e.id : base + "/" + e.id, e, "", 0, count);
+            for (AccessCore.Entry e : list) get(app, c, j, base.isEmpty() ? e.id : base + "/" + e.id, e, "", 0, count);
             return T.f("acc_got", count[0]) + (count[1] > 0 ? " • " + T.f("acc_failed_n", count[1]) : "");
         });
     }
 
     /** ফাইল Download/SmartDM-এ; ফোল্ডার হলে একই নামের ফোল্ডারে */
-    private static void get(Context app, AccessCore.Client c, String remote, AccessCore.Entry e, String sub, int depth, int[] count) throws Exception {
-        if (cancel || count[0] + count[1] >= 2000) return;
+    private static void get(Context app, AccessCore.Client c, Job j, String remote, AccessCore.Entry e, String sub, int depth, int[] count) throws Exception {
+        if (j.cancel || count[0] + count[1] >= 2000) return;
         String name = Store.clean(e.name);
         if (e.dir) {
             if (depth >= 12) return;
-            for (AccessCore.Entry f : c.list(remote)) get(app, c, remote + "/" + f.id, f, sub.isEmpty() ? name : sub + "/" + name, depth + 1, count);
+            for (AccessCore.Entry f : c.list(remote)) get(app, c, j, remote + "/" + f.id, f, sub.isEmpty() ? name : sub + "/" + name, depth + 1, count);
             return;
         }
         File tmp = new File(Store.tempDir(app), "access-" + System.nanoTime() + ".part");
         try {
             if (tmp.getParentFile().getUsableSpace() < e.size * 2 + 50L * 1048576) throw new AccessCore.Fail("full");
-            c.download(remote, tmp, (done, size) -> { progress = name + "  " + Fmt.size(done) + " / " + Fmt.size(size); return !cancel; });
+            c.download(remote, tmp, (done, size) -> { j.progress = name + "  " + Fmt.size(done) + " / " + Fmt.size(size); return !j.cancel; });
             Share.Xfer x = new Share.Xfer(name, tmp.length());
             x.savedUri = Store.publish(app, tmp, name, null, sub);
             Share.listInDownloads(app, x);
@@ -240,14 +253,14 @@ public class AccessActivity extends Activity {
         ClipData cd = data.getClipData();
         if (cd != null) for (int i = 0; i < cd.getItemCount(); i++) uris.add(cd.getItemAt(i).getUri());
         else if (data.getData() != null) uris.add(data.getData());
-        AccessCore.Client c = Access.client;
-        if (c == null || busy() || uris.isEmpty()) return;
+        AccessCore.Client c = client;
+        if (busy() || uris.isEmpty()) return;
         Context app = getApplicationContext();
         String into = path;
-        start(app, c, () -> {
+        start(app, c, j -> {
             int ok = 0, bad = 0;
             for (Uri u : uris) {
-                if (cancel) break;
+                if (j.cancel) break;
                 Share.Xfer x = Share.item(app, u, null);
                 File tmp = null;
                 try {
@@ -258,7 +271,7 @@ public class AccessActivity extends Activity {
                         size = tmp.length();
                     }
                     try (InputStream in = tmp != null ? new FileInputStream(tmp) : app.getContentResolver().openInputStream(u)) {
-                        c.upload(in, x.name, size, into, (done, all) -> { progress = x.name + "  " + Fmt.size(done) + " / " + Fmt.size(all); return !cancel; });
+                        c.upload(in, x.name, size, into, (done, all) -> { j.progress = x.name + "  " + Fmt.size(done) + " / " + Fmt.size(all); return !j.cancel; });
                     }
                     ok++;
                 } catch (AccessCore.Fail f) {
@@ -274,38 +287,34 @@ public class AccessActivity extends Activity {
         });
     }
 
-    private interface Work { String run() throws Exception; }
+    private interface Work { String run(Job j) throws Exception; }
 
     private static void start(Context app, AccessCore.Client c, Work w) {
-        cancel = false;
-        progress = "…";
-        job = new Thread(() -> {
+        Job j = new Job();
+        j.thread = new Thread(() -> {
             String msg;
-            try { msg = w.run(); }
+            try { msg = w.run(j); }
             catch (Exception e) { msg = Access.error(e); }
-            String m = cancel ? T.s("acc_err_cancelled") : msg;
+            String m = j.cancel ? T.s("acc_err_cancelled") : msg;
             Log.i("SmartDM", "ACCESS job " + m);
-            new Handler(Looper.getMainLooper()).post(() -> Ui.toast(app, m));
+            new Handler(Looper.getMainLooper()).post(() -> Ui.toast(app, c.name + ": " + m));
         }, "access-job");
-        job.start();
+        jobs.put(Access.keyOf(c), j);
+        j.thread.start();
     }
-
-    private int pings;
 
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             if (!visible) return;
-            AccessCore.Client c = Access.client;
-            if (c == null) { finish(); return; }
+            AccessCore.Client c = client;
+            if (!Access.clients.contains(c)) { finish(); return; }
             boolean b = busy();
             stopRow.setVisibility(b ? View.VISIBLE : View.GONE);
-            if (b) { status.setText(progress); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }
+            if (b) { status.setText(job().progress); getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); }
             else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             if (wasBusy && !b) load();
             wasBusy = b;
             gone(c);
-            // অন্য প্রান্ত থেকে বন্ধ করলে বোঝার জন্য
-            if (!b && ++pings % 10 == 0) new Thread(() -> { try { c.ping(); } catch (Exception ignored) { } }, "access-ping").start();
             h.postDelayed(this, 500);
         }
     };

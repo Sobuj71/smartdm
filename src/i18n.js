@@ -4,6 +4,7 @@
 (function () {
   const page = typeof document !== 'undefined'; // main process থেকেও require করা হয় (ট্রে, নোটিফিকেশন)
   const D = {
+    'অন্য ফোন বা PC-তে ঢুকুন (একসাথে কয়েকটা)': 'Open other phones or PCs (several at once)',
     'ফাইল পাঠানো': 'Send files',
     'ডিভাইস অ্যাক্সেস': 'Device access',
     'ডিভাইস অ্যাক্সেস চাইছে': 'A device wants access',

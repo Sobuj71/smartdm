@@ -322,7 +322,7 @@ function find({ ms = 1500, findPort = FIND_PORT, targets = broadcasts(), self = 
     s.on('message', (m, r) => {
       const [tag, port, name, kind] = m.toString().split('\n');
       if (tag !== 'SMARTDMA!1' || !(+port > 0) || name === self) return;
-      found.set(name + ':' + port, { addr: r.address + ':' + (+port), name: String(name || '').slice(0, 40), kind: kind === 'phone' ? 'phone' : 'pc' });
+      found.set(r.address + ':' + port, { addr: r.address + ':' + (+port), name: String(name || '').slice(0, 40), kind: kind === 'phone' ? 'phone' : 'pc' });
     });
     s.bind(0, () => { s.setBroadcast(true); for (const t of targets) s.send('SMARTDMA?1', findPort, t, () => {}); setTimeout(end, ms); });
   });

@@ -188,9 +188,23 @@ async function connect() {
     await run(`document.querySelector('[data-side="there"] [data-a="move"]').click()`);
     for (let i = 0; i < 50 && !fs.existsSync(path.join(dl, 'ফোনের ছবি.bin')); i++) await sleep(200);
     assert.strictEqual(sha(path.join(dl, 'ফোনের ছবি.bin')), sha(path.join(shared, 'ফোনের ছবি.bin')));
+    // দ্বিতীয় যন্ত্রও একই সাথে যুক্ত; দুটোর মধ্যে বদল করা যায়, একটা বন্ধ করলে অন্যটা থাকে
+    const lap = path.join(profile, 'laptop'); fs.mkdirSync(lap); fs.writeFileSync(path.join(lap, 'ল্যাপটপের ফাইল.bin'), 'x');
+    let h2;
+    h2 = access.createHost({ roots: [{ id: 'Laptop', name: 'ল্যাপটপ', dir: lap }], port: 6896, findPort: 0, name: 'My-Laptop', onAsk: () => setTimeout(() => h2.answer(h2.state().ask.id, true), 300) });
+    await h2.start();
+    await run(`document.querySelector('#sdmxAccAddr').value = '127.0.0.1:6896'; document.querySelector('#sdmxAccGo').click()`);
+    const there = (text) => `[...document.querySelectorAll('[data-side="there"] .sdmx-frow')].some((r) => r.textContent.includes(${JSON.stringify(text)}))`;
+    await until(`document.querySelectorAll('#sdmxAccDevs button').length === 2 && ${there('ল্যাপটপ')}`, 'second device');
+    await sleep(300); await shot('13-access-two-devices.png');
+    await run(`document.querySelector('#sdmxAccDevs button').click()`);
+    await until(there('ফোনের ছবি.bin'), 'back to the first, same folder');
+    await run(`document.querySelector('#sdmxAccClose').click()`);
+    await until(`document.querySelectorAll('#sdmxAccDevs button').length === 1 && ${there('ল্যাপটপ')}`, 'one left');
     await run(`document.querySelector('#sdmxAccClose').click()`);
     await until(`document.querySelector('#sdmxAccLink').hidden`, 'closed');
-    await h.stop();
+    await h.stop(); await h2.stop();
+    console.log('PASS two devices stay connected together');
     console.log('PASS the PC opens a device and downloads from it');
     console.log('ALL WINDOWS SHARE TESTS PASSED');
   } finally {

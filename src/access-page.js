@@ -17,12 +17,13 @@
       <div id="sdmxAccHome">
         <div class="sdmx-card"><div class="frow"><label class="chk"><input type="checkbox" id="sdmxAccOn"> এই কম্পিউটারে অ্যাক্সেস নিতে দিন</label><span class="grow"></span><span class="muted" id="sdmxAccMe"></span></div>
           <div class="muted">চালু থাকলেও প্রতিবার আপনার অনুমতি লাগে। দেখা যায় Desktop, Downloads, Documents, Pictures, Videos, Music আর C: বাদে অন্য ড্রাইভ।</div><div id="sdmxAccWhoList"></div></div>
-        <div class="sdmx-card"><b>অন্য ফোন বা PC-তে ঢুকুন</b><div class="muted">আগে ওই যন্ত্রের "ডিভাইস অ্যাক্সেস" পাতায় অ্যাক্সেস চালু করুন।</div>
+        <div class="sdmx-card"><b>অন্য ফোন বা PC-তে ঢুকুন (একসাথে কয়েকটা)</b><div class="muted">আগে ওই যন্ত্রের "ডিভাইস অ্যাক্সেস" পাতায় অ্যাক্সেস চালু করুন।</div>
           <div class="frow"><button class="btn" id="sdmxAccFind">কাছের যন্ত্র খুঁজুন</button><span class="sdmx-found" id="sdmxAccFound"></span></div>
           <div class="frow"><span class="lbl">ঠিকানা</span><input id="sdmxAccAddr" class="in" placeholder="192.168.0.5"><button class="btn green" id="sdmxAccGo">যুক্ত হন</button></div>
           <div id="sdmxAccWait" hidden><div class="muted">অন্য পর্দায় এই নম্বর মিলিয়ে "অনুমতি দিন" চাপুন:</div><div class="sdmx-code" id="sdmxAccMine"></div><button class="btn ghost" id="sdmxAccAbort">বাতিল</button></div></div>
       </div>
       <div id="sdmxAccLink" hidden>
+        <div class="sdmx-devs" id="sdmxAccDevs"></div>
         <div class="sdmx-closed"><div><b id="sdmxAccName"></b><small class="muted">ফাইল বা ফোল্ডার এক পাশ থেকে অন্য পাশে টেনে আনুন। Explorer থেকেও ডান পাশে ছাড়তে পারেন।</small></div><button class="btn ghost" id="sdmxAccClose">সংযোগ বন্ধ করুন</button></div>
         <div class="sdmx-linkbar" id="sdmxAccProg" hidden><div class="sdmx-bar"><i></i></div><small></small><button class="btn ghost" id="sdmxAccCancel">বাতিল</button></div>
         <div class="sdmx-two">
@@ -33,8 +34,11 @@
       <div class="err" id="sdmxAccErr"></div></div></section>`));
 
     const page = q('#sdmxAccess');
-    const panes = { here: { path: '', names: [], items: [], chosen: new Set(), turn: 0 }, there: { path: '', names: [], items: [], chosen: new Set(), turn: 0 } };
+    const pane = () => ({ path: '', names: [], items: [], chosen: new Set(), turn: 0 });
+    const panes = { here: pane(), there: pane() };
     for (const side in panes) panes[side].el = page.querySelector(`[data-side="${side}"]`);
+    let current = 0; // ডান পাশে এখন কোন যন্ত্র
+    const places = new Map(), progress = new Map(); // যন্ত্র ধরে ফোল্ডারের জায়গা আর চলমান কাজ
     const show = (on) => {
       page.hidden = !on; btn.classList.toggle('on', on);
       if (on) { const s = q('#sdmxPage'); if (s) s.hidden = true; q('#pane').hidden = true; q('#sdmxPhone').classList.remove('on'); }
@@ -49,7 +53,7 @@
     const picked = (side) => panes[side].items.filter((it) => panes[side].chosen.has(it.id)).map((it) => ({ path: full(side, it), name: it.name, dir: it.dir }));
     const load = async (side) => {
       const p = panes[side], t = ++p.turn, at = p.path;
-      const r = await dm.accList(side, at);
+      const r = await dm.accList(side, at, current);
       if (t !== p.turn) return;
       if (!r.ok) { say(r.error); return; }
       p.items = r.items; p.chosen.clear();
@@ -67,11 +71,12 @@
       }));
     };
     const open = (side, it) => { const p = panes[side]; p.path = full(side, it); p.names.push(it.name); load(side); };
-    const done = async (r, side) => { if (!r) return; say(r.ok ? '' : r.error); await load(side); };
-    const get = async () => { const list = picked('there'); if (list.length) await done(await dm.accGet(list, panes.here.path), 'here'); };
+    // কাজ চলার মাঝে অন্য যন্ত্রে গেলে তার তালিকা ঘেঁটে দেওয়া হয় না
+    const done = async (r, side, id) => { if (!r || (side === 'there' && id !== current)) return; say(r.ok ? '' : r.error); await load(side); };
+    const get = async () => { const id = current, list = picked('there'); if (list.length) await done(await dm.accGet(id, list, panes.here.path), 'here', id); };
     const put = async () => {
       if (!panes.there.path) { say('path'); return; }
-      const list = picked('here'); if (list.length) await done(await dm.accPut(list.map((f) => f.path), panes.there.path), 'there');
+      const id = current, list = picked('here'); if (list.length) await done(await dm.accPut(id, list.map((f) => f.path), panes.there.path), 'there', id);
     };
     for (const side in panes) {
       const p = panes[side];
@@ -87,17 +92,39 @@
         e.preventDefault(); e.stopPropagation(); say('');
         if (types.includes('application/x-smartdm-' + other)) return side === 'there' ? put() : get();
         if (!panes.there.path) { say('path'); return; }
-        await done(await dm.accDrop(e.dataTransfer.files, panes.there.path), 'there');
+        const id = current;
+        await done(await dm.accDrop(id, e.dataTransfer.files, panes.there.path), 'there', id);
       });
     }
     // পাতার বাকি জায়গায় ফেলা ফাইল যেন "নতুন ডাউনলোড" না হয়
     page.addEventListener('dragover', (e) => e.preventDefault());
     page.addEventListener('drop', (e) => { e.preventDefault(); e.stopPropagation(); });
-    page.querySelector('[data-a="pick"]').onclick = async () => { if (!panes.there.path) { say('path'); return; } await done(await dm.accPick(panes.there.path), 'there'); };
-    q('#sdmxAccCancel').onclick = () => dm.accCancel();
-    q('#sdmxAccClose').onclick = () => dm.accClose();
+    page.querySelector('[data-a="pick"]').onclick = async () => { if (!panes.there.path) { say('path'); return; } const id = current; await done(await dm.accPick(id, panes.there.path), 'there', id); };
+    q('#sdmxAccCancel').onclick = () => dm.accCancel(current);
+    q('#sdmxAccClose').onclick = () => dm.accClose(current);
 
-    let linked = '';
+    const bar = () => {
+      const p = progress.get(current), b = q('#sdmxAccProg'); b.hidden = !p; if (!p) return;
+      b.querySelector('i').style.width = (p.size ? Math.round(p.at * 100 / p.size) : 100) + '%';
+      b.querySelector('small').textContent = p.name + '  ' + size(p.at) + ' / ' + size(p.size);
+    };
+    const icon = (k) => (k === 'phone' ? '📱 ' : '💻 ');
+    let others = [];
+    const choose = (id) => {
+      if (current) places.set(current, { path: panes.there.path, names: panes.there.names });
+      current = id;
+      const d = others.find((x) => x.id === id); if (!d) return;
+      const at = places.get(id) || { path: '', names: [] };
+      Object.assign(panes.there, { path: at.path, names: at.names, items: [] });
+      panes.there.chosen.clear(); panes.there.el.querySelector('.sdmx-rows').replaceChildren(); panes.there.el.querySelector('.sdmx-path').textContent = '';
+      q('#sdmxAccName').textContent = icon(d.kind) + d.name; page.querySelector('.sdmx-there').textContent = d.name;
+      say(''); devs(); bar(); load('there');
+    };
+    const devs = () => q('#sdmxAccDevs').replaceChildren(...others.map((d) => {
+      const b = node('button', 'btn ' + (d.id === current ? 'green' : 'ghost'), icon(d.kind) + d.name + (d.busy ? ' ⇅' : ''));
+      b.dataset.dev = d.id; b.onclick = () => { if (d.id !== current) choose(d.id); };
+      return b;
+    }));
     const refresh = async () => {
       const st = await dm.accState(), dlg = q('#sdmxAccAsk');
       if (st.ask) {
@@ -105,7 +132,7 @@
         if (!dlg.open) dlg.showModal();
       } else if (dlg.open) dlg.close();
       q('#sdmxAccOn').checked = st.on;
-      q('#sdmxAccBadge').hidden = !st.sessions.length && !st.other;
+      q('#sdmxAccBadge').hidden = !st.sessions.length && !st.others.length;
       q('#sdmxAccMe').textContent = st.on ? st.name + '  •  ' + (st.addrs.join('  /  ') || '—') : '';
       q('#sdmxAccWhoList').replaceChildren(...st.sessions.map((s) => {
         const row = node('div', 'sdmx-closed'), info = node('div', ''), x = node('button', 'btn ghost', 'অ্যাক্সেস বন্ধ করুন');
@@ -113,22 +140,22 @@
         x.onclick = () => dm.accEnd(s.id); row.append(info, x); return row;
       }));
       q('#sdmxAccWait').hidden = !st.joining; q('#sdmxAccGo').disabled = st.joining;
-      q('#sdmxAccHome').hidden = !!st.other; q('#sdmxAccLink').hidden = !st.other;
-      q('#sdmxAccCancel').hidden = !st.busy;
-      const name = st.other ? st.other.name : '';
-      if (name === linked) return;
-      linked = name;
-      if (!name) return;
-      q('#sdmxAccName').textContent = (st.other.kind === 'phone' ? '📱 ' : '💻 ') + name; page.querySelector('.sdmx-there').textContent = name;
-      for (const side in panes) { panes[side].path = ''; panes[side].names = []; load(side); }
+      q('#sdmxAccLink').hidden = !st.others.length;
+      // নতুন যন্ত্র যুক্ত হলে সেটা সামনে; দেখা যন্ত্রটা চলে গেলে পরেরটা
+      const added = st.others.find((d) => !others.some((x) => x.id === d.id));
+      const first = !others.length && st.others.length;
+      others = st.others;
+      for (const id of places.keys()) if (!others.some((d) => d.id === id)) places.delete(id);
+      for (const id of progress.keys()) if (!others.some((d) => d.id === id)) progress.delete(id);
+      if (first) { panes.here.path = ''; panes.here.names = []; load('here'); }
+      if (added) choose(added.id);
+      else if (!others.some((d) => d.id === current)) { current = 0; if (others.length) choose(others[0].id); else devs(); }
+      else devs();
+      q('#sdmxAccCancel').hidden = !others.some((d) => d.id === current && d.busy);
     };
     dm.onAccState(refresh); refresh();
     dm.onAccCode((c) => { q('#sdmxAccMine').textContent = c.replace(/(...)/, '$1 '); });
-    dm.onAccProgress((p) => {
-      const bar = q('#sdmxAccProg'); bar.hidden = !p; if (!p) return;
-      bar.querySelector('i').style.width = (p.size ? Math.round(p.at * 100 / p.size) : 100) + '%';
-      bar.querySelector('small').textContent = p.name + '  ' + size(p.at) + ' / ' + size(p.size);
-    });
+    dm.onAccProgress((p) => { if (p.end) progress.delete(p.id); else progress.set(p.id, p); bar(); });
     q('#sdmxAccYes').onclick = () => dm.accAnswer(q('#sdmxAccAsk').dataset.id, true);
     q('#sdmxAccNo').onclick = () => dm.accAnswer(q('#sdmxAccAsk').dataset.id, false);
     q('#sdmxAccOn').onchange = async (e) => { say(''); const r = await dm.accOn(e.target.checked); if (!r.ok) say(r.error); await refresh(); };

@@ -27,9 +27,11 @@ function setup({ manager, opt, showWin = () => {}, icon }) {
   });
   app.on('before-quit', () => { host.stop(); });
 
-  let other = null, stop = null, joining = null, timer = null;
-  const drop = () => { other = null; clearInterval(timer); timer = null; if (stop) stop.abort(); tell(); };
-  const state = () => ({ ...host.state(), other: other ? { name: other.name, kind: other.kind } : null, joining: !!joining, busy: !!stop });
+  // একসাথে কয়েকটা যন্ত্রে যুক্ত থাকা যায়; প্রতিটার নিজের সংযোগ আর নিজের কাজ
+  const links = new Map(); // নম্বর → { c, stop, timer }
+  let nextId = 0, joining = null;
+  const drop = (id) => { const l = links.get(id); if (!l) return; links.delete(id); clearInterval(l.timer); if (l.stop) l.stop.abort(); tell(); };
+  const state = () => ({ ...host.state(), joining: !!joining, others: [...links].map(([id, l]) => ({ id, name: l.c.name, kind: l.c.kind, addr: l.c.addr, busy: !!l.stop })) });
   const roots = () => access.defaultRoots();
   const localDir = (p) => (p ? access.resolve(roots(), p) : manager.settings.defaultDir);
   const fail = (e) => ({ ok: false, error: e && e.message ? e.message : 'failed' });
@@ -43,45 +45,48 @@ function setup({ manager, opt, showWin = () => {}, icon }) {
     if (joining) return { ok: false, error: 'busy' };
     const mine = joining = new AbortController(); tell();
     try {
-      const c = await access.connect(String(addr), { signal: mine.signal, onCode: (code) => send('dm:accCode', code) });
-      if (other) await other.close();
-      drop(); other = c;
+      addr = String(addr).trim();
+      const c = await access.connect(addr, { signal: mine.signal, onCode: (code) => send('dm:accCode', code) });
+      for (const [id, l] of links) if (l.c.addr === addr) { drop(id); l.c.close(); } // একই যন্ত্রে আবার: পুরনোটা বন্ধ
+      const id = ++nextId, l = { c, stop: null };
+      links.set(id, l);
       // অন্য প্রান্ত থেকে বন্ধ করলে এখানেও বোঝা যায়
-      timer = setInterval(() => { c.ping().catch((err) => { if (other === c && (c.dead() || err.message === 'closed')) drop(); }); }, 5000);
-      return { ok: true };
+      l.timer = setInterval(() => { c.ping().catch((err) => { if (c.dead() || err.message === 'closed') drop(id); }); }, 5000);
+      return { ok: true, id };
     } catch (err) { return fail(mine.signal.aborted ? new Error('cancelled') : err); } finally { joining = null; tell(); }
   });
   ipcMain.handle('dm:accAbort', () => { if (joining) joining.abort(); });
-  ipcMain.handle('dm:accClose', async () => { const c = other; if (!c) return; if (stop) stop.abort(); await c.close(); if (other === c) drop(); });
-  ipcMain.handle('dm:accCancel', () => { if (stop) stop.abort(); });
-  ipcMain.handle('dm:accList', async (e, side, p) => {
+  ipcMain.handle('dm:accClose', async (e, id) => { const l = links.get(id); if (!l) return; if (l.stop) l.stop.abort(); await l.c.close(); drop(id); });
+  ipcMain.handle('dm:accCancel', (e, id) => { const l = links.get(id); if (l && l.stop) l.stop.abort(); });
+  ipcMain.handle('dm:accList', async (e, side, p, id) => {
     try {
       p = String(p || '');
-      if (side === 'there') return other ? { ok: true, items: await other.list(p) } : { ok: false, error: 'closed' };
-      return { ok: true, items: access.listDir(roots(), p) };
-    } catch (err) { if (other && other.dead()) drop(); return fail(err); }
+      if (side !== 'there') return { ok: true, items: access.listDir(roots(), p) };
+      const l = links.get(id);
+      return l ? { ok: true, items: await l.c.list(p) } : { ok: false, error: 'closed' };
+    } catch (err) { const l = links.get(id); if (l && l.c.dead()) drop(id); return fail(err); }
   });
   ipcMain.handle('dm:accOpen', (e, p) => { try { shell.openPath(localDir(String(p || ''))); } catch (err) { /* ফোল্ডার নেই */ } });
 
-  // এক দফা কাজ: একসাথে একটাই
-  async function job(work) {
-    if (!other) return { ok: false, error: 'closed' };
-    if (stop) return { ok: false, error: 'busy' };
-    const mine = stop = new AbortController(); tell();
+  // এক যন্ত্রে একসাথে এক দফা কাজ; আলাদা যন্ত্রে পাশাপাশি চলে
+  async function job(id, work) {
+    const l = links.get(id);
+    if (!l) return { ok: false, error: 'closed' };
+    if (l.stop) return { ok: false, error: 'busy' };
+    const mine = l.stop = new AbortController(); tell();
     let done = 0, failed = 0;
-    const step = (name) => (at, size) => send('dm:accProgress', { name, at, size, done });
+    const step = (name) => (at, size) => send('dm:accProgress', { id, name, at, size, done });
     try {
-      const c = other;
-      await work(c, mine.signal, async (name, one) => {
+      await work(l.c, mine.signal, async (name, one) => {
         if (mine.signal.aborted) return;
         try { await one(step(name)); done++; } catch (err) { if (err.message === 'closed' || err.message === 'unreachable') throw err; failed++; }
       });
       if (mine.signal.aborted) return { ok: false, error: 'cancelled', done };
       return failed ? { ok: false, error: 'some', done } : { ok: true, done };
-    } catch (err) { if (other && other.dead()) drop(); return fail(err); } finally { stop = null; send('dm:accProgress', null); tell(); }
+    } catch (err) { if (l.c.dead()) drop(id); return fail(err); } finally { l.stop = null; send('dm:accProgress', { id, end: true }); tell(); }
   }
   // অন্য যন্ত্র থেকে নামানো (ফোল্ডারসহ)
-  ipcMain.handle('dm:accGet', (e, items, into) => job(async (c, signal, each) => {
+  ipcMain.handle('dm:accGet', (e, id, items, into) => job(id, async (c, signal, each) => {
     let left = share.MAX_FILES;
     const walk = async (it, dir, depth) => {
       if (signal.aborted || left <= 0) return;
@@ -97,19 +102,19 @@ function setup({ manager, opt, showWin = () => {}, icon }) {
     const dir = localDir(String(into || ''));
     for (const it of (Array.isArray(items) ? items : []).slice(0, 2000)) await walk(it, dir, 0);
   }));
-  const put = (paths, into) => job(async (c, signal, each) => {
+  const put = (id, paths, into) => job(id, async (c, signal, each) => {
     for (const f of share.expand(paths).files) await each(f.name, (onProgress) => c.upload(f.path, String(into), { rel: f.rel, signal, onProgress }));
   });
   // এই কম্পিউটারের পাশ থেকে টানা বা বাছা জিনিস
-  ipcMain.handle('dm:accPut', (e, local, into) => {
+  ipcMain.handle('dm:accPut', (e, id, local, into) => {
     let paths; try { paths = (Array.isArray(local) ? local : []).slice(0, 2000).map((p) => access.resolve(roots(), String(p))); } catch (err) { return fail(err); }
-    return put(paths, into);
+    return put(id, paths, into);
   });
   // Explorer থেকে টেনে আনা বা "ফাইল বাছুন"
-  ipcMain.handle('dm:accPutOs', (e, paths, into) => put((Array.isArray(paths) ? paths : []).filter((p) => typeof p === 'string' && p).slice(0, 2000), into));
-  ipcMain.handle('dm:accPick', async (e, into) => {
+  ipcMain.handle('dm:accPutOs', (e, id, paths, into) => put(id, (Array.isArray(paths) ? paths : []).filter((p) => typeof p === 'string' && p).slice(0, 2000), into));
+  ipcMain.handle('dm:accPick', async (e, id, into) => {
     const r = await dialog.showOpenDialog(BrowserWindow.fromWebContents(e.sender), { properties: ['openFile', 'multiSelections'] });
-    return r.canceled || !r.filePaths.length ? { ok: true, done: 0 } : put(r.filePaths, into);
+    return r.canceled || !r.filePaths.length ? { ok: true, done: 0 } : put(id, r.filePaths, into);
   });
 }
 

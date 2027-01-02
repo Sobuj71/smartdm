@@ -47,6 +47,32 @@ const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest
   console.log('PASS closing on the accessed side cuts access at once');
   await h.stop();
 
+  // চার যন্ত্র (২ ফোন, ল্যাপটপ, PC): প্রত্যেকে বাকি তিনটায় যুক্ত, সব কপি একসাথে
+  const names = ['phone1', 'phone2', 'laptop', 'pc'], hosts = [];
+  for (const n of names) {
+    const dir = path.join(tmp, n); fs.mkdirSync(dir); fs.writeFileSync(path.join(dir, n + '.bin'), crypto.randomBytes(1048576 + 7));
+    const host = access.createHost({ roots: [{ id: 'R', name: n, dir }], port: 0, host: '127.0.0.1', findPort: 0, name: n, onAsk: () => setTimeout(() => host.answer(host.state().ask.id, true), 20) });
+    await host.start(); hosts.push(host);
+  }
+  const conns = [];
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if (i !== j) conns.push({ i, j, c: await access.connect('127.0.0.1:' + hosts[j].port(), { name: names[i] }) });
+  assert(hosts.every((x) => x.state().sessions.length === 3));
+  await Promise.all(conns.map(async ({ i, j, c }) => {
+    const file = names[j] + '.bin', got = await c.download('R/' + file, path.join(tmp, 'got-' + names[i]), file);
+    assert.strictEqual(sha(got), sha(path.join(tmp, names[j], file)));
+    await c.upload(path.join(tmp, names[i], names[i] + '.bin'), 'R', {});
+  }));
+  for (let j = 0; j < 4; j++) { // তিন যন্ত্রের তোলা ফাইল আলাদা নামে, অক্ষত
+    const files = fs.readdirSync(path.join(tmp, names[j])).sort();
+    assert.strictEqual(files.length, 4, files.join());
+    for (let i = 0; i < 4; i++) if (i !== j) assert.strictEqual(sha(path.join(tmp, names[j], names[i] + '.bin')), sha(path.join(tmp, names[i], names[i] + '.bin')));
+  }
+  await conns[0].c.close();
+  await conns[1].c.list('R');
+  assert.strictEqual(hosts[conns[0].j].state().sessions.length, 2);
+  console.log('PASS four devices hold twelve links and copy both ways at once; closing one keeps the rest');
+  for (const x of hosts) await x.stop();
+
   if (spawnSync('javac', ['-version']).status !== 0) { console.log('SKIP Java interop (no javac)'); return; }
   const src = path.join(__dirname, '..', 'android'), out = path.join(tmp, 'classes');
   const jc = spawnSync('javac', ['-encoding', 'UTF-8', '-d', out, path.join(src, 'app/src/main/java/com/mohammadia/smartdm/AccessCore.java'), path.join(src, 'ci/unit/AccessInterop.java')], { encoding: 'utf8' });

@@ -488,8 +488,11 @@ final class AccessCore {
                 if (dir.getUsableSpace() < u.size + 50L * 1048576) throw new Fail("full");
                 u.dir = dir;
                 u.name = safeName(str(m.head, "name"));
-                u.part = new File(freeName(dir, u.name).getPath() + ".part");
-                if (!u.part.createNewFile()) throw new Fail("denied");
+                // দুটো যন্ত্র একই নামের ফাইল একসাথে তুললে যেন একই .part না নেয়
+                synchronized (this) {
+                    u.part = new File(freeName(dir, u.name).getPath() + ".part");
+                    if (!u.part.createNewFile()) throw new Fail("denied");
+                }
                 u.out = new RandomAccessFile(u.part, "rw");
                 String id = randomHex(8);
                 s.ups.put(id, u);
@@ -510,9 +513,11 @@ final class AccessCore {
                 if (u.done != u.size) { u.part.delete(); throw new Fail("short"); }
                 File dest = new File(u.dir, u.name);
                 int dot = u.name.lastIndexOf('.');
-                for (int i = 1; dest.exists(); i++)
-                    dest = new File(u.dir, (dot > 0 ? u.name.substring(0, dot) : u.name) + " (" + i + ")" + (dot > 0 ? u.name.substring(dot) : ""));
-                if (!u.part.renameTo(dest)) { u.part.delete(); throw new Fail("denied"); }
+                synchronized (this) {
+                    for (int i = 1; dest.exists(); i++)
+                        dest = new File(u.dir, (dot > 0 ? u.name.substring(0, dot) : u.name) + " (" + i + ")" + (dot > 0 ? u.name.substring(dot) : ""));
+                    if (!u.part.renameTo(dest)) { u.part.delete(); throw new Fail("denied"); }
+                }
                 Saved on = saved;
                 if (on != null) on.file(dest);
                 return form("ok", 1, "name", dest.getName());

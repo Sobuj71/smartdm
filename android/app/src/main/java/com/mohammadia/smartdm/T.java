@@ -45,10 +45,11 @@ public final class T {
         p("acc_waiting_hint", "অনুমতি ছাড়া কেউ ঢুকতে পারবে না", "Nobody gets in without your permission");
         p("acc_sees", "%s এই ফোনের ফাইল দেখতে পাচ্ছে", "%s can see this phone's files");
         p("acc_cut", "%s-এর অ্যাক্সেস বন্ধ করুন", "Stop access for %s");
-        p("acc_other", "অন্য ফোন বা PC-তে ঢুকুন", "Open another phone or PC");
+        p("acc_other", "অন্য ফোন বা PC-তে ঢুকুন (একসাথে কয়েকটা)", "Open other phones or PCs (several at once)");
         p("acc_other_hint", "আগে ওই যন্ত্রের \"ডিভাইস অ্যাক্সেস\" পাতায় অ্যাক্সেস চালু করুন।", "First turn access on in \"Device access\" on that device.");
         p("acc_open_now", "%s-এর ফাইল খুলুন", "Open %s");
         p("acc_close", "সংযোগ বন্ধ", "Disconnect");
+        p("acc_close_one", "%s-এর সংযোগ বন্ধ", "Disconnect %s");
         p("acc_manual", "ঠিকানা লিখে যুক্ত হন", "Connect by address");
         p("acc_addr", "ঠিকানা (যেমন 192.168.0.5)", "Address (e.g. 192.168.0.5)");
         p("acc_connecting", "যুক্ত হচ্ছে…", "Connecting…");

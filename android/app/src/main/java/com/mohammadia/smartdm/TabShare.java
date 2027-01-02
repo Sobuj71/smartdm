@@ -194,10 +194,9 @@ public class TabShare {
         }
 
         LinearLayout other = card(T.s("acc_other"), T.s("acc_other_hint"));
-        AccessCore.Client open = Access.client;
-        if (open != null) {
-            other.addView(Ui.button(a, Icon.FOLDER, T.f("acc_open_now", open.name), 0, v -> a.startActivity(new Intent(a, AccessActivity.class))), row(10));
-            other.addView(Ui.button(a, Icon.CLOSE, T.s("acc_close"), 1, v -> { Access.disconnect(); build(); }), row(8));
+        for (AccessCore.Client open : Access.clients) {
+            other.addView(Ui.button(a, Icon.FOLDER, T.f("acc_open_now", open.name), 0, v -> a.startActivity(new Intent(a, AccessActivity.class).putExtra("link", Access.keyOf(open)))), row(10));
+            other.addView(Ui.button(a, Icon.CLOSE, T.f("acc_close_one", open.name), 1, v -> { Access.disconnect(open); build(); }), row(6));
         }
         other.addView(Ui.button(a, Icon.SEARCH, T.s(accSearching ? "sh_searching" : "sh_find"), 2, v -> accessSearch()), row(8));
         if (accPeers != null && !accSearching) {
