@@ -16,6 +16,23 @@ public class AccessInterop {
                 AccessCore.Ask a = h[0].ask;
                 if (a != null) { System.out.println("ASK " + a.sas); System.out.flush(); h[0].answer(a.id, true); }
             });
+            // ধরন অনুযায়ী দেখার নকল ভাণ্ডার
+            File big = new File(args[1], "বড় ফাইল.bin");
+            h[0].library = new AccessCore.Library() {
+                public java.util.List<AccessCore.Entry> list(String kind) {
+                    return Collections.singletonList(new AccessCore.Entry(false, big.length(), "1", "a.jpg"));
+                }
+                public byte[] read(String kind, String id, long off, long[] size) throws Exception {
+                    try (java.io.RandomAccessFile r = new java.io.RandomAccessFile(big, "r")) {
+                        size[0] = r.length();
+                        byte[] b = new byte[(int) Math.max(0, Math.min(AccessCore.CHUNK, size[0] - off))];
+                        r.seek(off);
+                        r.readFully(b);
+                        return b;
+                    }
+                }
+                public byte[] thumb(String kind, String id) { return "THUMB".getBytes(); }
+            };
             h[0].start(s);
             System.out.println("PORT " + s.getLocalPort());
             System.out.flush();

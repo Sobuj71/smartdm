@@ -72,6 +72,38 @@ function listDir(roots, p) {
   }
   return out.sort((a, b) => (a.dir === b.dir ? a.name.localeCompare(b.name) : a.dir ? -1 : 1));
 }
+// ধরন অনুযায়ী দেখা: ভাগ করা ফোল্ডারগুলো ঘেঁটে, নতুনটা আগে
+const KINDS = {
+  photos: /\.(jpe?g|png|gif|webp|bmp|heic)$/i, videos: /\.(mp4|mkv|mov|avi|webm|m4v|3gp)$/i, music: /\.(mp3|m4a|aac|wav|flac|ogg|opus)$/i,
+  apps: /\.(apk|apks|exe|msi|dmg|deb|appimage)$/i, docs: /\.(pdf|docx?|xlsx?|pptx?|od[tsp]|txt|rtf|csv|epub|zip|rar|7z)$/i,
+};
+function listKind(roots, kind) {
+  const want = Object.prototype.hasOwnProperty.call(KINDS, kind) && KINDS[kind];
+  if (!want) throw new Error('path');
+  const found = []; let seen = 0;
+  const walk = (dir, rel, depth) => {
+    let all; try { all = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+    for (const e of all) {
+      if (++seen > 40000 || e.name.startsWith('.') || e.name.startsWith('$') || e.name === 'node_modules') continue;
+      const full = path.join(dir, e.name), at = rel + '/' + e.name;
+      if (e.isDirectory()) { if (depth < 5) walk(full, at, depth + 1); continue; }
+      if (!e.isFile() || !want.test(e.name)) continue;
+      let st; try { st = fs.statSync(full); } catch (x) { continue; }
+      found.push({ dir: false, size: st.size, id: encodeURIComponent(at), name: e.name, t: st.mtimeMs });
+    }
+  };
+  for (const r of roots) walk(r.dir, r.id, 0);
+  return found.sort((a, b) => b.t - a.t).slice(0, MAX_LIST);
+}
+// "@ধরন/id" থেকে আসল ফাইল; ভাগ করা ফোল্ডারের বাইরে যাওয়া যায় না
+function locate(roots, p) {
+  p = String(p || '');
+  if (!p.startsWith('@')) return resolve(roots, p);
+  const at = p.indexOf('/');
+  if (at < 0 || !Object.prototype.hasOwnProperty.call(KINDS, p.slice(1, at))) throw new Error('path');
+  return resolve(roots, decodeURIComponent(p.slice(at + 1)));
+}
+
 const encodeList = (items) => Buffer.from(items.map((f) => [f.dir ? 'd' : 'f', f.size, encodeURIComponent(f.id), encodeURIComponent(f.name)].join('\t')).join('\n'));
 const decodeList = (buf) => String(buf).split('\n').filter(Boolean).map((l) => { const [t, size, id, name] = l.split('\t'); return { dir: t === 'd', size: +size || 0, id: decodeURIComponent(id), name: decodeURIComponent(name) }; });
 
@@ -82,19 +114,24 @@ function freePath(dir, name) {
 
 // ===== যে যন্ত্রে ঢোকা হয় =====
 // onAsk: অনুমতি চাই; onChange: অবস্থা বদলেছে
-function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {}, port = PORT, host = '0.0.0.0', findPort = FIND_PORT, kind = 'pc', name = os.hostname().slice(0, 40), askMs = ASK_MS } = {}) {
+function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {}, port = PORT, host = '0.0.0.0', findPort = FIND_PORT, kind = 'pc', name = os.hostname().slice(0, 40), askMs = ASK_MS, thumb = null } = {}) {
   let server = null, finder = null, ask = null;
   const pairs = new Map(), sessions = new Map();
 
   const closeUploads = (s) => { for (const u of s.ups.values()) { try { fs.closeSync(u.fd); } catch (e) { /* ignore */ } fs.rmSync(u.part, { force: true }); } s.ups.clear(); };
   const end = (id) => { const s = sessions.get(id); if (!s) return; closeUploads(s); sessions.delete(id); onChange(); };
 
-  function rpc(s, head, data) {
+  async function rpc(s, head, data) {
     const R = typeof roots === 'function' ? roots() : roots;
     if (head.op === 'ping') return [{ ok: 1 }];
-    if (head.op === 'list') return [{ ok: 1 }, encodeList(listDir(R, head.path))];
+    if (head.op === 'list') return [{ ok: 1 }, encodeList(String(head.path).startsWith('@') ? listKind(R, String(head.path).slice(1)) : listDir(R, head.path))];
+    if (head.op === 'thumb') {
+      const file = locate(R, head.path);
+      let b = null; try { b = thumb ? await thumb(file) : null; } catch (e) { /* ছোট ছবি নেই */ }
+      return [{ ok: 1 }, b || Buffer.alloc(0)];
+    }
     if (head.op === 'read') {
-      const file = resolve(R, head.path), off = Math.max(0, +head.off || 0);
+      const file = locate(R, head.path), off = Math.max(0, +head.off || 0);
       const fd = fs.openSync(file, 'r');
       try {
         const st = fs.fstatSync(fd); if (!st.isFile()) throw new Error('path');
@@ -140,7 +177,7 @@ function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {
     const url = new URL(req.url, 'http://x'), parts = []; let n = 0;
     const say = (st, body) => { res.writeHead(st, { 'Content-Length': Buffer.byteLength(body) }); res.end(body); };
     req.on('data', (d) => { n += d.length; if (n > MAX_BODY) return req.destroy(); parts.push(d); });
-    req.on('end', () => {
+    req.on('end', async () => {
       const body = Buffer.concat(parts);
       try {
         if (url.pathname === '/a/pair') { // ধাপ ১: অন্য যন্ত্র তার চাবির ছাপ দেয়, আমরা আমাদের চাবি
@@ -183,7 +220,7 @@ function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {
           s.seq = seq;
           let out;
           if (m.head.op === 'bye') out = [{ ok: 1 }];
-          else { try { out = rpc(s, m.head, m.data); } catch (e) { out = [{ ok: 0, error: /^(path|full|busy|offset|short)$/.test(e.message) ? e.message : e.code === 'EACCES' || e.code === 'EPERM' ? 'denied' : 'failed' }]; } }
+          else { try { out = await rpc(s, m.head, m.data); } catch (e) { out = [{ ok: 0, error: /^(path|full|busy|offset|short)$/.test(e.message) ? e.message : e.code === 'EACCES' || e.code === 'EPERM' ? 'denied' : 'failed' }]; } }
           say(200, seal(s.key, `r:${id}:${seq}`, out[0], out[1]));
           if (m.head.op === 'bye') end(id);
           return;
@@ -276,7 +313,7 @@ async function connect(addr, { name = os.hostname().slice(0, 40), kind = 'pc', o
     const run = async () => {
       for (let t = 0; ; t++) {
         try { return await once(); } catch (e) {
-          if (!(head.op === 'read' || head.op === 'list') || t >= 5 || e.message !== 'unreachable' || (signal && signal.aborted)) throw e;
+          if (!(head.op === 'read' || head.op === 'list' || head.op === 'thumb') || t >= 5 || e.message !== 'unreachable' || (signal && signal.aborted)) throw e;
           await new Promise((r) => setTimeout(r, 2000 * (t + 1)));
         }
       }
@@ -288,6 +325,7 @@ async function connect(addr, { name = os.hostname().slice(0, 40), kind = 'pc', o
     dead: () => dead,
     ping: () => rpc({ op: 'ping' }),
     list: async (p = '') => decodeList((await rpc({ op: 'list', path: p })).data),
+    thumb: async (p) => (await rpc({ op: 'thumb', path: p })).data,
     async download(remote, localDir, wanted, { onProgress = () => {}, signal: stop } = {}) {
       fs.mkdirSync(localDir, { recursive: true });
       const dest = freePath(localDir, safeName(wanted)), part = dest + '.part';
@@ -337,4 +375,4 @@ function find({ ms = 1500, findPort = FIND_PORT, targets = broadcasts(), self = 
   });
 }
 
-module.exports = { createHost, connect, find, listDir, resolve, defaultRoots, seal, open, encodeList, decodeList, PORT, FIND_PORT };
+module.exports = { listKind, createHost, connect, find, listDir, resolve, defaultRoots, seal, open, encodeList, decodeList, PORT, FIND_PORT };

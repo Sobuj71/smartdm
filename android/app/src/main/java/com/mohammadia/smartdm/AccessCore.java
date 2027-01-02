@@ -260,6 +260,26 @@ final class AccessCore {
         return out;
     }
 
+    // ---------- ধরন অনুযায়ী দেখা (ছবি, ভিডিও, গান, অ্যাপ, ডকুমেন্ট) ----------
+
+    static final String[] KINDS = {"photos", "videos", "music", "apps", "docs"};
+
+    /** পথ "@ধরন" বা "@ধরন/id"; ফোনে Media, পিসিতে ফোল্ডার ঘেঁটে */
+    interface Library {
+        List<Entry> list(String kind) throws Exception;
+        /** off থেকে সর্বোচ্চ CHUNK; size[0]-এ পুরো আকার */
+        byte[] read(String kind, String id, long off, long[] size) throws Exception;
+        /** ছোট ছবি (JPEG), না থাকলে ফাঁকা */
+        byte[] thumb(String kind, String id) throws Exception;
+    }
+
+    private static String[] kindPath(Library l, String path) throws Fail {
+        int at = path.indexOf('/');
+        String kind = path.substring(1, at < 0 ? path.length() : at);
+        if (l == null || !Arrays.asList(KINDS).contains(kind)) throw new Fail("path");
+        return new String[]{kind, at < 0 ? "" : path.substring(at + 1)};
+    }
+
     // ---------- যে যন্ত্রে ঢোকা হয় ----------
 
     private static final class Up {
@@ -299,6 +319,7 @@ final class AccessCore {
         private final ConcurrentHashMap<String, Pairing> pairs = new ConcurrentHashMap<>();
         final ConcurrentHashMap<String, Session> sessions = new ConcurrentHashMap<>();
         volatile Ask ask;
+        volatile Library library;
         private ServerSocket server;
         long askMs = 60000;
 
@@ -441,8 +462,20 @@ final class AccessCore {
                             else if (op.equals("bye")) { head = "ok=1"; bye = true; }
                             else if (op.equals("list")) {
                                 head = "ok=1";
-                                data = encodeList(listDir(roots, str(m.head, "path")));
+                                String p = str(m.head, "path");
+                                data = encodeList(p.startsWith("@") ? library.list(kindPath(library, p)[0]) : listDir(roots, p));
                                 len = data.length;
+                            } else if (op.equals("thumb")) {
+                                String[] kp = kindPath(library, str(m.head, "path"));
+                                data = library.thumb(kp[0], kp[1]);
+                                len = data.length;
+                                head = "ok=1";
+                            } else if (op.equals("read") && str(m.head, "path").startsWith("@")) {
+                                String[] kp = kindPath(library, str(m.head, "path"));
+                                long[] size = new long[1];
+                                data = library.read(kp[0], kp[1], Math.max(0, num(m.head, "off")), size);
+                                len = data.length;
+                                head = form("ok", 1, "size", size[0]);
                             } else if (op.equals("read")) {
                                 File f = resolve(roots, str(m.head, "path"));
                                 if (!f.isFile()) throw new Fail("path");
@@ -609,7 +642,7 @@ final class AccessCore {
         }
 
         private synchronized Msg rpc(String head, byte[] data, int len) throws Exception {
-            boolean again = head.startsWith("op=read") || head.startsWith("op=list");
+            boolean again = head.startsWith("op=read") || head.startsWith("op=list") || head.startsWith("op=thumb");
             for (int t = 0; ; t++) {
                 try { return once(head, data, len); }
                 catch (Fail e) {
@@ -633,6 +666,10 @@ final class AccessCore {
         }
 
         void ping() throws Exception { rpc("op=ping", null, 0); }
+
+        byte[] thumb(String path) throws Exception {
+            return rpc(form("op", "thumb", "path", path), new byte[0], 0).data;
+        }
 
         List<Entry> list(String path) throws Exception {
             ArrayList<Entry> out = new ArrayList<>();

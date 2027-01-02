@@ -41,6 +41,16 @@ const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest
   for (const bad of ['Desktop/..', 'Desktop/../secret', 'Desktop/.hidden', 'Nope', ...(linked ? ['Desktop/শর্টকাট', 'Desktop/শর্টকাট/s.txt'] : [])]) await assert.rejects(c.list(bad), /path|failed/, bad);
   console.log('PASS cannot leave the shared folders');
 
+  // ধরন অনুযায়ী দেখা: নথি তালিকায় আসে, সেখান থেকে নামানো যায়, বাইরে যাওয়া যায় না
+  fs.copyFileSync(big, path.join(desk, 'ভেতরে', 'হিসাব.pdf'));
+  const docs = await c.list('@docs');
+  assert.deepStrictEqual(docs.map((f) => f.name), ['হিসাব.pdf']);
+  assert.strictEqual(sha(await c.download('@docs/' + docs[0].id, work, 'kind.pdf')), sha(big));
+  assert.strictEqual((await c.thumb('@docs/' + docs[0].id)).length, 0);
+  for (const bad of ['@nope', '@docs/' + encodeURIComponent('Desktop/../secret'), '@toString']) await assert.rejects(c.download(bad.includes('/') ? bad : bad + '/x', work, 'x'), /path|failed/, bad);
+  fs.rmSync(path.join(desk, 'ভেতরে', 'হিসাব.pdf'));
+  console.log('PASS browse by kind');
+
   const s = h.state().sessions[0];
   h.end(s.id);
   await assert.rejects(c.list('Desktop'), /closed/);
@@ -98,6 +108,10 @@ const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest
     const name = await pc.upload(f, 'Phone');
     assert.strictEqual(sha(path.join(desk, name)), sha(big));
     await assert.rejects(pc.list('Phone/..'), /path/);
+    const photos = await pc.list('@photos');
+    assert.deepStrictEqual(photos.map((f) => f.name), ['a.jpg']);
+    assert.strictEqual(sha(await pc.download('@photos/' + photos[0].id, work, 'a.jpg')), sha(big));
+    assert.strictEqual((await pc.thumb('@photos/' + photos[0].id)).toString(), 'THUMB');
     await pc.close();
     console.log('PASS PC opens the phone (Java host)');
   } finally { phone.kill(); }
