@@ -144,9 +144,10 @@ final class Share {
         return s.toString();
     }
 
+    /** মডেলের নামের সাথে এই ফোনের নিজের চারটা অক্ষর: একই মডেলের কয়েকটা ফোন যেন তালিকায় মিশে না যায় */
     static String deviceName() {
         String n = Build.MODEL == null ? "Phone" : Build.MODEL;
-        return n.length() > 40 ? n.substring(0, 40) : n;
+        return (n.length() > 35 ? n.substring(0, 35) : n) + "-" + Prefs.installId().substring(0, 4).toUpperCase(Locale.ROOT);
     }
 
     /** "নিন"-এর কোড একই থাকে, যাতে আগের যন্ত্র আবার কোড না চেয়ে পাঠাতে পারে; বদলানো যায় */
