@@ -609,6 +609,17 @@ final class AccessCore {
         }
 
         private synchronized Msg rpc(String head, byte[] data, int len) throws Exception {
+            boolean again = head.startsWith("op=read") || head.startsWith("op=list");
+            for (int t = 0; ; t++) {
+                try { return once(head, data, len); }
+                catch (Fail e) {
+                    if (!again || t >= 5 || !"unreachable".equals(e.getMessage())) throw e;
+                    Thread.sleep(2000L * (t + 1));
+                }
+            }
+        }
+
+        private Msg once(String head, byte[] data, int len) throws Exception {
             if (dead) throw new Fail("closed");
             long n = ++seq;
             int[] st = new int[1];

@@ -50,6 +50,10 @@ public final class T {
         p("acc_open_now", "%s-এর ফাইল খুলুন", "Open %s");
         p("acc_close", "সংযোগ বন্ধ", "Disconnect");
         p("acc_close_one", "%s-এর সংযোগ বন্ধ", "Disconnect %s");
+        p("keep_channel", "পেছনে ফাইল দেওয়া-নেওয়া", "Background transfers");
+        p("keep_title", "SmartDM সংযোগ চালু", "SmartDM connection is on");
+        p("keep_text", "অন্য অ্যাপে গেলেও ফাইল দেওয়া-নেওয়া চলবে", "Transfers continue while you use other apps");
+        p("keep_allow", "পেছনে চলতে দিন (ব্যাটারি সেটিং)", "Allow background use (battery setting)");
         p("acc_manual", "ঠিকানা লিখে যুক্ত হন", "Connect by address");
         p("acc_addr", "ঠিকানা (যেমন 192.168.0.5)", "Address (e.g. 192.168.0.5)");
         p("acc_connecting", "যুক্ত হচ্ছে…", "Connecting…");

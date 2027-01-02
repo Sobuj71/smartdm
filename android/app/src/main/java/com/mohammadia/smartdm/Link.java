@@ -53,6 +53,7 @@ final class Link {
         asking = true;
         try {
             disconnect();
+            Keep.start(c);
             if (!Share.receiving()) startedServer = true;
             Share.start(c, Share.receiving() ? Share.code : null);
             String token = Share.newCode() + Share.newCode() + Share.newCode() + Share.newCode();

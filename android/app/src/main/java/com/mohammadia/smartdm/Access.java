@@ -63,6 +63,7 @@ final class Access {
         h.saved = f -> MediaScannerConnection.scanFile(app, new String[]{f.getPath()}, null, null);
         h.start(s);
         host = h;
+        Keep.start(app);
         try {
             DatagramSocket d = new DatagramSocket(null);
             d.setReuseAddress(true);
@@ -175,6 +176,7 @@ final class Access {
         for (AccessCore.Client old : clients) if (old.addr.equals(c.addr)) disconnect(old);   // একই যন্ত্রে আবার
         clients.add(c);
         version++;
+        if (Hub.app != null) Keep.start(Hub.app);
         if (watch != null && watch.isAlive()) return;
         // অন্য প্রান্ত থেকে বন্ধ হওয়া সংযোগ তালিকা থেকে সরানো
         watch = new Thread(() -> {

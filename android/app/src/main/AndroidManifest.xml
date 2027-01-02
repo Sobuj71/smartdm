@@ -122,6 +122,12 @@
             android:exported="false"
             android:foregroundServiceType="dataSync" />
 
+        <!-- ফাইল দেওয়া-নেওয়ার সময় অ্যাপকে পেছনেও জাগিয়ে রাখা -->
+        <service
+            android:name=".Keep"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
         <service
             android:name=".DownloadService"
             android:exported="false"

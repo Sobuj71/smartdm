@@ -209,6 +209,7 @@ final class Share {
         } catch (IOException e) {
             Log.w("SmartDM", "SHARE find port busy " + e);
         }
+        Keep.start(app);
         Log.i("SmartDM", "SHARE receiving on " + PORT);
     }
 
@@ -706,6 +707,7 @@ final class Share {
         Session s = new Session(false, newCode() + System.currentTimeMillis(), peerName);
         s.files.addAll(files);
         addSession(s);
+        Keep.start(c);
         // অন্য যন্ত্রে "নেব" চাপা পর্যন্ত অপেক্ষা
         if (!offer(t.hp, t.code, s, t.viaLan)) {
             for (Xfer x : s.files) x.state = 3;

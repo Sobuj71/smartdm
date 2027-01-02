@@ -134,6 +134,71 @@ if [ "$SUITE" = "gd" ]; then
   finish
 fi
 
+if [ "$SUITE" = "bg" ]; then
+  dump() { rm -f /tmp/ui.xml; adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml > /dev/null 2>&1; }
+  tap_text() {
+    for i in $(seq 1 30); do
+      dump
+      XY=$(python3 -I android/ci/find-text.py "$1" /tmp/ui.xml)
+      if [ -n "$XY" ]; then adb shell input tap $XY; log "tapped '$1'"; sleep 1; return 0; fi
+      sleep 1
+    done
+    log "NOT FOUND on screen: $1"; FAIL=1; return 1
+  }
+fi
+# অ্যাপ পেছনে থাকলে ফাইল আটকায় কিনা: অন্য অ্যাপ সামনে রেখে ৬০ সেকেন্ড পর আসল ফাইল
+if [ "$SUITE" = "bg" ]; then
+  adb shell settings put global hide_error_dialogs 1
+  away() { adb shell input keyevent 3; sleep 2; adb shell am start -a android.settings.SETTINGS > /dev/null 2>&1; sleep "$1"; }
+  state() { log "  process: $(adb shell dumpsys activity processes | grep -E "\*APP\*.*$PKG|isFrozen|curProcState" | grep -A2 "$PKG" | tr -s ' ' | tr '\n' ' ' | cut -c1-200)"; log "  services: $(adb shell dumpsys activity services $PKG | grep -E 'ServiceRecord|isForeground=true' | tr -s ' ' | tr '\n' ' ' | cut -c1-300)"; }
+  head -c 20971520 /dev/urandom > /tmp/bg.bin
+  start_main --es test_lang en --es test_theme light --es test_share_receive ABCD2345 --ei tab 5
+  wait_log "SHARE receiving" 40 || log "SHARE SERVER NOT SEEN"
+  adb forward tcp:6811 tcp:6801
+  away 60; state
+  timeout 120 node -e "const s=require('./src/share'),a='127.0.0.1:6811',c='ABCD2345';(async()=>{await s.offer(a,c,'bg',[{name:'bg.bin',size:20971520}]);console.log('sent',await s.sendFile(a,c,'/tmp/bg.bin',()=>{},{batch:'bg',index:0}));process.exit(0)})()" > /tmp/bg1.log 2>&1
+  if grep -q "sent true" /tmp/bg1.log; then log "RECEIVE IN BACKGROUND OK"; else log "RECEIVE IN BACKGROUND FAILED: $(cat /tmp/bg1.log)"; FAIL=1; fi
+  # ফোন থেকে পাঠানো: ধীর পথে, মাঝপথে অন্য অ্যাপে
+  adb shell am force-stop $PKG; adb logcat -c
+  rm -rf /tmp/bg-inbox
+  node -e "require('./src/phone.js').start({port:6802,code:()=>'ABCD2345',onLink(){},saveDir:()=>'/tmp/bg-inbox'})" > /tmp/bg2.log 2>&1 &
+  SRV=$!
+  node test/throttle.js 6803 6802 60000 > /dev/null 2>&1 &
+  T=$!
+  sleep 2
+  start_main --es test_share_send "'10.0.2.2:6803|ABCD-2345'"
+  sleep 5; away 30; state
+  if wait_log "SHARE send finished ok" 200; then log "SEND IN BACKGROUND OK"; else log "SEND IN BACKGROUND FAILED: $(adb logcat -d -s SmartDM:* | grep SHARE | tail -4 | cut -c1-200)"; FAIL=1; fi
+  kill $SRV $T 2>/dev/null
+  # ডিভাইস অ্যাক্সেস: PC ফোন থেকে নামায়, ফোন তখন পেছনে
+  adb shell am force-stop $PKG; adb logcat -c
+  adb shell appops set $PKG MANAGE_EXTERNAL_STORAGE allow
+  adb shell mkdir -p /sdcard/Download; adb push /tmp/bg.bin /sdcard/Download/bg-phone.bin > /dev/null
+  start_main --es test_lang en --ez test_access_on true --ei tab 5
+  wait_log "ACCESS on" 30 || log "ACCESS NOT ON"
+  adb forward tcp:6814 tcp:6804
+  cat > /tmp/bg-access.js <<'JS'
+const access = require(process.cwd() + '/src/access');
+(async () => {
+  const c = await access.connect('127.0.0.1:6814', { name: 'Office-PC' });
+  console.log('IN');
+  await new Promise((r) => setTimeout(r, 75000));
+  await c.download('Phone/Download/bg-phone.bin', '/tmp/bg-got', 'bg-phone.bin');
+  await c.upload('/tmp/bg.bin', 'Phone/Download');
+  console.log('MOVED'); process.exit(0);
+})().catch((e) => { console.log('FAIL', e.message); process.exit(1); });
+JS
+  timeout 300 node /tmp/bg-access.js > /tmp/bg3.log 2>&1 &
+  S=$!
+  wait_log "ACCESS asked" 30; tap_text "^allow$"
+  sleep 3; away 60; state
+  wait $S
+  if grep -q MOVED /tmp/bg3.log; then log "ACCESS IN BACKGROUND OK"; else log "ACCESS IN BACKGROUND FAILED: $(cat /tmp/bg3.log)"; FAIL=1; fi
+  log "---- SmartDM log ----"
+  adb logcat -d -s SmartDM:* | cut -c1-300 | tail -60 | tee -a "$REPORT"
+  finish
+fi
+
 # ফোন থেকে পিসি যুক্ত করা: রানারে পিসির আসল সার্ভার (src/phone.js), ইমুলেটর থেকে ঠিকানা 10.0.2.2
 if [ "$SUITE" = "pc" ]; then
   dump() { rm -f /tmp/ui.xml; adb shell rm -f /sdcard/ui.xml; adb shell uiautomator dump /sdcard/ui.xml > /dev/null 2>&1; adb pull /sdcard/ui.xml /tmp/ui.xml > /dev/null 2>&1; }

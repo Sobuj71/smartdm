@@ -263,7 +263,7 @@ async function connect(addr, { name = os.hostname().slice(0, 40), kind = 'pc', o
 
   let seq = 0, queue = Promise.resolve(), dead = false;
   const rpc = (head, data) => {
-    const run = async () => {
+    const once = async () => {
       if (dead) throw new Error('closed');
       const n = ++seq;
       let r; try { r = await post(addr, `/a/rpc?s=${a.id}&n=${n}`, seal(key, `q:${a.id}:${n}`, head, data), { timeout: 60000 }); } catch (e) { throw new Error('unreachable'); }
@@ -271,6 +271,15 @@ async function connect(addr, { name = os.hostname().slice(0, 40), kind = 'pc', o
       const m = open(key, `r:${a.id}:${n}`, r.body);
       if (m.head.ok !== '1') throw new Error(m.head.error || 'failed');
       return m;
+    };
+    // সংযোগ থমকে গেলে পড়া আর তালিকা আবার চেষ্টা (একই অংশ দুবার পড়লে ক্ষতি নেই)
+    const run = async () => {
+      for (let t = 0; ; t++) {
+        try { return await once(); } catch (e) {
+          if (!(head.op === 'read' || head.op === 'list') || t >= 5 || e.message !== 'unreachable' || (signal && signal.aborted)) throw e;
+          await new Promise((r) => setTimeout(r, 2000 * (t + 1)));
+        }
+      }
     };
     const p = queue.then(run, run); queue = p.catch(() => {}); return p;
   };

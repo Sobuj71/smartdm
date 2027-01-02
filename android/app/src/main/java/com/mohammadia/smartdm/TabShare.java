@@ -111,6 +111,7 @@ public class TabShare {
 
         if (mode == 1) buildReceive(); else if (mode == 2) buildSend();
         buildPc();
+        batteryButton();
         historyButton();
         keepOn();
     }
@@ -213,6 +214,7 @@ public class TabShare {
                     .setNegativeButton(T.s("cancel"), null).show();
         }), row(8));
         other.addView(Ui.button(a, 0, T.s("sh_hotspot"), 2, v -> hotspot()), row(8));
+        batteryButton();
     }
 
     private void openRemote(String addr) {
@@ -481,6 +483,16 @@ public class TabShare {
                 build();
             });
         }, "share-message").start();
+    }
+
+    /** কিছু ফোন (iQOO, vivo) পেছনের অ্যাপ থামিয়ে দেয়; ব্যবহারকারী নিজে অনুমতি দিতে পারেন */
+    private void batteryButton() {
+        android.os.PowerManager pm = (android.os.PowerManager) a.getSystemService(android.content.Context.POWER_SERVICE);
+        if (pm.isIgnoringBatteryOptimizations(a.getPackageName())) return;
+        root.addView(Ui.button(a, 0, T.s("keep_allow"), 2, v -> {
+            try { a.startActivity(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + a.getPackageName()))); }
+            catch (Exception e) { Ui.toast(a, e.getMessage()); }
+        }), row(12));
     }
 
     private void historyButton() {
