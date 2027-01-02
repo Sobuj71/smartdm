@@ -25,7 +25,7 @@ public class AccessService extends Service {
     @Override public int onStartCommand(Intent i, int flags, int id) {
         running = this;
         if (Build.VERSION.SDK_INT >= 26)
-            getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CH, T.s("acc_title"), NotificationManager.IMPORTANCE_LOW));
+            getSystemService(NotificationManager.class).createNotificationChannel(new NotificationChannel(CH, T.s("dev_title"), NotificationManager.IMPORTANCE_LOW));
         AccessCore.Host h = Access.host;
         String who = h == null ? "" : Access.names(h);
         PendingIntent open = PendingIntent.getActivity(this, 9, new Intent(this, MainActivity.class).putExtra("tab", 5), PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);

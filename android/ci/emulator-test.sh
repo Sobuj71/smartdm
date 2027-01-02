@@ -413,6 +413,7 @@ if [ "$SUITE" = "pc" ]; then
   wait_log "ACCESS list" 40 || log "SECOND HOST NOT SEEN"
   start_main --ei tab 5
   adb shell input swipe 540 1700 540 600 300; sleep 2
+  adb shell input swipe 540 1700 540 600 300; sleep 2
   shot 110-two-devices 2
   dump
   if grep -q "Open Office-PC" /tmp/ui.xml && grep -q "Open My-Laptop" /tmp/ui.xml; then log "PHONE HOLDS TWO DEVICES OK"; else log "PHONE HOLDS TWO DEVICES FAILED"; FAIL=1; fi

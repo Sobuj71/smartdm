@@ -130,8 +130,8 @@ public class TabShare {
         root.addView(title, row(24));
         LinearLayout f = card(T.s("sh_files_title"), T.s("sh_files_hint"));
         f.addView(Ui.button(a, Icon.OPEN, T.s("sh_files_title"), 0, v -> { mode = 3; build(); }), row(10));
-        LinearLayout d = card(T.s("acc_title"), T.s("acc_hint"));
-        d.addView(Ui.button(a, Icon.LINK, T.s("acc_title"), 0, v -> { mode = 4; build(); }), row(10));
+        LinearLayout d = card(T.s("dev_title"), T.s("acc_hint"));
+        d.addView(Ui.button(a, Icon.LINK, T.s("dev_title"), 0, v -> { mode = 4; build(); }), row(10));
         buildPc();
         Glass.enter(root);
     }
@@ -167,7 +167,7 @@ public class TabShare {
 
     private void buildAccess() {
         root.addView(Ui.button(a, 0, T.s("acc_back"), 2, v -> { mode = 0; build(); }), Ui.lp(Ui.WRAP, Ui.WRAP));
-        root.addView(Ui.one(a, T.s("acc_title"), 22, Pal.text, true), row(10));
+        root.addView(Ui.one(a, T.s("dev_title"), 22, Pal.text, true), row(10));
         root.addView(Ui.text(a, T.s("acc_hint"), 13, Pal.sub, false), row(2));
         builtFiles = Access.allowed(a);
         AccessCore.Host h = Access.host;

@@ -21,7 +21,7 @@ public final class T {
     static {
         p("sh_files_title", "ফাইল পাঠানো", "Send files");
         p("sh_files_hint", "অন্য ফোন বা PC-তে একবার পাঠানো বা নেওয়া; শেষ হলে সংযোগ বন্ধ", "Send or receive once with a phone or PC; the connection closes when done");
-        p("acc_title", "ডিভাইস অ্যাক্সেস", "Device access");
+        p("dev_title", "ডিভাইস অ্যাক্সেস", "Device access");
         p("acc_hint", "নিজের আরেকটা ফোন বা PC-র ফাইল দেখা, নামানো আর তোলা; আপনি বন্ধ না করা পর্যন্ত", "Browse, download and upload files on your other phone or PC until you close it");
         p("acc_back", "← পেছনে", "← Back");
         p("sh_take_title", "%s ফাইল পাঠাতে চায়", "%s wants to send files");
