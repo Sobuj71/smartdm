@@ -417,6 +417,27 @@ if [ "$SUITE" = "pc" ]; then
   shot 110-two-devices 2
   dump
   if grep -q "Open Office-PC" /tmp/ui.xml && grep -q "Open My-Laptop" /tmp/ui.xml; then log "PHONE HOLDS TWO DEVICES OK"; else log "PHONE HOLDS TWO DEVICES FAILED"; FAIL=1; fi
+  # স্ক্রিন দেখা আর চালানো
+  adb shell settings put secure enabled_accessibility_services $PKG/$PKG.ControlService
+  adb shell settings put secure accessibility_enabled 1
+  adb shell am force-stop $PKG; sleep 2
+  adb shell settings put secure enabled_accessibility_services $PKG/$PKG.ControlService
+  start_main --es test_lang en --ez test_access_on true --ei tab 5; sleep 5
+  adb shell input swipe 540 1700 540 700 300; sleep 2
+  tap_text "^allow screen viewing" 20
+  sleep 2
+  dump
+  if grep -q "A single app" /tmp/ui.xml; then tap_text "^a single app" 5; tap_text "^entire screen" 5; fi
+  tap_text "^(start now|start)$" 10
+  wait_log "SCREEN on" 20
+  adb forward tcp:6814 tcp:6804 > /dev/null
+  adb logcat -c
+  node android/ci/screen.js "$OUT" > /tmp/screen.log 2>&1 &
+  SCR=$!
+  wait_log "ACCESS asked" 30; tap_text "^allow$" 20
+  wait $SCR
+  cat /tmp/screen.log | tee -a "$REPORT"
+  if grep -q "CONTROL OK" /tmp/screen.log; then log "PC SEES AND CONTROLS PHONE OK"; else log "SCREEN FAILED: $(adb logcat -d -s SmartDM:* | grep -E 'SCREEN|ACCESS' | tail -5 | cut -c1-200)"; FAIL=1; fi
   kill $SRV $SRV2 2>/dev/null
   log "---- SmartDM share log ----"
   adb logcat -d -s SmartDM:* | grep SHARE | cut -c1-300 | tee -a "$REPORT"
