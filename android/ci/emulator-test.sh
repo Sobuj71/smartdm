@@ -424,6 +424,9 @@ if [ "$SUITE" = "pc" ]; then
   start_main --es test_lang en --ez test_access_on true --ei tab 5; sleep 5
   adb shell input swipe 540 1700 540 700 300; sleep 2
   adb shell pm grant $PKG android.permission.RECORD_AUDIO
+  for P in READ_SMS SEND_SMS READ_PHONE_STATE CALL_PHONE ANSWER_PHONE_CALLS; do adb shell pm grant $PKG android.permission.$P; done
+  adb shell cmd notification allow_listener $PKG/$PKG.NotifyService
+  adb emu sms send 5551234 "smartdm test sms"
   tap_text "^allow screen viewing" 20
   sleep 2
   dump
@@ -434,6 +437,8 @@ if [ "$SUITE" = "pc" ]; then
   adb shell input swipe 540 1700 540 900 300; sleep 2
   tap_text "^allow camera viewing" 20
   wait_log "CAMERA allowed" 20
+  adb shell input swipe 540 1700 540 900 300; sleep 2
+  tap_text "^turn on$" 20
   adb forward tcp:6814 tcp:6804 > /dev/null
   adb logcat -c
   node android/ci/screen.js "$OUT" > /tmp/screen.log 2>&1 &
@@ -443,6 +448,7 @@ if [ "$SUITE" = "pc" ]; then
   shot 110b-screen-ask 2; tap_text "^allow$" 20; shot 110c-screen-after-allow 1
   wait $SCR
   cat /tmp/screen.log | tee -a "$REPORT"
+  if grep -q "^PHONE OK" /tmp/screen.log && grep -q "^OPEN OK" /tmp/screen.log && grep -q "^DIAL CODE BLOCKED" /tmp/screen.log; then log "PC READS PHONE AND OPENS APPS OK"; else log "PHONE BRIDGE FAILED: $(adb logcat -d -s SmartDM:* | grep PHONE | tail -3 | cut -c1-200)"; FAIL=1; fi
   if grep -q "^AUDIO OK" /tmp/screen.log; then log "PC GETS PHONE SOUND OK"; else log "AUDIO FAILED: $(adb logcat -d -s SmartDM:* | grep audio | tail -3 | cut -c1-200)"; FAIL=1; fi
   if [ "$(grep -c "^CAMERA OK" /tmp/screen.log)" = 2 ]; then log "PC SEES PHONE CAMERA OK"; else log "CAMERA FAILED: $(adb logcat -d -s SmartDM:* | grep CAMERA | tail -4 | cut -c1-200)"; FAIL=1; fi
   if grep -q "CONTROL OK" /tmp/screen.log; then log "PC SEES AND CONTROLS PHONE OK"; else log "SCREEN FAILED: $(adb logcat -d -s SmartDM:* | grep -E 'SCREEN|ACCESS' | tail -5 | cut -c1-200)"; FAIL=1; fi

@@ -54,6 +54,9 @@ final class AccessStore {
     static boolean clipOn() { return PrefsX.sp().getBoolean("acc_clip", true); }
     static void clipOn(boolean v) { PrefsX.sp().edit().putBoolean("acc_clip", v).apply(); }
 
+    static boolean phoneOn() { return PrefsX.sp().getBoolean("acc_phone", false); }
+    static void phoneOn(boolean v) { PrefsX.sp().edit().putBoolean("acc_phone", v).apply(); }
+
     static boolean wasOn() { return PrefsX.sp().getBoolean("acc_on", false); }
     static void wasOn(boolean v) { PrefsX.sp().edit().putBoolean("acc_on", v).apply(); }
 

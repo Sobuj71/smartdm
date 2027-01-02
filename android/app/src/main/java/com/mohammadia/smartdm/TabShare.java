@@ -206,6 +206,7 @@ public class TabShare {
 
         screenCard();
         cameraCard();
+        phoneCard();
 
         LinearLayout other = card(T.s("acc_other"), T.s("acc_other_hint"));
         for (AccessCore.Client open : Access.clients) {
@@ -323,6 +324,25 @@ public class TabShare {
                 Ui.toast(a, T.s("cam_again"));
             } else CameraService.start(a);
         }), row(8));
+    }
+
+    private void phoneCard() {
+        LinearLayout c = card(T.s("ph_title"), T.s("ph_about"));
+        if (!AccessStore.phoneOn()) {
+            c.addView(Ui.button(a, Icon.OPEN, T.s("ph_start"), 2, v -> { AccessStore.phoneOn(true); a.requestPermissions(PhoneBridge.PERMS, 10); build(); }), row(8));
+            return;
+        }
+        c.addView(Ui.button(a, Icon.CLOSE, T.s("ph_stop"), 1, v -> { AccessStore.phoneOn(false); build(); }), row(8));
+        for (String p : PhoneBridge.PERMS)
+            if (!PhoneBridge.has(a, p)) {
+                c.addView(Ui.button(a, Icon.LINK, T.s("ph_perms"), 2, v -> a.requestPermissions(PhoneBridge.PERMS, 10)), row(8));
+                break;
+            }
+        if (PhoneBridge.notesAllowed(a)) c.addView(Ui.text(a, T.s("ph_notes_on"), 13, Pal.green, true), row(8));
+        else c.addView(Ui.button(a, Icon.LINK, T.s("ph_notes"), 2, v -> {
+            try { a.startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)); } catch (Exception e) { Ui.toast(a, e.getMessage()); }
+        }), row(8));
+        c.addView(Ui.text(a, T.s("scr_restricted"), 12, Pal.sub, false), row(4));
     }
 
     private void openRemote(String addr) {

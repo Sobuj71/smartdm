@@ -102,6 +102,13 @@ public final class T {
         p("cam_again", "ক্যামেরার অনুমতি দিয়ে আবার চাপুন", "Allow the camera, then press again");
         p("cam_ready", "ল্যাপটপ থেকে ক্যামেরা দেখা যাবে", "The camera can be viewed");
         p("cam_live", "ক্যামেরা এখন চলছে", "The camera is live");
+        p("ph_title", "মেসেজ, নোটিফিকেশন আর কল ল্যাপটপে", "Messages, notifications and calls on the laptop");
+        p("ph_about", "অনুমোদিত যন্ত্র নোটিফিকেশন আর SMS পড়তে, উত্তর পাঠাতে, কল করতে-ধরতে-কাটতে আর অ্যাপ খুলতে পারবে, শুধু আপনি চালু রাখলে। SMS-এ আসা গোপন কোডও দেখা যাবে, তাই নিজের যন্ত্র ছাড়া কাউকে অনুমতি দেবেন না।", "An approved device can read notifications and SMS, reply, make, answer and end calls and open apps, only while you keep this on. Codes that arrive by SMS are visible too, so approve only your own devices.");
+        p("ph_start", "চালু করুন", "Turn on");
+        p("ph_stop", "বন্ধ করুন", "Turn off");
+        p("ph_perms", "SMS আর কলের অনুমতি দিন", "Allow SMS and calls");
+        p("ph_notes", "নোটিফিকেশন দেখার অনুমতি দিন (সেটিং)", "Allow notification access (setting)");
+        p("ph_notes_on", "নোটিফিকেশন দেখার অনুমতি চালু আছে।", "Notification access is on.");
         p("scr_title", "স্ক্রিন দেখা ও চালানো", "Screen view and control");
         p("scr_about", "অনুমোদিত যন্ত্র আপনার পর্দা দেখতে আর চাপতে পারবে, শুধু আপনি চালু রাখলে। দেখানোর সময় নোটিফিকেশন থাকে।", "An approved device can see and tap your screen, only while you keep this on. A notification stays while it does.");
         p("scr_audio", "ফোনের গান-ভিডিওর শব্দও পাঠাতে Android মাইক্রোফোনের অনুমতি চায়; মাইক দিয়ে কিছু শোনা হয় না।", "To send the sound of music and video, Android asks for the microphone permission; the microphone itself is not listened to.");

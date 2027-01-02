@@ -19,6 +19,16 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
     const s = await c.audio();
     console.log(s.rate === 32000 && s.data.length > 10000 ? 'AUDIO OK' : 'AUDIO BAD', s.rate, s.data.length);
   } catch (e) { console.log('AUDIO FAIL', e.message); }
+  try {
+    const st = await c.phone({ t: 'state' }), sms = await c.phone({ t: 'sms' }), apps = await c.phone({ t: 'apps' });
+    console.log('PHONE STATE', JSON.stringify(st.can), st.call, 'notes', st.notes.length, 'sms', sms.sms.length, 'apps', apps.apps.length);
+    console.log(st.can.sms && st.can.calls && st.can.notes && apps.apps.length > 3 ? 'PHONE OK' : 'PHONE BAD');
+    const open = await c.phone({ t: 'open', pkg: 'com.android.settings' });
+    console.log(open.done ? 'OPEN OK' : 'OPEN BAD');
+    await sleep(2000);
+    const bad = await c.phone({ t: 'dial', number: '*#06#' });
+    console.log(bad.done ? 'DIAL CODE NOT BLOCKED' : 'DIAL CODE BLOCKED');
+  } catch (e) { console.log('PHONE FAIL', e.message); }
   for (const front of [false, true]) {
     try {
       const f = await c.camera(front);

@@ -339,6 +339,11 @@ final class AccessCore {
         Frame frame(boolean front);
     }
 
+    /** নোটিফিকেশন, SMS, কল, অ্যাপ; চালু না থাকলে null (উত্তর JSON) */
+    interface Phone {
+        byte[] call(Map<String, String> cmd);
+    }
+
     private static String cut(String s) { return s.length() > CLIP_MAX ? s.substring(0, CLIP_MAX) : s; }
 
     // ---------- যে যন্ত্রে ঢোকা হয় ----------
@@ -386,6 +391,7 @@ final class AccessCore {
         volatile Clip clip;
         volatile Screen screen;
         volatile Camera camera;
+        volatile Phone phone;
         private volatile byte[] salt, secretV;
         private int wrong;
         private long lockedUntil;
@@ -602,6 +608,12 @@ final class AccessCore {
                                 data = a;
                                 len = a.length;
                                 head = form("ok", 1, "rate", AUDIO_RATE);
+                            } else if (op.equals("phone")) {
+                                byte[] b = phone == null ? null : phone.call(unform(new String(m.data, StandardCharsets.UTF_8)));
+                                if (b == null) throw new Fail("off");
+                                data = b;
+                                len = b.length;
+                                head = "ok=1";
                             } else if (op.equals("input")) {
                                 if (screen == null || !screen.input(unform(new String(m.data, StandardCharsets.UTF_8)))) throw new Fail("off");
                                 head = "ok=1";

@@ -121,7 +121,7 @@ function freePath(dir, name) {
 
 // ===== যে যন্ত্রে ঢোকা হয় =====
 // onAsk: অনুমতি চাই; onChange: অবস্থা বদলেছে
-function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {}, port = PORT, host = '0.0.0.0', findPort = FIND_PORT, kind = 'pc', name = os.hostname().slice(0, 40), askMs = ASK_MS, thumb = null, onLocked = () => {}, onRevoke = () => {}, lockMs = LOCK_MS, clip = null, screen = null, camera = null } = {}) {
+function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {}, port = PORT, host = '0.0.0.0', findPort = FIND_PORT, kind = 'pc', name = os.hostname().slice(0, 40), askMs = ASK_MS, thumb = null, onLocked = () => {}, onRevoke = () => {}, lockMs = LOCK_MS, clip = null, screen = null, camera = null, phone = null } = {}) {
   let server = null, finder = null, ask = null;
   let secretPw = null, wrong = 0, lockedUntil = 0; // { salt, v }
   const setPassword = (p) => {
@@ -159,6 +159,12 @@ function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {
       const a = screen && screen.audio && (await screen.audio(s));
       if (!a) throw new Error('off');
       return [{ ok: 1, rate: a.rate }, a.data];
+    }
+    // ফোনের নোটিফিকেশন, SMS, কল, অ্যাপ: ফোনে আলাদা করে চালু থাকলেই
+    if (head.op === 'phone') {
+      const b = phone && (await phone.call(unform(data.toString('utf8')), s));
+      if (!b) throw new Error('off');
+      return [{ ok: 1 }, b];
     }
     if (head.op === 'input') {
       if (!screen || !(await screen.input(unform(data.toString('utf8')), s))) throw new Error('off');
@@ -400,6 +406,7 @@ async function connect(addr, { name = os.hostname().slice(0, 40), kind = 'pc', o
     screen: async () => { const m = await rpc({ op: 'screen' }); return { w: +m.head.w, h: +m.head.h, data: m.data }; },
     camera: async (front) => { const m = await rpc({ op: 'camera', facing: front ? 'front' : 'back' }); return { w: +m.head.w, h: +m.head.h, data: m.data }; },
     audio: async () => { const m = await rpc({ op: 'audio' }); return { rate: +m.head.rate, data: m.data }; },
+    phone: async (cmd) => JSON.parse((await rpc({ op: 'phone' }, Buffer.from(form(cmd), 'utf8'))).data.toString('utf8')),
     input: (cmd) => rpc({ op: 'input' }, Buffer.from(form(cmd), 'utf8')),
     clipSet: (text) => rpc({ op: 'clip' }, Buffer.from(String(text).slice(0, CLIP_MAX), 'utf8')),
     clipGet: async () => (await rpc({ op: 'clipget' })).data.toString('utf8'),

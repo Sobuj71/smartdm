@@ -139,6 +139,11 @@ function setup({ manager, opt, saveCfg = () => {}, showWin = () => {}, openWindo
     if (!l) return { ok: false, error: 'closed' };
     try { const a = await l.c.audio(); return { ok: true, rate: a.rate, data: a.data }; } catch (err) { return fail(err); }
   });
+  ipcMain.handle('dm:accPhone', async (e, id, cmd) => {
+    const l = links.get(id);
+    if (!l || !cmd || typeof cmd !== 'object') return { ok: false, error: 'closed' };
+    try { return { ok: true, data: await l.c.phone(cmd) }; } catch (err) { if (l.c.dead()) drop(id); return fail(err); }
+  });
   ipcMain.handle('dm:accInput', async (e, id, cmd) => {
     const l = links.get(id);
     if (!l || !cmd || typeof cmd !== 'object') return { ok: false, error: 'closed' };

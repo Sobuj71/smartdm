@@ -27,6 +27,13 @@
 
     <!-- শুধু QR স্ক্যানের সময়; ক্যামেরা না থাকলেও অ্যাপ বসে -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- যুক্ত কম্পিউটার থেকে SMS আর কল: ব্যবহারকারী ডিভাইস অ্যাক্সেসে চালু করলে তবেই চাওয়া হয় -->
+    <uses-permission android:name="android.permission.READ_SMS" />
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.CALL_PHONE" />
+    <uses-permission android:name="android.permission.ANSWER_PHONE_CALLS" />
+    <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
 
@@ -132,6 +139,15 @@
             android:name=".ScreenService"
             android:exported="false"
             android:foregroundServiceType="mediaProjection" />
+        <service
+            android:name=".NotifyService"
+            android:exported="false"
+            android:label="SmartDM"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
+        </service>
         <service
             android:name=".CameraService"
             android:exported="false"

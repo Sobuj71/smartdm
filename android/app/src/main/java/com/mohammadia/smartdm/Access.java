@@ -78,6 +78,7 @@ final class Access {
             }
         };
         h.camera = front -> CameraService.frame(front);
+        h.phone = cmd -> PhoneBridge.call(app, cmd);
         h.onLocked = () -> { alert(app, T.s("acc_locked_title"), T.s("acc_locked_text")); AccessStore.record("", "locked"); };
         h.onRevoke = () -> { AccessStore.password(""); alert(app, T.s("acc_revoked_title"), T.s("acc_pw_off")); };
         String pw = AccessStore.password();
