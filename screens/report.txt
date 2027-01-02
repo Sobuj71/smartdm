@@ -1,0 +1,19 @@
+  process:  *APP* UID 10192 ProcessRecord{47d9643 3572:com.mohammadia.smartdm/u0a192}  curProcState=15 mRepProcState=15 setProcState=15 lastStateTime=-57s128ms  hasPendingCompaction=false isFreezeExempt=false is
+  services: 
+RECEIVE IN BACKGROUND OK
+  process:  *APP* UID 10192 ProcessRecord{2c48d7 5612:com.mohammadia.smartdm/u0a192}  curProcState=15 mRepProcState=15 setProcState=15 lastStateTime=-31s222ms  hasPendingCompaction=false isFreezeExempt=false isP
+  services: 
+SEND IN BACKGROUND OK
+tapped '^allow$'
+  process:  *APP* UID 10192 ProcessRecord{5a781bf 6082:com.mohammadia.smartdm/u0a192}  curProcState=4 mRepProcState=4 setProcState=4 lastStateTime=-1m15s906ms  hasPendingCompaction=false isFreezeExempt=false isP
+  services:  * ServiceRecord{5690b20 u0 com.mohammadia.smartdm/.AccessService}  isForeground=true foregroundId=1005 types=00000001 foregroundNoti=Notification(channel=access shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x62 color=0x00000000 actions=1 vis=PRIVATE) 
+ACCESS IN BACKGROUND OK
+---- SmartDM log ----
+--------- beginning of main
+01-02 17:35:36.595  6082  6082 I SmartDM : HUB loaded items=1 done=1
+01-02 17:35:36.621  6082  6100 I SmartDM : GATE open
+01-02 17:35:36.672  6082  6102 I SmartDM : YT ready
+01-02 17:35:38.136  6082  6082 I SmartDM : ACCESS on
+01-02 17:35:39.297  6082  6145 I SmartDM : ACCESS asked
+---- SmartDM log (music) ----
+result FAIL=0
