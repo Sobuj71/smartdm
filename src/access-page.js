@@ -215,7 +215,7 @@
         if (!dlg.open) dlg.showModal();
       } else if (dlg.open) dlg.close();
       q('#sdmxAccOn').checked = st.on;
-      q('#sdmxAccBadge').hidden = !st.sessions.length && !st.others.length;
+      if (!own) q('#sdmxAccBadge').hidden = !st.sessions.length && !st.others.length;
       q('#sdmxAccMe').textContent = st.on ? st.name + '  •  ' + (st.addrs.join('  /  ') || '—') : '';
       q('#sdmxAccWhoList').replaceChildren(...st.sessions.map((s) => {
         const row = node('div', 'sdmx-closed'), info = node('div', ''), x = node('button', 'btn ghost', 'অ্যাক্সেস বন্ধ করুন');
