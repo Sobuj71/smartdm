@@ -320,6 +320,18 @@ final class AccessCore {
     }
     static final int CLIP_MAX = 100000;
 
+    static final class Frame {
+        final byte[] data;
+        final int w, h;
+        Frame(byte[] data, int w, int h) { this.data = data; this.w = w; this.h = h; }
+    }
+
+    /** স্ক্রিন দেখা আর চালানো; চালু না থাকলে frame() null, input() false */
+    interface Screen {
+        Frame frame();
+        boolean input(Map<String, String> cmd);
+    }
+
     private static String cut(String s) { return s.length() > CLIP_MAX ? s.substring(0, CLIP_MAX) : s; }
 
     // ---------- যে যন্ত্রে ঢোকা হয় ----------
@@ -365,6 +377,7 @@ final class AccessCore {
         volatile Ask ask;
         volatile Library library;
         volatile Clip clip;
+        volatile Screen screen;
         private volatile byte[] salt, secretV;
         private int wrong;
         private long lockedUntil;
@@ -563,7 +576,16 @@ final class AccessCore {
                         try {
                             String op = str(m.head, "op");
                             if (op.equals("ping")) head = "ok=1";
-                            else if (op.equals("clip")) {
+                            else if (op.equals("screen")) {
+                                Frame f = screen == null ? null : screen.frame();
+                                if (f == null) throw new Fail("off");
+                                data = f.data;
+                                len = data.length;
+                                head = form("ok", 1, "w", f.w, "h", f.h);
+                            } else if (op.equals("input")) {
+                                if (screen == null || !screen.input(unform(new String(m.data, StandardCharsets.UTF_8)))) throw new Fail("off");
+                                head = "ok=1";
+                            } else if (op.equals("clip")) {
                                 if (clip != null) clip.set(cut(new String(m.data, StandardCharsets.UTF_8)), s.name);
                                 head = "ok=1";
                             } else if (op.equals("clipget")) {
@@ -797,6 +819,16 @@ final class AccessCore {
         }
 
         void ping() throws Exception { rpc("op=ping", null, 0); }
+
+        Frame screen() throws Exception {
+            Msg m = rpc(form("op", "screen"), new byte[0], 0);
+            return new Frame(m.data, (int) num(m.head, "w"), (int) num(m.head, "h"));
+        }
+
+        void input(Object... cmd) throws Exception {
+            byte[] b = bytes(form(cmd));
+            rpc(form("op", "input"), b, b.length);
+        }
 
         void clipSet(String text) throws Exception {
             byte[] b = bytes(cut(text));

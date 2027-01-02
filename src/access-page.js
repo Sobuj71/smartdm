@@ -23,6 +23,8 @@
           <div class="muted" id="sdmxAccPwState"></div>
           <div class="muted">পাসওয়ার্ড দিলে ওই পাসওয়ার্ড জানা যন্ত্র অনুমতি চাপা ছাড়াই ঢুকতে পারে, আর এই কম্পিউটার চালু থাকা পর্যন্ত জেগে থাকে। লম্বা পাসওয়ার্ড দিন, অন্য কোথাও যেটা ব্যবহার করেন সেটা নয়।</div>
           <div class="muted">বাইরে থেকে ঢুকতে: দুই যন্ত্রেই ফ্রি Tailscale অ্যাপ বসিয়ে একই অ্যাকাউন্টে ঢুকুন, এখানে পাসওয়ার্ড দিন, তারপর অন্য যন্ত্রে Tailscale-এর 100 দিয়ে শুরু ঠিকানাটা লিখুন।</div>
+          <label class="chk"><input type="checkbox" id="sdmxAccScreen"> স্ক্রিন দেখতে ও চালাতে দিন</label>
+          <div class="muted">চালু থাকলে যুক্ত যন্ত্র আপনার পর্দা দেখে মাউস-কিবোর্ড চালাতে পারবে। দেখার সময় কোণায় লাল চিহ্ন থাকে।</div>
           <label class="chk"><input type="checkbox" id="sdmxAccClip"> কপি-পেস্ট: যুক্ত যন্ত্রের সাথে কপি করা লেখা আদান-প্রদান</label>
           <div class="frow"><button class="btn ghost" id="sdmxAccRevokeAll">সব অনুমতি বাতিল করুন</button></div>
           <div id="sdmxAccLog" class="muted"></div></div>
@@ -35,7 +37,7 @@
       </div>
       <div id="sdmxAccLink" hidden>
         <div class="sdmx-devs" id="sdmxAccDevs"></div>
-        <div class="sdmx-closed"><div><b id="sdmxAccName"></b><small class="muted">ফাইল বা ফোল্ডার এক পাশ থেকে অন্য পাশে টেনে আনুন। Explorer থেকেও ডান পাশে ছাড়তে পারেন।</small></div><button class="btn ghost" id="sdmxAccRevoke">ওই যন্ত্রের সব অনুমতি বাতিল</button><button class="btn ghost" id="sdmxAccClose">সংযোগ বন্ধ করুন</button></div>
+        <div class="sdmx-closed"><div><b id="sdmxAccName"></b><small class="muted">ফাইল বা ফোল্ডার এক পাশ থেকে অন্য পাশে টেনে আনুন। Explorer থেকেও ডান পাশে ছাড়তে পারেন।</small></div><button class="btn green" id="sdmxAccView">স্ক্রিন দেখুন ও চালান</button><button class="btn ghost" id="sdmxAccRevoke">ওই যন্ত্রের সব অনুমতি বাতিল</button><button class="btn ghost" id="sdmxAccClose">সংযোগ বন্ধ করুন</button></div>
         <div class="sdmx-linkbar" id="sdmxAccProg" hidden><div class="sdmx-bar"><i></i></div><small></small><button class="btn ghost" id="sdmxAccCancel">বাতিল</button></div>
         <div class="sdmx-two">
           <div class="sdmx-pane" data-side="here"><div class="frow"><b>এই কম্পিউটার</b><span class="grow"></span><button class="btn ghost" data-a="up">↑</button><button class="btn" data-a="move">পাঠান →</button><button class="btn ghost" data-a="full">বড় করুন</button></div><div class="muted sdmx-path"></div><div class="sdmx-rows"></div></div>
@@ -185,6 +187,8 @@
       if (!r.ok) say(r.error); else if (!r.kept) say('nokeep');
       await refresh();
     };
+    q('#sdmxAccScreen').onchange = (e) => dm.accScreenOn(e.target.checked);
+    q('#sdmxAccView').onclick = () => dm.accView(current);
     q('#sdmxAccClip').onchange = (e) => dm.accClip(e.target.checked);
     dm.accPw().then((p) => { q('#sdmxAccPw').value = p; });
 
@@ -225,6 +229,7 @@
         x.onclick = () => dm.accEnd(s.id); row.append(info, x); return row;
       }));
       q('#sdmxAccClip').checked = st.clip;
+      q('#sdmxAccScreen').checked = st.screen;
       q('#sdmxAccPwState').textContent = st.pwSet ? 'পাসওয়ার্ড চালু আছে। ঘর ফাঁকা রেখে সেভ করলে বন্ধ হবে।' : 'পাসওয়ার্ড বন্ধ আছে।';
       const how = { password: 'পাসওয়ার্ড দিয়ে', ask: 'অনুমতি নিয়ে', locked: 'ভুল পাসওয়ার্ড, আটকানো হয়েছে' };
       q('#sdmxAccLog').replaceChildren(...st.log.map((x) => { const r = node('div', ''); r.append(node('span', '', new Date(x.t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) + ' • ' + x.name + ' • '), node('span', '', how[x.how] || '')); return r; }));

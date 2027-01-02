@@ -6,6 +6,7 @@ const { ipcMain, dialog, shell, Notification, BrowserWindow, app, nativeImage, s
 const access = require('./access');
 const share = require('./share');
 const { safeName } = require('./phone');
+const remoteScreen = require('./access-screen');
 
 function setup({ manager, opt, saveCfg = () => {}, showWin = () => {}, openWindow = () => {}, icon }) {
   const send = (ch, v) => BrowserWindow.getAllWindows().forEach((w) => !w.isDestroyed() && w.webContents.send(ch, v));
@@ -35,8 +36,11 @@ function setup({ manager, opt, saveCfg = () => {}, showWin = () => {}, openWindo
     else { const all = nativeImage.createFromPath(file); if (!all.isEmpty()) im = all.resize({ width: 160 }); }
     return im && !im.isEmpty() ? im.toJPEG(75) : null;
   };
-  const host = access.createHost({
+  let host = null;
+  const view = remoteScreen.setup({ allowed: () => store().screen === true, end: (sid) => host.end(sid), label: (name) => name + L(' আপনার স্ক্রিন দেখছে', ' is viewing your screen') });
+  host = access.createHost({
     thumb,
+    screen: view,
     clip: { get: () => (store().clip === false ? '' : clipboard.readText()), set: (t) => { if (store().clip !== false && t) clipboard.writeText(t); } },
     onLocked: (name) => { note(L('ভুল পাসওয়ার্ড', 'Wrong password'), L('পাঁচবার ভুল হওয়ায় ১০ মিনিট বন্ধ: ', 'Locked for 10 minutes after 5 tries: ') + name); record(name, 'locked'); },
     onRevoke: () => { store().pw = ''; saveCfg(); note(L('সব অনুমতি বাতিল', 'All access revoked'), L('পাসওয়ার্ড মুছে গেছে।', 'The password was removed.')); },
@@ -83,7 +87,7 @@ function setup({ manager, opt, saveCfg = () => {}, showWin = () => {}, openWindo
   const links = new Map(); // নম্বর → { c, stop, timer }
   let nextId = 0, joining = null;
   const drop = (id) => { const l = links.get(id); if (!l) return; links.delete(id); clearInterval(l.timer); if (l.stop) l.stop.abort(); tell(); };
-  const state = () => ({ ...host.state(), clip: store().clip !== false, pwSet: host.hasPassword(), log: store().log.slice(0, 20), saved: store().saved.map((d) => ({ addr: d.addr, name: d.name, hasPw: !!d.pw })), joining: !!joining, others: [...links].map(([id, l]) => ({ id, name: l.c.name, kind: l.c.kind, addr: l.c.addr, busy: !!l.stop })) });
+  const state = () => ({ ...host.state(), screen: store().screen === true, clip: store().clip !== false, pwSet: host.hasPassword(), log: store().log.slice(0, 20), saved: store().saved.map((d) => ({ addr: d.addr, name: d.name, hasPw: !!d.pw })), joining: !!joining, others: [...links].map(([id, l]) => ({ id, name: l.c.name, kind: l.c.kind, addr: l.c.addr, busy: !!l.stop })) });
   const roots = () => access.defaultRoots();
   const localDir = (p) => (p ? access.resolve(roots(), p) : manager.settings.defaultDir);
   const fail = (e) => ({ ok: false, error: e && e.message ? e.message : 'failed' });
@@ -94,6 +98,28 @@ function setup({ manager, opt, saveCfg = () => {}, showWin = () => {}, openWindo
   ipcMain.handle('dm:accEnd', (e, id) => host.end(String(id)));
   ipcMain.handle('dm:accFind', () => access.find());
   ipcMain.handle('dm:accClip', (e, on) => { store().clip = !!on; saveCfg(); mine = null; for (const l of links.values()) l.theirs = undefined; });
+  ipcMain.handle('dm:accScreenOn', (e, on) => { store().screen = !!on; saveCfg(); if (!on) view.hide(); tell(); });
+  const screens = new Map();
+  ipcMain.handle('dm:accView', (e, id) => {
+    const l = links.get(id);
+    if (!l) return;
+    const old = screens.get(id);
+    if (old && !old.isDestroyed()) { old.show(); old.focus(); return; }
+    const w = new BrowserWindow({ width: l.c.kind === 'phone' ? 460 : 1100, height: l.c.kind === 'phone' ? 900 : 720, title: 'SmartDM — ' + l.c.name, autoHideMenuBar: true, icon,
+      webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
+    w.loadFile(path.join(__dirname, 'screen.html'), { query: { id: String(id), kind: l.c.kind } });
+    screens.set(id, w); w.on('closed', () => screens.delete(id));
+  });
+  ipcMain.handle('dm:accScreen', async (e, id) => {
+    const l = links.get(id);
+    if (!l) return { ok: false, error: 'closed' };
+    try { const f = await l.c.screen(); return { ok: true, w: f.w, h: f.h, src: 'data:image/jpeg;base64,' + f.data.toString('base64') }; } catch (err) { if (l.c.dead()) drop(id); return fail(err); }
+  });
+  ipcMain.handle('dm:accInput', async (e, id, cmd) => {
+    const l = links.get(id);
+    if (!l || !cmd || typeof cmd !== 'object') return { ok: false, error: 'closed' };
+    try { await l.c.input(cmd); return { ok: true }; } catch (err) { return fail(err); }
+  });
   ipcMain.handle('dm:accWindow', () => openWindow());
   ipcMain.handle('dm:accPw', () => unlock(store().pw));
   ipcMain.handle('dm:accSetPw', (e, p) => {

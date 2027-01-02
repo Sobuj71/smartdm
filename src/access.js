@@ -121,7 +121,7 @@ function freePath(dir, name) {
 
 // ===== যে যন্ত্রে ঢোকা হয় =====
 // onAsk: অনুমতি চাই; onChange: অবস্থা বদলেছে
-function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {}, port = PORT, host = '0.0.0.0', findPort = FIND_PORT, kind = 'pc', name = os.hostname().slice(0, 40), askMs = ASK_MS, thumb = null, onLocked = () => {}, onRevoke = () => {}, lockMs = LOCK_MS, clip = null } = {}) {
+function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {}, port = PORT, host = '0.0.0.0', findPort = FIND_PORT, kind = 'pc', name = os.hostname().slice(0, 40), askMs = ASK_MS, thumb = null, onLocked = () => {}, onRevoke = () => {}, lockMs = LOCK_MS, clip = null, screen = null } = {}) {
   let server = null, finder = null, ask = null;
   let secretPw = null, wrong = 0, lockedUntil = 0; // { salt, v }
   const setPassword = (p) => {
@@ -142,6 +142,16 @@ function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {
     if (head.op === 'ping') return [{ ok: 1 }];
     // কপি-পেস্ট: শুধু লেখা, শুধু অনুমোদিত সংযোগে
     if (head.op === 'clip') { if (clip) clip.set(data.toString('utf8').slice(0, CLIP_MAX), s.name); return [{ ok: 1 }]; }
+    // স্ক্রিন দেখা আর চালানো: যে যন্ত্রে ঢোকা হয় সেখানে আলাদা করে চালু থাকলেই
+    if (head.op === 'screen') {
+      const f = screen && (await screen.frame(s));
+      if (!f) throw new Error('off');
+      return [{ ok: 1, w: f.w, h: f.h }, f.data];
+    }
+    if (head.op === 'input') {
+      if (!screen || !(await screen.input(unform(data.toString('utf8')), s))) throw new Error('off');
+      return [{ ok: 1 }];
+    }
     if (head.op === 'clipget') return [{ ok: 1 }, Buffer.from(String((clip && clip.get()) || '').slice(0, CLIP_MAX), 'utf8')];
     if (head.op === 'list') return [{ ok: 1 }, encodeList(String(head.path).startsWith('@') ? listKind(R, String(head.path).slice(1)) : listDir(R, head.path))];
     if (head.op === 'thumb') {
@@ -258,7 +268,7 @@ function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {
           s.seq = seq;
           let out;
           if (m.head.op === 'bye' || m.head.op === 'revoke') out = [{ ok: 1 }];
-          else { try { out = await rpc(s, m.head, m.data); } catch (e) { out = [{ ok: 0, error: /^(path|full|busy|offset|short)$/.test(e.message) ? e.message : e.code === 'EACCES' || e.code === 'EPERM' ? 'denied' : 'failed' }]; } }
+          else { try { out = await rpc(s, m.head, m.data); } catch (e) { out = [{ ok: 0, error: /^(path|full|busy|offset|short|off)$/.test(e.message) ? e.message : e.code === 'EACCES' || e.code === 'EPERM' ? 'denied' : 'failed' }]; } }
           say(200, seal(s.key, `r:${id}:${seq}`, out[0], out[1]));
           if (m.head.op === 'revoke') revokeAll(id);
           if (m.head.op === 'bye' || m.head.op === 'revoke') end(id);
@@ -375,6 +385,8 @@ async function connect(addr, { name = os.hostname().slice(0, 40), kind = 'pc', o
     name: String(a.name || '').slice(0, 40), kind: a.kind === 'phone' ? 'phone' : 'pc', addr,
     dead: () => dead,
     ping: () => rpc({ op: 'ping' }),
+    screen: async () => { const m = await rpc({ op: 'screen' }); return { w: +m.head.w, h: +m.head.h, data: m.data }; },
+    input: (cmd) => rpc({ op: 'input' }, Buffer.from(form(cmd), 'utf8')),
     clipSet: (text) => rpc({ op: 'clip' }, Buffer.from(String(text).slice(0, CLIP_MAX), 'utf8')),
     clipGet: async () => (await rpc({ op: 'clipget' })).data.toString('utf8'),
     revoke: async () => { await rpc({ op: 'revoke' }); dead = true; },

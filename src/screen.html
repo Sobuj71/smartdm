@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="bn"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:">
+<title>SmartDM — স্ক্রিন</title>
+<style>
+html,body{margin:0;height:100%;background:#0b1020;color:#e8eefc;font:13px system-ui,sans-serif}
+body{display:flex;flex-direction:column}
+#bar{display:flex;gap:8px;align-items:center;padding:6px 10px;flex-wrap:wrap}
+#note{flex:1;color:#aab4d4}
+button,input{font:inherit;border-radius:8px;border:1px solid #33406b;background:#16203f;color:inherit;padding:6px 10px}
+#view{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+#img{max-width:100%;max-height:100%;user-select:none;cursor:crosshair}
+</style></head><body>
+<div id="bar"><span id="note">আনা হচ্ছে…</span>
+<span id="phone" hidden><button data-t="back">ব্যাক</button> <button data-t="home">হোম</button> <button data-t="recents">সাম্প্রতিক</button> <input id="text" placeholder="লিখে Enter দিন"></span>
+<button id="full">ফুল স্ক্রিন</button></div>
+<div id="view"><img id="img" alt="" draggable="false"></div>
+<script src="i18n.js"></script>
+<script src="screen.js"></script></body></html>

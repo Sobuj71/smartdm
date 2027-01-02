@@ -69,6 +69,24 @@ const sha = (f) => crypto.createHash('sha256').update(fs.readFileSync(f)).digest
     console.log('PASS copy and paste over an approved connection');
   }
 
+  // স্ক্রিন: চালু না থাকলে কিছুই যায় না; চালু থাকলে ছবি আসে আর চাপ পৌঁছায়
+  {
+    let open = false; const got = [];
+    const hs = access.createHost({ roots: [], port: 0, host: '127.0.0.1', findPort: 0, onAsk: () => setTimeout(() => hs.answer(hs.state().ask.id, true), 20),
+      screen: { frame: () => (open ? { data: Buffer.from('JPEG'), w: 1280, h: 720 } : null), input: (c) => { if (open) got.push(c); return open; } } });
+    await hs.start();
+    const cs = await access.connect('127.0.0.1:' + hs.port());
+    await assert.rejects(cs.screen(), /off/);
+    await assert.rejects(cs.input({ t: 'tap', x: 1, y: 2 }), /off/);
+    open = true;
+    const f = await cs.screen();
+    assert(f.w === 1280 && f.h === 720 && f.data.toString() === 'JPEG');
+    await cs.input({ t: 'text', s: 'বাংলা & more' });
+    assert.deepStrictEqual(got, [{ t: 'text', s: 'বাংলা & more' }]);
+    await cs.close(); await hs.stop();
+    console.log('PASS screen view and control only when allowed');
+  }
+
   // পাসওয়ার্ডে ঢোকা: অনুমতি চাওয়া হয় না, ভুলে আটকায়, সব বাতিল করা যায়
   assert.throws(() => h.setPassword('short'), /weak/);
   h.setPassword('অনেক-বড়-পাসওয়ার্ড');

@@ -4,6 +4,21 @@
 (function () {
   const page = typeof document !== 'undefined'; // main process থেকেও require করা হয় (ট্রে, নোটিফিকেশন)
   const D = {
+    'SmartDM — স্ক্রিন দেখা হচ্ছে': 'SmartDM — screen is being viewed',
+    'কেটে দিন': 'Disconnect',
+    'SmartDM — স্ক্রিন': 'SmartDM — screen',
+    'ব্যাক': 'Back',
+    'হোম': 'Home',
+    'সাম্প্রতিক': 'Recents',
+    'ফুল স্ক্রিন': 'Full screen',
+    'লিখে Enter দিন': 'Type and press Enter',
+    'ওই যন্ত্রে "স্ক্রিন দেখতে ও চালাতে দিন" চালু নেই।': '"Allow viewing and control of the screen" is off on that device.',
+    'চাপলে ফোনে চাপ পড়বে, টানলে সোয়াইপ।': 'Click to tap, drag to swipe.',
+    'এখানে মাউস আর কিবোর্ড ওই কম্পিউটারে যায়।': 'Mouse and keyboard here go to that computer.',
+    'ছবি আসছে না। আবার চেষ্টা হচ্ছে…': 'No picture. Retrying…',
+    'স্ক্রিন দেখতে ও চালাতে দিন': 'Allow viewing and control of the screen',
+    'চালু থাকলে যুক্ত যন্ত্র আপনার পর্দা দেখে মাউস-কিবোর্ড চালাতে পারবে। দেখার সময় কোণায় লাল চিহ্ন থাকে।': 'While on, a connected device can see your screen and use the mouse and keyboard. A red mark stays in the corner while it is viewed.',
+    'স্ক্রিন দেখুন ও চালান': 'View and control screen',
     'কপি-পেস্ট: যুক্ত যন্ত্রের সাথে কপি করা লেখা আদান-প্রদান': 'Copy and paste: share copied text with connected devices',
     'পাসওয়ার্ড': 'Password',
     'কমপক্ষে ৮ অক্ষর': 'At least 8 characters',
