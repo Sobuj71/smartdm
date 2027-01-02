@@ -95,6 +95,13 @@ public final class T {
         p("acc_clip_send", "আমার কপি পাঠান", "Send my copy");
         p("acc_clip_sent", "পাঠানো হলো", "Sent");
         p("acc_clip_empty", "কিছু কপি করা নেই", "Nothing is copied");
+        p("cam_title", "ল্যাপটপ থেকে এই ফোনের ক্যামেরা", "This phone's camera from the laptop");
+        p("cam_about", "অনুমোদিত যন্ত্র ক্যামেরা দেখতে, ছবি আর ভিডিও নিতে পারবে, শুধু আপনি চালু রাখলে। নোটিফিকেশন থাকে, ক্যামেরা চলার সময় সবুজ চিহ্নও দেখায় (Android 12 থেকে)।", "An approved device can view the camera and take photos and video, only while you keep this on. A notification stays, and Android 12+ shows a green dot while the camera runs.");
+        p("cam_start", "ক্যামেরা দেখতে দিন", "Allow camera viewing");
+        p("cam_stop", "ক্যামেরা দেখানো বন্ধ করুন", "Stop camera viewing");
+        p("cam_again", "ক্যামেরার অনুমতি দিয়ে আবার চাপুন", "Allow the camera, then press again");
+        p("cam_ready", "ল্যাপটপ থেকে ক্যামেরা দেখা যাবে", "The camera can be viewed");
+        p("cam_live", "ক্যামেরা এখন চলছে", "The camera is live");
         p("scr_title", "স্ক্রিন দেখা ও চালানো", "Screen view and control");
         p("scr_about", "অনুমোদিত যন্ত্র আপনার পর্দা দেখতে আর চাপতে পারবে, শুধু আপনি চালু রাখলে। দেখানোর সময় নোটিফিকেশন থাকে।", "An approved device can see and tap your screen, only while you keep this on. A notification stays while it does.");
         p("scr_start", "পর্দা দেখাতে দিন", "Allow screen viewing");

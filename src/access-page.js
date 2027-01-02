@@ -37,7 +37,7 @@
       </div>
       <div id="sdmxAccLink" hidden>
         <div class="sdmx-devs" id="sdmxAccDevs"></div>
-        <div class="sdmx-closed"><div><b id="sdmxAccName"></b><small class="muted">ফাইল বা ফোল্ডার এক পাশ থেকে অন্য পাশে টেনে আনুন। Explorer থেকেও ডান পাশে ছাড়তে পারেন।</small></div><button class="btn green" id="sdmxAccView">স্ক্রিন দেখুন ও চালান</button><button class="btn ghost" id="sdmxAccRevoke">ওই যন্ত্রের সব অনুমতি বাতিল</button><button class="btn ghost" id="sdmxAccClose">সংযোগ বন্ধ করুন</button></div>
+        <div class="sdmx-closed"><div><b id="sdmxAccName"></b><small class="muted">ফাইল বা ফোল্ডার এক পাশ থেকে অন্য পাশে টেনে আনুন। Explorer থেকেও ডান পাশে ছাড়তে পারেন।</small></div><button class="btn green" id="sdmxAccView">স্ক্রিন দেখুন ও চালান</button><button class="btn" id="sdmxAccCam">ফোনের ক্যামেরা</button><button class="btn ghost" id="sdmxAccRevoke">ওই যন্ত্রের সব অনুমতি বাতিল</button><button class="btn ghost" id="sdmxAccClose">সংযোগ বন্ধ করুন</button></div>
         <div class="sdmx-linkbar" id="sdmxAccProg" hidden><div class="sdmx-bar"><i></i></div><small></small><button class="btn ghost" id="sdmxAccCancel">বাতিল</button></div>
         <div class="sdmx-two">
           <div class="sdmx-pane" data-side="here"><div class="frow"><b>এই কম্পিউটার</b><span class="grow"></span><button class="btn ghost" data-a="up">↑</button><button class="btn" data-a="move">পাঠান →</button><button class="btn ghost" data-a="full">বড় করুন</button></div><div class="muted sdmx-path"></div><div class="sdmx-rows"></div></div>
@@ -189,6 +189,7 @@
     };
     q('#sdmxAccScreen').onchange = (e) => dm.accScreenOn(e.target.checked);
     q('#sdmxAccView').onclick = () => dm.accView(current);
+    q('#sdmxAccCam').onclick = () => dm.accView(current, true);
     q('#sdmxAccClip').onchange = (e) => dm.accClip(e.target.checked);
     dm.accPw().then((p) => { q('#sdmxAccPw').value = p; });
 
@@ -206,7 +207,7 @@
       const at = places.get(id) || { path: '', names: [] };
       Object.assign(panes.there, { path: at.path, names: at.names, items: [] });
       panes.there.chosen.clear(); panes.there.el.querySelector('.sdmx-rows').replaceChildren(); panes.there.el.querySelector('.sdmx-path').textContent = '';
-      q('#sdmxAccName').textContent = icon(d.kind) + d.name; page.querySelector('.sdmx-there').textContent = d.name;
+      q('#sdmxAccName').textContent = icon(d.kind) + d.name; q('#sdmxAccCam').hidden = d.kind !== 'phone'; page.querySelector('.sdmx-there').textContent = d.name;
       say(''); devs(); bar(); tabs(); load('there');
     };
     const devs = () => q('#sdmxAccDevs').replaceChildren(...others.map((d) => {

@@ -332,6 +332,11 @@ final class AccessCore {
         boolean input(Map<String, String> cmd);
     }
 
+    /** ফোনের ক্যামেরা; চালু না থাকলে null */
+    interface Camera {
+        Frame frame(boolean front);
+    }
+
     private static String cut(String s) { return s.length() > CLIP_MAX ? s.substring(0, CLIP_MAX) : s; }
 
     // ---------- যে যন্ত্রে ঢোকা হয় ----------
@@ -378,6 +383,7 @@ final class AccessCore {
         volatile Library library;
         volatile Clip clip;
         volatile Screen screen;
+        volatile Camera camera;
         private volatile byte[] salt, secretV;
         private int wrong;
         private long lockedUntil;
@@ -578,6 +584,12 @@ final class AccessCore {
                             if (op.equals("ping")) head = "ok=1";
                             else if (op.equals("screen")) {
                                 Frame f = screen == null ? null : screen.frame();
+                                if (f == null) throw new Fail("off");
+                                data = f.data;
+                                len = data.length;
+                                head = form("ok", 1, "w", f.w, "h", f.h);
+                            } else if (op.equals("camera")) {
+                                Frame f = camera == null ? null : camera.frame("front".equals(str(m.head, "facing")));
                                 if (f == null) throw new Fail("off");
                                 data = f.data;
                                 len = data.length;

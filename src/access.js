@@ -121,7 +121,7 @@ function freePath(dir, name) {
 
 // ===== যে যন্ত্রে ঢোকা হয় =====
 // onAsk: অনুমতি চাই; onChange: অবস্থা বদলেছে
-function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {}, port = PORT, host = '0.0.0.0', findPort = FIND_PORT, kind = 'pc', name = os.hostname().slice(0, 40), askMs = ASK_MS, thumb = null, onLocked = () => {}, onRevoke = () => {}, lockMs = LOCK_MS, clip = null, screen = null } = {}) {
+function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {}, port = PORT, host = '0.0.0.0', findPort = FIND_PORT, kind = 'pc', name = os.hostname().slice(0, 40), askMs = ASK_MS, thumb = null, onLocked = () => {}, onRevoke = () => {}, lockMs = LOCK_MS, clip = null, screen = null, camera = null } = {}) {
   let server = null, finder = null, ask = null;
   let secretPw = null, wrong = 0, lockedUntil = 0; // { salt, v }
   const setPassword = (p) => {
@@ -145,6 +145,12 @@ function createHost({ roots = defaultRoots, onAsk = () => {}, onChange = () => {
     // স্ক্রিন দেখা আর চালানো: যে যন্ত্রে ঢোকা হয় সেখানে আলাদা করে চালু থাকলেই
     if (head.op === 'screen') {
       const f = screen && (await screen.frame(s));
+      if (!f) throw new Error('off');
+      return [{ ok: 1, w: f.w, h: f.h }, f.data];
+    }
+    // ফোনের ক্যামেরা: ফোনে আলাদা করে চালু থাকলেই
+    if (head.op === 'camera') {
+      const f = camera && (await camera.frame(s, head.facing === 'front'));
       if (!f) throw new Error('off');
       return [{ ok: 1, w: f.w, h: f.h }, f.data];
     }
@@ -386,6 +392,7 @@ async function connect(addr, { name = os.hostname().slice(0, 40), kind = 'pc', o
     dead: () => dead,
     ping: () => rpc({ op: 'ping' }),
     screen: async () => { const m = await rpc({ op: 'screen' }); return { w: +m.head.w, h: +m.head.h, data: m.data }; },
+    camera: async (front) => { const m = await rpc({ op: 'camera', facing: front ? 'front' : 'back' }); return { w: +m.head.w, h: +m.head.h, data: m.data }; },
     input: (cmd) => rpc({ op: 'input' }, Buffer.from(form(cmd), 'utf8')),
     clipSet: (text) => rpc({ op: 'clip' }, Buffer.from(String(text).slice(0, CLIP_MAX), 'utf8')),
     clipGet: async () => (await rpc({ op: 'clipget' })).data.toString('utf8'),

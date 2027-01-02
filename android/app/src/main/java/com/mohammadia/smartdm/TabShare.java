@@ -204,6 +204,7 @@ public class TabShare {
         clip.addView(Ui.button(a, Icon.OPEN, T.s("acc_clip_send"), 2, v -> Access.sendClip(a)), row(6));
 
         screenCard();
+        cameraCard();
 
         LinearLayout other = card(T.s("acc_other"), T.s("acc_other_hint"));
         for (AccessCore.Client open : Access.clients) {
@@ -308,6 +309,18 @@ public class TabShare {
             }), row(8));
             c.addView(Ui.text(a, T.s("scr_restricted"), 12, Pal.sub, false), row(4));
         }
+    }
+
+    private void cameraCard() {
+        LinearLayout c = card(T.s("cam_title"), T.s("cam_about"));
+        if (CameraService.on()) c.addView(Ui.button(a, Icon.CLOSE, T.s("cam_stop"), 1, v -> CameraService.finish()), row(8));
+        else c.addView(Ui.button(a, Icon.OPEN, T.s("cam_start"), 2, v -> {
+            if (Access.host == null) Ui.toast(a, T.s("scr_need_access"));
+            else if (a.checkSelfPermission(android.Manifest.permission.CAMERA) != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                a.requestPermissions(new String[]{android.Manifest.permission.CAMERA}, 9);
+                Ui.toast(a, T.s("cam_again"));
+            } else CameraService.start(a);
+        }), row(8));
     }
 
     private void openRemote(String addr) {

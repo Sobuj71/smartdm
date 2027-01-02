@@ -76,6 +76,7 @@ final class Access {
                 return c != null && ScreenService.on() && c.run(cmd);
             }
         };
+        h.camera = front -> CameraService.frame(front);
         h.onLocked = () -> { alert(app, T.s("acc_locked_title"), T.s("acc_locked_text")); AccessStore.record("", "locked"); };
         h.onRevoke = () -> { AccessStore.password(""); alert(app, T.s("acc_revoked_title"), T.s("acc_pw_off")); };
         String pw = AccessStore.password();
@@ -117,6 +118,7 @@ final class Access {
         AccessStore.wasOn(false);
         h.stop();
         ScreenService.finish();
+        CameraService.finish();
         ((AccessMedia) h.library).clear();
         if (finder != null) finder.close();
         finder = null;

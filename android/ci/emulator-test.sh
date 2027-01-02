@@ -429,6 +429,10 @@ if [ "$SUITE" = "pc" ]; then
   if grep -q "A single app" /tmp/ui.xml; then tap_text "^a single app" 5; tap_text "^entire screen" 5; fi
   tap_text "^(start now|start)$" 10
   wait_log "SCREEN on" 20
+  adb shell pm grant $PKG android.permission.CAMERA
+  adb shell input swipe 540 1700 540 900 300; sleep 2
+  tap_text "^allow camera viewing" 20
+  wait_log "CAMERA allowed" 20
   adb forward tcp:6814 tcp:6804 > /dev/null
   adb logcat -c
   node android/ci/screen.js "$OUT" > /tmp/screen.log 2>&1 &
@@ -438,6 +442,7 @@ if [ "$SUITE" = "pc" ]; then
   shot 110b-screen-ask 2; tap_text "^allow$" 20; shot 110c-screen-after-allow 1
   wait $SCR
   cat /tmp/screen.log | tee -a "$REPORT"
+  if [ "$(grep -c "^CAMERA OK" /tmp/screen.log)" = 2 ]; then log "PC SEES PHONE CAMERA OK"; else log "CAMERA FAILED: $(adb logcat -d -s SmartDM:* | grep CAMERA | tail -4 | cut -c1-200)"; FAIL=1; fi
   if grep -q "CONTROL OK" /tmp/screen.log; then log "PC SEES AND CONTROLS PHONE OK"; else log "SCREEN FAILED: $(adb logcat -d -s SmartDM:* | grep -E 'SCREEN|ACCESS' | tail -5 | cut -c1-200)"; FAIL=1; fi
   kill $SRV $SRV2 2>/dev/null
   log "---- SmartDM share log ----"

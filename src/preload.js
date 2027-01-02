@@ -85,6 +85,8 @@ contextBridge.exposeInMainWorld('dm', {
   accFind: () => ipcRenderer.invoke('dm:accFind'),
   accConnect: (addr, password, keep) => ipcRenderer.invoke('dm:accConnect', addr, password, keep),
   accScreenOn: (on) => ipcRenderer.invoke('dm:accScreenOn', on),
+  accCamera: (id, front) => ipcRenderer.invoke('dm:accCamera', id, front),
+  accSaveShot: (data, video) => ipcRenderer.invoke('dm:accSaveShot', data, video),
   accView: (id) => ipcRenderer.invoke('dm:accView', id),
   accScreen: (id) => ipcRenderer.invoke('dm:accScreen', id),
   accInput: (id, cmd) => ipcRenderer.invoke('dm:accInput', id, cmd),

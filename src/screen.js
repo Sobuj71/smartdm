@@ -1,11 +1,37 @@
 // অন্য যন্ত্রের স্ক্রিন: ছবি একটার পর একটা আনা, আর মাউস/কিবোর্ড ওখানে পাঠানো
 (function () {
   const q = (s) => document.querySelector(s);
-  const p = new URLSearchParams(location.search), id = +p.get('id'), phone = p.get('kind') === 'phone';
+  const p = new URLSearchParams(location.search), id = +p.get('id'), cam = p.get('cam') === '1', phone = p.get('kind') === 'phone' && !cam;
   const img = q('#img'), note = q('#note');
   q('#phone').hidden = !phone;
   const say = (t) => { note.textContent = t; };
   const send = (cmd) => dm.accInput(id, cmd).then((r) => { if (!r.ok && r.error === 'off') say('ওই যন্ত্রে "স্ক্রিন দেখতে ও চালাতে দিন" চালু নেই।'); });
+  // ফোনের ক্যামেরা: ছবি দেখা, স্থির ছবি রাখা, ভিডিও (শব্দ ছাড়া) রাখা
+  q('#camera').hidden = !cam;
+  let front = false, rec = null, draw = null;
+  const saved = (r) => say(r.ok ? 'রাখা হয়েছে: ' + r.name : 'রাখা যায়নি।');
+  q('#flip').onclick = () => { front = !front; };
+  q('#shot').onclick = async () => { if (img.src) saved(await dm.accSaveShot(await (await fetch(img.src)).arrayBuffer(), false)); };
+  q('#rec').onclick = () => {
+    if (rec) { rec.stop(); return; }
+    if (!img.naturalWidth) return;
+    const c = document.createElement('canvas'), g = c.getContext('2d'), parts = [];
+    c.width = img.naturalWidth; c.height = img.naturalHeight;
+    draw = setInterval(() => {
+      const k = Math.min(c.width / img.naturalWidth, c.height / img.naturalHeight), w = img.naturalWidth * k, h = img.naturalHeight * k;
+      g.fillStyle = '#000'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, (c.width - w) / 2, (c.height - h) / 2, w, h);
+    }, 66);
+    rec = new MediaRecorder(c.captureStream(15), { mimeType: 'video/webm' });
+    rec.ondataavailable = (e) => parts.push(e.data);
+    rec.onstop = async () => { clearInterval(draw); rec = null; q('#rec').textContent = 'ভিডিও রেকর্ড'; saved(await dm.accSaveShot(await new Blob(parts).arrayBuffer(), true)); };
+    rec.start(1000); q('#rec').textContent = 'রেকর্ড বন্ধ করুন';
+  };
+  const look = async () => {
+    const r = await dm.accCamera(id, front);
+    if (r.ok) { img.src = r.src; if (!/রাখা|Saved/.test(note.textContent)) say(''); setTimeout(look, 80); }
+    else if (r.error === 'closed') say('সংযোগ বন্ধ হয়ে গেছে।');
+    else { say(r.error === 'off' ? 'ফোনে "ক্যামেরা দেখতে দিন" চালু নেই, বা অন্য অ্যাপ ক্যামেরা ব্যবহার করছে।' : 'ছবি আসছে না। আবার চেষ্টা হচ্ছে…'); setTimeout(look, 2000); }
+  };
   const loop = async () => {
     const r = await dm.accScreen(id);
     if (r.ok) {
@@ -45,6 +71,6 @@
   for (const b of document.querySelectorAll('[data-t]')) b.onclick = () => send({ t: b.dataset.t });
   q('#text').onkeydown = (e) => { if (e.key === 'Enter' && e.target.value) { send({ t: 'text', s: e.target.value }); e.target.value = ''; } };
   q('#full').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen());
-  loop();
+  if (cam) look(); else loop();
 })();
 dm.settings().then((s) => { if (window.I18N) I18N.set(s.opt && s.opt.lang === 'en' ? 'en' : 'bn'); });

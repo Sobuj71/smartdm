@@ -100,20 +100,39 @@ function setup({ manager, opt, saveCfg = () => {}, showWin = () => {}, openWindo
   ipcMain.handle('dm:accClip', (e, on) => { store().clip = !!on; saveCfg(); mine = null; for (const l of links.values()) l.theirs = undefined; });
   ipcMain.handle('dm:accScreenOn', (e, on) => { store().screen = !!on; saveCfg(); if (!on) view.hide(); tell(); });
   const screens = new Map();
-  ipcMain.handle('dm:accView', (e, id) => {
+  ipcMain.handle('dm:accView', (e, id, cam) => {
     const l = links.get(id);
     if (!l) return;
-    const old = screens.get(id);
+    cam = !!cam && l.c.kind === 'phone';
+    const key = (cam ? 'c' : 's') + id;
+    const old = screens.get(key);
     if (old && !old.isDestroyed()) { old.show(); old.focus(); return; }
     const w = new BrowserWindow({ width: l.c.kind === 'phone' ? 460 : 1100, height: l.c.kind === 'phone' ? 900 : 720, title: 'SmartDM — ' + l.c.name, autoHideMenuBar: true, icon,
       webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true } });
-    w.loadFile(path.join(__dirname, 'screen.html'), { query: { id: String(id), kind: l.c.kind } });
-    screens.set(id, w); w.on('closed', () => screens.delete(id));
+    w.loadFile(path.join(__dirname, 'screen.html'), { query: { id: String(id), kind: l.c.kind, cam: cam ? '1' : '' } });
+    screens.set(key, w); w.on('closed', () => screens.delete(key));
   });
   ipcMain.handle('dm:accScreen', async (e, id) => {
     const l = links.get(id);
     if (!l) return { ok: false, error: 'closed' };
     try { const f = await l.c.screen(); return { ok: true, w: f.w, h: f.h, src: 'data:image/jpeg;base64,' + f.data.toString('base64') }; } catch (err) { if (l.c.dead()) drop(id); return fail(err); }
+  });
+  ipcMain.handle('dm:accCamera', async (e, id, front) => {
+    const l = links.get(id);
+    if (!l) return { ok: false, error: 'closed' };
+    try { const f = await l.c.camera(!!front); return { ok: true, src: 'data:image/jpeg;base64,' + f.data.toString('base64') }; } catch (err) { if (l.c.dead()) drop(id); return fail(err); }
+  });
+  // ক্যামেরা থেকে নেওয়া ছবি বা ভিডিও ডাউনলোড ফোল্ডারে
+  ipcMain.handle('dm:accSaveShot', (e, data, video) => {
+    try {
+      const dir = manager.settings.defaultDir;
+      fs.mkdirSync(dir, { recursive: true });
+      const base = 'SmartDM-camera-' + new Date().toISOString().replace(/[:T]/g, '-').slice(0, 19), ext = video ? '.webm' : '.jpg';
+      let name = base + ext;
+      for (let i = 1; fs.existsSync(path.join(dir, name)); i++) name = `${base} (${i})${ext}`;
+      fs.writeFileSync(path.join(dir, name), Buffer.from(data), { flag: 'wx' });
+      return { ok: true, name };
+    } catch (err) { return fail(err); }
   });
   ipcMain.handle('dm:accInput', async (e, id, cmd) => {
     const l = links.get(id);
