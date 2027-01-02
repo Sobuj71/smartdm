@@ -1,0 +1,67 @@
+PAIR WITH WIFI AND MOBILE DATA OK: 01-02 14:00:27.405  4312  4347 I SmartDM : PC via Wi-Fi failed: java.net.SocketTimeoutException: failed to connect to /192.168.0.99 (port 6801) from /10.0.2.16 (port 43932) after 3500ms 01-02 14:00:31.215  4312  4347 I SmartDM : PCPAIR ok 10.0.2.2:6801 01-02 14:00:31.260  4312  4347 I SmartDM : PCSEND null 
+PC RECEIVED LINK OK
+PAIR OVER THE DEFAULT ROUTE (WIFI OFF) OK: 01-02 14:00:45.318  4919  4951 I SmartDM : PCPAIR ok 10.0.2.2:6801 01-02 14:00:45.323  4919  4951 I SmartDM : PCSEND null 
+NO WIFI MESSAGE OK: 01-02 14:00:52.221  5158  5187 I SmartDM : PCPAIR failed: This phone isn't on Wi-Fi. Join the same Wi-Fi or router as the PC (or connect the PC to this phone's hotspot). 
+PC OFF MESSAGE OK: 01-02 14:01:08.793  5790  5825 I SmartDM : PC via Wi-Fi failed: java.net.SocketTimeoutException: failed to connect to /192.168.0.99 (port 6801) from /10.0.2.16 (port 52662) after 3500ms 01-02 14:01:12.302  5790  5825 I SmartDM : PC via Wi-Fi failed: java.net.ConnectException: Failed to connect to /10.0.2.2:6801 01-02 14:01:12.306  5790  5825 I SmartDM : PCPAIR failed: Couldn't reach the PC. Check 
+---- SmartDM log ----
+--------- beginning of main
+01-02 14:01:05.220  5790  5790 I SmartDM : HUB loaded items=0 done=0
+01-02 14:01:05.263  5790  5817 I SmartDM : GATE open
+01-02 14:01:05.338  5790  5819 I SmartDM : YT ready
+01-02 14:01:08.793  5790  5825 I SmartDM : PC via Wi-Fi failed: java.net.SocketTimeoutException: failed to connect to /192.168.0.99 (port 6801) from /10.0.2.16 (port 52662) after 3500ms
+01-02 14:01:12.302  5790  5825 I SmartDM : PC via Wi-Fi failed: java.net.ConnectException: Failed to connect to /10.0.2.2:6801
+01-02 14:01:12.306  5790  5825 I SmartDM : PCPAIR failed: Couldn't reach the PC. Check that both are on the same Wi-Fi, "Receive" is on there, and Windows Firewall allows SmartDM.
+shot 90-share-receive
+PC TO PHONE OK
+shot 91-share-received
+PHONE TO PC OK
+shot 92-share-sent
+shot 93-share-dark
+shot 97-receiving-progress
+PROGRESS RECEIVE OK
+shot 98-received-summary
+AUTO CLOSE OK
+shot 99-sending-progress
+PROGRESS SEND OK
+shot 99b-sent-summary
+SPLIT APP BUNDLE OK
+PICKER PHOTOS OK
+shot 80-picker-photos
+shot 81-picker-chosen
+shot 82-picker-apps
+LINK CONNECT OK
+shot 83-phone-connected
+photos 6
+videos 0
+music 1
+read sdm-song.mp3
+apps 1
+docs 1
+read sdm-report.pdf
+files 3
+downloaded photo_1.png, photo_2.png
+LINK DONE
+PC BROWSES PHONE OK
+shot 84-phone-after-browse
+PC DISCONNECT OK
+shot 85-phone-disconnected
+RECEIVED FILE IN DOWNLOADS OK
+shot 94-downloads-received
+QR SCANNER OK: 01-02 14:03:14.492  6861  6861 I SmartDM : SCAN camera open 1280x720
+shot 95-qr-scanner
+shot 96-share-buttons
+HELLO 2 true
+PART 3145728
+TEXT true
+RESUMED true true
+FOLDER 60 60
+shot 100-message-history
+FOLDER RECEIVE OK
+RESUME OK
+MESSAGE OK
+shot 101-shared-from-other-app
+SHARE INTENT OPENED
+shot 102-send-page-more
+---- SmartDM share log ----
+---- SmartDM log (music) ----
+result FAIL=0
