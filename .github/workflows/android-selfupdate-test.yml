@@ -1,0 +1,43 @@
+name: Android in-app update test
+# অ্যাপের ভেতরের "নতুন ভার্সন" বোতাম: পুরনো APK নিজেই নতুনটা নামিয়ে বসাতে পারে কিনা।
+on:
+  push:
+    branches: ['fix/update-**']
+    paths: ['android/**', '.github/workflows/android-selfupdate-test.yml']
+  workflow_dispatch:
+jobs:
+  selfupdate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: পুরনো আর নতুন নম্বরের APK
+        working-directory: android
+        run: |
+          mkdir -p ../apk
+          SMARTDM_VERSION_CODE=1000 SMARTDM_VERSION_NAME=1.0.0-old ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-x86_64-debug.apk ../apk/old.apk
+          SMARTDM_VERSION_CODE=1001 SMARTDM_VERSION_NAME=1.0.1-new ./gradlew --no-daemon assembleDebug
+          cp app/build/outputs/apk/debug/app-x86_64-debug.apk ../apk/new.apk
+      - name: KVM চালু
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: ইমুলেটরে আপডেট ও ফেরানো পরীক্ষা
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disk-size: 6000M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash android/ci/selfupdate-test.sh apk/old.apk apk/new.apk selfupdate
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: android-selfupdate-test, path: selfupdate }

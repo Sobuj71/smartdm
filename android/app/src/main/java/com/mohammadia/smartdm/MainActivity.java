@@ -73,6 +73,10 @@ public class MainActivity extends Activity {
     /** শুধু টেস্ট বিল্ডে: ইমুলেটরে স্ক্রিনশট নেওয়ার জন্য থিম/ভাষা/ট্যাব বদলানো */
     void testHooks(Intent i) {
         if (i == null || !debuggable(this)) return;
+        if (i.hasExtra("test_update_url")) {   // আপডেট পরীক্ষা: নিজের পরীক্ষার সার্ভার থেকে
+            UpdateCheck.site = i.getStringExtra("test_update_url");
+            h.postDelayed(() -> UpdateCheck.check(this, true), 1500);
+        }
         String th = i.getStringExtra("test_theme"), ln = i.getStringExtra("test_lang");
         if (th != null) Prefs.theme(th);
         if (ln != null) { Prefs.lang(ln); T.bn = !"en".equals(ln); }
@@ -370,6 +374,7 @@ public class MainActivity extends Activity {
         super.onResume();
         running = true;
         h.post(tick);
+        UpdateCheck.resume(this);
     }
 
     @Override protected void onPause() { super.onPause(); running = false; }

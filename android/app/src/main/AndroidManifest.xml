@@ -148,6 +148,8 @@
             android:exported="false"
             android:foregroundServiceType="mediaPlayback" />
 
+        <receiver android:name=".UpdateReceiver" android:exported="false" />
+
         <!-- নেট এলে, চার্জে লাগালে বা রাতের সময় হলে অপেক্ষার ডাউনলোড আবার চালু করা -->
         <service
             android:name=".WakeJob"

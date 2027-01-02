@@ -280,7 +280,21 @@ public final class T {
         p("app_new_body", "আপনার ফোনে আছে %s। নামান চাপলে নতুন ভার্সন নামবে, তারপর Android-এর পাতায় Install চাপুন।", "You have %s. Tap Download, then tap Install on the Android screen.");
         p("app_download", "নামান", "Download");
         p("app_later", "পরে", "Later");
-        p("app_downloading", "নতুন ভার্সন নামানো হচ্ছে, নোটিফিকেশনে দেখা যাবে", "Downloading the new version; see the notification");
+        p("app_downloading", "SmartDM %s নামানো হচ্ছে", "Downloading SmartDM %s");
+        p("app_connecting", "সার্ভারে যুক্ত হচ্ছে…", "Connecting…");
+        p("app_cancel", "বাতিল", "Cancel");
+        p("app_installing", "ইনস্টল তৈরি হচ্ছে…", "Preparing to install…");
+        p("app_allow_title", "একবার অনুমতি লাগবে", "Permission needed once");
+        p("app_allow_body", "পরের পাতায় SmartDM-এর জন্য \"Allow from this source\" চালু করে ফিরে আসুন। নামানো আপডেট তখন ইনস্টল হবে।", "On the next screen turn on \"Allow from this source\" for SmartDM, then come back. The downloaded update will then install.");
+        p("app_open_settings", "সেটিংস খুলুন", "Open settings");
+        p("app_fail_title", "আপডেট হলো না", "Update failed");
+        p("app_retry", "আবার চেষ্টা", "Try again");
+        p("app_browser", "ব্রাউজারে নামান", "Use browser");
+        p("app_err_net", "ইন্টারনেট সংযোগ কেটে গেছে বা খুব ধীর। আবার চেষ্টা করুন।", "The internet connection dropped or is too slow. Try again.");
+        p("app_err_server", "সার্ভার ফাইল দিল না (কোড %d)। একটু পরে আবার চেষ্টা করুন।", "The server did not send the file (code %d). Try again later.");
+        p("app_err_space", "ফোনে যথেষ্ট জায়গা নেই। কিছু জায়গা খালি করে আবার চেষ্টা করুন।", "Not enough free space on the phone. Free some space and try again.");
+        p("app_err_file", "নামানো ফাইলটা ঠিক নেই। আবার চেষ্টা করুন।", "The downloaded file is not valid. Try again.");
+        p("app_err_install", "ইনস্টল করা গেল না", "Could not install");
     }
     static { Tx.load(); TxGd.load(); }   // নতুন সুবিধার লেখা (Tx.java); শেষে চলে, তাই পুরনো কোনো লেখা বদলাতে পারে
 }
