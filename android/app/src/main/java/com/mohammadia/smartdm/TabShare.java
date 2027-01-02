@@ -192,11 +192,21 @@ public class TabShare {
             me.addView(Ui.text(a, T.f("acc_me", Share.deviceName() + "  •  " + String.join("  /  ", Share.addresses())), 14, Pal.text, true), row(8));
             me.addView(Ui.button(a, Icon.CLOSE, T.s("acc_off"), 1, v -> { Access.stop(); build(); }), row(10));
         }
+        passwordCard();
 
         LinearLayout other = card(T.s("acc_other"), T.s("acc_other_hint"));
         for (AccessCore.Client open : Access.clients) {
             other.addView(Ui.button(a, Icon.FOLDER, T.f("acc_open_now", open.name), 0, v -> a.startActivity(new Intent(a, AccessActivity.class).putExtra("link", Access.keyOf(open)))), row(10));
             other.addView(Ui.button(a, Icon.CLOSE, T.f("acc_close_one", open.name), 1, v -> { Access.disconnect(open); build(); }), row(6));
+        }
+        for (AccessStore.Saved s : AccessStore.saved()) {
+            LinearLayout b = Ui.button(a, 0, s.name + " (" + s.addr + ")" + (s.password.isEmpty() ? "" : " 🔑"), 2, v -> openRemote(s.addr));
+            b.setOnLongClickListener(v -> {
+                new AlertDialog.Builder(a).setTitle(s.name).setPositiveButton(T.s("sh_forget"), (d, w) -> { AccessStore.forget(s.addr); build(); })
+                        .setNegativeButton(T.s("cancel"), null).show();
+                return true;
+            });
+            other.addView(b, row(6));
         }
         other.addView(Ui.button(a, Icon.SEARCH, T.s(accSearching ? "sh_searching" : "sh_find"), 2, v -> accessSearch()), row(8));
         if (accPeers != null && !accSearching) {
@@ -208,12 +218,68 @@ public class TabShare {
             LinearLayout box = Ui.col(a);
             box.setPadding(Ui.dp(20), Ui.dp(8), Ui.dp(20), 0);
             box.addView(e);
+            EditText pw = secretField(box, "");
+            android.widget.CheckBox keep = new android.widget.CheckBox(a);
+            keep.setText(T.s("acc_keep"));
+            box.addView(keep);
+            box.addView(Ui.text(a, T.s("acc_outside"), 12, Pal.sub, false));
             new AlertDialog.Builder(a).setTitle(T.s("acc_manual")).setView(box)
-                    .setPositiveButton(T.s("ok"), (d, w) -> { String to = e.getText().toString().trim(); if (!to.isEmpty()) openRemote(to); })
+                    .setPositiveButton(T.s("ok"), (d, w) -> {
+                        String to = e.getText().toString().trim();
+                        if (!to.isEmpty()) a.startActivity(new Intent(a, AccessActivity.class).putExtra("addr", to).putExtra("pw", pw.getText().toString()).putExtra("keep", keep.isChecked()));
+                    })
                     .setNegativeButton(T.s("cancel"), null).show();
         }), row(8));
         other.addView(Ui.button(a, 0, T.s("sh_hotspot"), 2, v -> hotspot()), row(8));
         batteryButton();
+    }
+
+    /** পাসওয়ার্ডের ঘর, "দেখান" টিকসহ */
+    private EditText secretField(LinearLayout box, String text) {
+        EditText e = SettingsX.field(a, T.s("acc_pw_hint"), InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        e.setText(text);
+        box.addView(e, row(10));
+        android.widget.CheckBox show = new android.widget.CheckBox(a);
+        show.setText(T.s("acc_show"));
+        show.setOnCheckedChangeListener((v, on) -> e.setInputType(InputType.TYPE_CLASS_TEXT | (on ? InputType.TYPE_TEXT_VARIATION_VISIBLE_PASSWORD : InputType.TYPE_TEXT_VARIATION_PASSWORD)));
+        box.addView(show);
+        return e;
+    }
+
+    private void passwordCard() {
+        boolean set = !AccessStore.password().isEmpty();
+        LinearLayout c = card(T.s("acc_pw"), set ? T.s("acc_pw_on") : T.s("acc_pw_off"));
+        c.addView(Ui.text(a, T.s("acc_pw_about"), 12, Pal.sub, false), row(4));
+        c.addView(Ui.button(a, Icon.LINK, T.s(set ? "acc_pw_change" : "acc_pw_set"), 2, v -> {
+            LinearLayout box = Ui.col(a);
+            box.setPadding(Ui.dp(20), Ui.dp(8), Ui.dp(20), 0);
+            EditText pw = secretField(box, AccessStore.password());
+            new AlertDialog.Builder(a).setTitle(T.s("acc_pw")).setView(box)
+                    .setPositiveButton(T.s("ok"), (d, w) -> setPassword(pw.getText().toString()))
+                    .setNegativeButton(T.s("cancel"), null).show();
+        }), row(8));
+        if (set) c.addView(Ui.button(a, Icon.TRASH, T.s("acc_revoke_all"), 1, v -> {
+            AccessStore.password("");
+            if (Access.host != null) Access.host.revokeAll(null);
+            build();
+        }), row(8));
+        org.json.JSONArray log = AccessStore.log();
+        java.text.SimpleDateFormat when = new java.text.SimpleDateFormat("d MMM, HH:mm", java.util.Locale.US);
+        for (int i = 0; i < log.length() && i < 5; i++) {
+            org.json.JSONObject o = log.optJSONObject(i);
+            c.addView(Ui.text(a, when.format(new java.util.Date(o.optLong("t"))) + " • " + o.optString("name") + " • " + T.s("acc_how_" + o.optString("how")), 12, Pal.sub, false), row(i == 0 ? 10 : 2));
+        }
+    }
+
+    /** ফাঁকা দিলে পাসওয়ার্ড বন্ধ */
+    private void setPassword(String p) {
+        if (!p.isEmpty() && p.codePointCount(0, p.length()) < AccessCore.MIN_PASSWORD) { Ui.toast(a, T.s("acc_pw_weak")); return; }
+        AccessStore.password(p);
+        AccessCore.Host h = Access.host;
+        if (h != null) new Thread(() -> {
+            try { h.setPassword(p); } catch (Exception e) { Log.w("SmartDM", "ACCESS password " + e); }
+        }).start();
+        build();
     }
 
     private void openRemote(String addr) {

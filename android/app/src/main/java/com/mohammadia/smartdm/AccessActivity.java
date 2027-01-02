@@ -79,9 +79,14 @@ public class AccessActivity extends Activity {
         root.addView(Ui.button(this, Icon.CLOSE, T.s("cancel"), 2, v -> finish()));
         setContentView(root);
         Context app = getApplicationContext();
+        String typed = getIntent().getStringExtra("pw");
+        boolean keep = getIntent().getBooleanExtra("keep", false);
         new Thread(() -> {
             try {
-                AccessCore.Client c = Access.connect(addr, sas -> h.post(() -> { code.setText(Access.spaced(sas)); hint.setText(T.s("acc_match")); }));
+                String pw = typed == null || typed.isEmpty() ? AccessStore.passwordFor(addr) : typed;
+                AccessCore.Client c = Access.connect(addr, sas -> h.post(() -> { code.setText(Access.spaced(sas)); hint.setText(T.s("acc_match")); }), pw);
+                // ঠিকানা মনে রাখা; পাসওয়ার্ড শুধু "সেভ রাখুন" দিলে
+                AccessStore.remember(addr, c.name, keep || typed == null || typed.isEmpty() ? pw : "");
                 h.post(() -> {
                     if (isFinishing() || isDestroyed()) { new Thread(c::close).start(); return; }
                     Access.add(c);
@@ -109,6 +114,9 @@ public class AccessActivity extends Activity {
         bar.addView(Ui.iconBtn(this, Icon.BACK, Pal.text, 40, v -> onBackPressed()));
         title = Ui.one(this, client.name, 19, Pal.text, true);
         bar.addView(title, Ui.margins(Ui.lpw(1), 6, 0, 0, 0));
+        bar.addView(Ui.chip(this, T.s("acc_revoke_there"), false, v -> new android.app.AlertDialog.Builder(this).setMessage(T.s("acc_revoke_there_ask"))
+                .setPositiveButton(T.s("ok"), (d, w) -> { AccessCore.Client c = client; new Thread(() -> { try { c.revoke(); } catch (Exception e) { Log.w("SmartDM", "ACCESS revoke " + e); } h.post(() -> { Access.forget(c); finish(); }); }).start(); })
+                .setNegativeButton(T.s("cancel"), null).show()));
         bar.addView(Ui.chip(this, T.s("acc_close"), false, v -> { stopJob(); Access.disconnect(client); finish(); }));
         root.addView(bar);
         tabs = Ui.col(this);

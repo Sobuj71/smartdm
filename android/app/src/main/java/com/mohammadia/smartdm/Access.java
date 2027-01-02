@@ -62,8 +62,14 @@ final class Access {
         AccessCore.Host h = new AccessCore.Host(roots(app), Share.deviceName(), "phone", () -> changed(app));
         h.saved = f -> MediaScannerConnection.scanFile(app, new String[]{f.getPath()}, null, null);
         h.library = new AccessMedia(app);
+        h.onLocked = () -> { alert(app, T.s("acc_locked_title"), T.s("acc_locked_text")); AccessStore.record("", "locked"); };
+        h.onRevoke = () -> { AccessStore.password(""); alert(app, T.s("acc_revoked_title"), T.s("acc_pw_off")); };
+        String pw = AccessStore.password();
+        if (!pw.isEmpty()) try { h.setPassword(pw); } catch (Exception e) { Log.w("SmartDM", "ACCESS password " + e); }
         h.start(s);
         host = h;
+        seen.clear();
+        AccessStore.wasOn(true);
         Keep.start(app);
         try {
             DatagramSocket d = new DatagramSocket(null);
@@ -94,6 +100,7 @@ final class Access {
         AccessCore.Host h = host;
         if (h == null) return;
         host = null;
+        AccessStore.wasOn(false);
         h.stop();
         ((AccessMedia) h.library).clear();
         if (finder != null) finder.close();
@@ -103,7 +110,14 @@ final class Access {
         Log.i("SmartDM", "ACCESS off");
     }
 
-    private static int told;
+    private static final java.util.Set<String> seen = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    /** অ্যাপ আবার চালু হলে: পাসওয়ার্ড দেওয়া থাকলে আর আগে চালু থাকলে অ্যাক্সেস আবার চালু */
+    static void restore(Context c) {
+        if (host == null && AccessStore.wasOn() && !AccessStore.password().isEmpty() && allowed(c)) {
+            try { start(c); } catch (Exception e) { Log.w("SmartDM", "ACCESS restore " + e); }
+        }
+    }
 
     private static void changed(Context app) {
         version++;
@@ -114,8 +128,10 @@ final class Access {
             alert(app, T.f("acc_ask", a.name), T.f("acc_ask_code", spaced(a.sas)));
             Log.i("SmartDM", "ACCESS asked");
         }
-        if (h.sessions.size() > told) alert(app, T.s("acc_live"), names(h));
-        told = h.sessions.size();
+        for (AccessCore.Session x : h.sessions.values()) if (seen.add(x.id)) {
+            alert(app, T.s("acc_live"), x.name);
+            AccessStore.record(x.name, x.pw ? "password" : "ask");
+        }
         service(app);
     }
 
@@ -154,17 +170,18 @@ final class Access {
     // ---------- অন্য যন্ত্রে ঢোকা ----------
 
     /** আগে Wi-Fi-র পথে, না পেলে সাধারণ পথে (হটস্পটে)। আলাদা থ্রেডে ডাকতে হয়। */
-    static AccessCore.Client connect(String addr, java.util.function.Consumer<String> code) throws Exception {
+    static AccessCore.Client connect(String addr, java.util.function.Consumer<String> code, String password) throws Exception {
         if (!addr.contains(":")) addr = addr + ":" + AccessCore.PORT;
-        Network lan = PcLink.lan();
+        // Tailscale-এর ঠিকানা (100.64–100.127) VPN-এর পথে যায়, Wi-Fi-তে বাঁধলে পৌঁছায় না
+        Network lan = addr.matches("100\\.(6[4-9]|[7-9]\\d|1[01]\\d|12[0-7])\\..*") ? null : PcLink.lan();
         if (lan != null) {
             try {
-                return AccessCore.Client.connect(u -> (HttpURLConnection) lan.openConnection(u), addr, Share.deviceName(), "phone", code);
+                return AccessCore.Client.connect(u -> (HttpURLConnection) lan.openConnection(u), addr, Share.deviceName(), "phone", code, password);
             } catch (AccessCore.Fail e) {
                 if (!"unreachable".equals(e.getMessage())) throw e;
             }
         }
-        return AccessCore.Client.connect(u -> (HttpURLConnection) u.openConnection(), addr, Share.deviceName(), "phone", code);
+        return AccessCore.Client.connect(u -> (HttpURLConnection) u.openConnection(), addr, Share.deviceName(), "phone", code, password);
     }
 
     static int keyOf(AccessCore.Client c) { return System.identityHashCode(c); }
@@ -204,7 +221,7 @@ final class Access {
     static String error(Exception e) {
         String m = e instanceof AccessCore.Fail ? e.getMessage() : "";
         switch (m == null ? "" : m) {
-            case "refused": case "busy": case "unreachable": case "closed": case "cancelled": case "denied": case "full": case "path":
+            case "password": case "locked": case "refused": case "busy": case "unreachable": case "closed": case "cancelled": case "denied": case "full": case "path":
                 return T.s("acc_err_" + m);
             default:
                 return T.s("acc_err_failed");

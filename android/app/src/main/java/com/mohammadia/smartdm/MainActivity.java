@@ -45,6 +45,7 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         Ui.init(this);
         testHooks(getIntent());
+        h.post(() -> Access.restore(getApplicationContext()));
         Pal.apply(this);
         Pal.window(this);
         tab = b != null ? b.getInt("tab", 0) : getIntent().getIntExtra("tab", 0);
